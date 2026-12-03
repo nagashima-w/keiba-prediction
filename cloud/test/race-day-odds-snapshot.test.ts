@@ -19,6 +19,7 @@ import { openNodeSql, type NodeSql } from "./node-sql";
 const START = Date.parse("2026-11-15T06:45:00Z");
 const DUE5 = START - ODDS_SNAPSHOT_LEAD_MS;
 const DUE10 = START - ODDS_SNAPSHOT_EARLY_LEAD_MS;
+const DUE2 = START - 2 * 60_000;
 
 let sql: NodeSql | null = null;
 afterEach(() => {
@@ -76,8 +77,38 @@ describe("時点(10 分前・5 分前)", () => {
   });
 });
 
+describe("#824: 発走の 2 分前の時点(lead_min = 2)", () => {
+  it("due は発走の 2 分前(120000 ミリ秒前)、取得が意味を持つ最後の時刻は発走。5 分前・10 分前の最後の時刻は変わらない", () => {
+    expect(oddsSnapshotDueMs(2, START, "20261115")).toBe(START - 120_000);
+    expect(oddsSnapshotSupersedeMs(START, 2, "20261115")).toBe(START);
+    expect(oddsSnapshotSupersedeMs(START, 5, "20261115")).toBe(START);
+    expect(oddsSnapshotSupersedeMs(START, 10, "20261115")).toBe(DUE5);
+    expect(oddsSnapshotDueMs(5, START, "20261115")).toBe(DUE5);
+    expect(oddsSnapshotDueMs(10, START, "20261115")).toBe(DUE10);
+  });
+  it("AC1 register: 10 分前の時刻に積むと 10・5・2 の 3 行(前日の夜〈-1〉は最後の時刻を過ぎ、当日の朝〈-2〉は最後の時刻ちょうどで積まない)。2 の due は発走の 2 分前", () => {
+    const s = store();
+    expect(s.register(reg("A"))).toBe(true);
+    expect(s.rows().map((r) => [r.lead_min, r.due_ms, r.state])).toEqual([
+      [10, DUE10, "pending"],
+      [5, DUE5, "pending"],
+      [2, DUE2, "pending"],
+    ]);
+  });
+  it("AC4 nextDue: 5 分前と 2 分前が同時に動けるなら 5 分前が先。2 分前と 10 分前が同時に動けるなら 2 分前が先(5 分前が済んでいる場合)", () => {
+    const s = store();
+    s.register(reg("A"));
+    expect(s.nextDue(DUE2 - 1)).toMatchObject({ lead_min: 5 }); // 前提: 5 分前も 2 分前も 10 分前も動ける(2 分前の時刻の前でも 10・5 は動ける)
+    expect(s.nextDue(DUE2)).toMatchObject({ lead_min: 5 }); // 5・2・10 が全部動ける。5 分前が先
+    s.markDone("A", 5);
+    expect(s.nextDue(DUE2)).toMatchObject({ lead_min: 2 }); // 2 分前が 10 分前より先
+    s.markDone("A", 2);
+    expect(s.nextDue(DUE2)).toMatchObject({ lead_min: 10 });
+  });
+});
+
 describe("予定の表(OddsSnapshotStore)", () => {
-  it("register: 開催日の 14:45 JST(前日の夜の最後の時刻を過ぎ、10 分前より前)に積むと、10 分前・5 分前・当日の朝(-2)の 3 行を pending で積む(前日の夜〈-1〉は最後の時刻を過ぎているので積まない)。2 回積んでも変わらない(既存の行を巻き戻さない)", () => {
+  it("register: 開催日の 14:45 JST(前日の夜の最後の時刻を過ぎ、10 分前より前)に積むと、10 分前・5 分前・2 分前(#824)・当日の朝(-2)の 4 行を pending で積む(前日の夜〈-1〉は最後の時刻を過ぎているので積まない)。2 回積んでも変わらない(既存の行を巻き戻さない)", () => {
     const s = store();
     const now = START - 3_600_000; // 14:45 JST
     expect(s.register(reg("202605010101", START, now))).toBe(true);
@@ -87,18 +118,20 @@ describe("予定の表(OddsSnapshotStore)", () => {
     expect(rows.map((r) => [r.lead_min, r.due_ms, r.state, r.start_ms])).toEqual([
       [10, DUE10, "pending", START],
       [5, DUE5, "pending", START],
+      [2, DUE2, "pending", START],
       [-2, Date.parse("2026-11-15T09:30:00+09:00"), "pending", START],
     ]);
     expect(rows.find((r) => r.lead_min === 5)).toMatchObject({ race_id: "202605010101", kaisai_date: "20261115", attempts: 0, fired_at: START - 10 });
     expect(rows.find((r) => r.lead_min === 10)!.fired_at).toBeNull(); // 時点ごとに別の行
   });
-  it("#787 register: 前日の 21:10 JST に積むと 4 行(10・5・前日の夜〈-1〉・当日の朝〈-2〉)。時点ごとに別の行で、-1 の due は前日 21:00 JST", () => {
+  it("#787 register: 前日の 21:10 JST に積むと 5 行(10・5・2・前日の夜〈-1〉・当日の朝〈-2〉)。時点ごとに別の行で、-1 の due は前日 21:00 JST", () => {
     const s = store();
     const now = Date.parse("2026-11-14T21:10:00+09:00");
     expect(s.register(reg("A", START, now))).toBe(true);
     expect(s.rows().map((r) => [r.lead_min, r.due_ms])).toEqual([
       [10, DUE10],
       [5, DUE5],
+      [2, DUE2],
       [-1, Date.parse("2026-11-14T21:00:00+09:00")],
       [-2, Date.parse("2026-11-15T09:30:00+09:00")],
     ]);
@@ -117,25 +150,25 @@ describe("予定の表(OddsSnapshotStore)", () => {
     expect(at(five)).not.toContain(-1);
     expect(at(DUE10 - 1)).toContain(-2);
     expect(at(DUE10)).not.toContain(-2);
-    expect(at(DUE10)).toEqual([10, 5]); // 前提: 10・5 は積まれている(空振りでない)
+    expect(at(DUE10)).toEqual([10, 5, 2]); // 前提: 10・5・2 は積まれている(空振りでない)
   });
-  it("#787 nextDue: 5 → 10 → 前日の夜(-1)→ 当日の朝(-2)の順に返す(lead_min の昇順では -2 が 5 より先に来る。それを避ける)。同じ優先の中では時刻の早い順", () => {
+  it("#787 nextDue: 5 → 2(#824)→ 10 → 前日の夜(-1)→ 当日の朝(-2)の順に返す(lead_min の昇順では -2 が 5 より先に来る。それを避ける)。同じ優先の中では時刻の早い順", () => {
     const s = store();
     s.register(reg("A", START, Date.parse("2026-11-14T21:10:00+09:00")));
     const late = START + 3_600_000; // 全部の行が動ける時刻
     const order: [string, number][] = [];
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       const row = s.nextDue(late)!;
       order.push([row.race_id, row.lead_min]);
       s.markDone(row.race_id, row.lead_min);
     }
-    expect(order.map((o) => o[1])).toEqual([5, 10, -1, -2]);
+    expect(order.map((o) => o[1])).toEqual([5, 2, 10, -1, -2]);
     expect(s.nextDue(late)).toBeNull();
     // 同じ優先の中では時刻の早い順(-2 の 2 レース)
     const t = store();
     t.register(reg("B", START + 3_600_000, Date.parse("2026-11-14T21:10:00+09:00")));
     t.register(reg("A", START, Date.parse("2026-11-14T21:10:00+09:00")));
-    for (const [r, l] of [["A", 5], ["A", 10], ["B", 5], ["B", 10], ["A", -1], ["B", -1]] as const) t.markDone(r, l);
+    for (const [r, l] of [["A", 5], ["A", 2], ["A", 10], ["B", 5], ["B", 2], ["B", 10], ["A", -1], ["B", -1]] as const) t.markDone(r, l);
     expect(t.nextDue(START + 7_200_000)).toMatchObject({ race_id: "A", lead_min: -2 });
   });
   it("register: 発走を過ぎている(startMs <= now)なら積まない(false)", () => {
@@ -165,11 +198,13 @@ describe("予定の表(OddsSnapshotStore)", () => {
     expect(s.nextDue(DUE10 + 60_000)?.race_id).toBe("B"); // 15 秒後には B が再び動ける
     s.markDone("B", 10);
     s.markDone("B", 5);
+    s.markDone("B", 2);
     s.markAbandoned("A", 10, 3);
     s.markDone("A", 5);
+    s.markDone("A", 2);
     expect(s.nextAtMs()).toBeNull();
     expect(s.nextDue(START + 10 * 60_000)).toBeNull();
-    expect(s.rows().map((r) => [r.race_id, r.lead_min, r.state])).toEqual([["A", 10, "abandoned"], ["A", 5, "done"], ["B", 10, "done"], ["B", 5, "done"]]);
+    expect(s.rows().map((r) => [r.race_id, r.lead_min, r.state])).toEqual([["A", 10, "abandoned"], ["A", 5, "done"], ["A", 2, "done"], ["B", 10, "done"], ["B", 5, "done"], ["B", 2, "done"]]);
   });
   it("payload・試行回数・保存の試行回数・最初に動いた時刻(1 回だけ)を、時点ごとに永続する", () => {
     const s = store();
@@ -197,6 +232,8 @@ describe("parseOddsSnapshotPayload", () => {
     expect(parseOddsSnapshotPayload("{")).toBeNull();
     expect(parseOddsSnapshotPayload(JSON.stringify({ ...ok, status: "weird" }))).toBeNull();
     expect(parseOddsSnapshotPayload(JSON.stringify({ ...ok, leadMin: 7 }))).toBeNull();
+    expect(parseOddsSnapshotPayload(JSON.stringify({ ...ok, leadMin: 2 }))).toEqual({ ...ok, leadMin: 2 }); // #824
+    expect(parseOddsSnapshotPayload(JSON.stringify({ ...ok, leadMin: 3 }))).toBeNull();
     // #787: 前日の夜(-1)・当日の朝(-2)も読める(組合せは null)。それ以外の負の値・0 は null
     for (const leadMin of [-1, -2] as const) expect(parseOddsSnapshotPayload(JSON.stringify({ ...ok, leadMin }))).toEqual({ ...ok, leadMin });
     for (const leadMin of [-3, 0, 1]) expect(parseOddsSnapshotPayload(JSON.stringify({ ...ok, leadMin }))).toBeNull();

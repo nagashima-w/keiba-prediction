@@ -491,7 +491,7 @@ export interface RaceDayDeps {
    */
   readonly fetchJraOdds?: JraOddsFetcher;
   /**
-   * 発走 10 分前・5 分前の単勝・複勝の全頭のオッズの保存先(Issue #732。本番は D1 の `odds_snapshots`〈migration 0046〉)。`fetchJraOdds` と両方があるときだけ、
+   * 発走 10 分前・5 分前・2 分前(#824)の単勝・複勝の全頭のオッズの保存先(Issue #732。本番は D1 の `odds_snapshots`〈migration 0046〉)。`fetchJraOdds` と両方があるときだけ、
    * 計画の確定が中央のレースごとに予定を積み、時刻が来たら JRA の頁を取って保存する(分析したかどうかによらない)。渡さなければ段階全体が無効。
    */
   readonly oddsSnapshotSink?: OddsSnapshotSink;
@@ -575,7 +575,7 @@ export type StepOutcome =
   | ResultStepOutcome
   /** 締切の直前の再計算の 1 ステップ(Issue #338。`mode: "close"`。形と各値の意味は {@link CloseStepOutcome})。 */
   | CloseStepOutcome
-  /** 発走 10 分前・5 分前のオッズの記録の 1 ステップ(Issue #732。`mode: "odds-snapshot"`。形と各値の意味は {@link OddsSnapshotStepOutcome})。 */
+  /** 発走 10 分前・5 分前・2 分前のオッズの記録の 1 ステップ(Issue #732。`mode: "odds-snapshot"`。形と各値の意味は {@link OddsSnapshotStepOutcome})。 */
   | OddsSnapshotStepOutcome
   /** 馬場の取得(Issue #294。`mode: "baba"`)。`raceId` は開催日。`ok` は当日の競馬場の値を D1 に保存した(その日の分が全部そろっていなくてもよい)、`retry` は試みの記録(D1)の失敗で再試行待ち、`failed` はこの枠は取得しない(同じ枠では再試行しない。次の枠で取り直す。Issue #480)。 */
   | BabaStepOutcome
@@ -846,7 +846,7 @@ export class RaceDayCore {
   /** 締切の直前の再計算の段階(手順。表は `close`)。コンストラクタの最後に作る。 */
   private readonly closeStage: CloseStage;
   /**
-   * 発走 10 分前・5 分前のオッズの記録の段階(Issue #732)。JRA の取得口(`fetchJraOdds`)と保存先(`oddsSnapshotSink`)の両方があるときだけ作る(無ければ undefined。表も作らず、アラームの候補にもしない)。
+   * 発走 10 分前・5 分前・2 分前のオッズの記録の段階(Issue #732)。JRA の取得口(`fetchJraOdds`)と保存先(`oddsSnapshotSink`)の両方があるときだけ作る(無ければ undefined。表も作らず、アラームの候補にもしない)。
    * 表は `oddsSnapStore`(新しい表だけ)。計画の確定が予定を積み、時刻が来たら `runNextStep` が 1 行ずつ動かす。
    */
   private readonly oddsSnapStore: OddsSnapshotStore | undefined;
@@ -1635,7 +1635,7 @@ export class RaceDayCore {
       await this.armAlarm();
       return outcome;
     }
-    // 発走 10 分前・5 分前のオッズの記録(Issue #732)。時刻が来た行を 1 つ(5 分前を先に)。**タスクより前**(締切の再計算と同じ理由: 時刻に意味がある。ただし実行中のステップは中断できない)。
+    // 発走 10 分前・5 分前・2 分前のオッズの記録(Issue #732・#824)。時刻が来た行を 1 つ(5 → 2 → 10 の順。締切の再計算のほうが先)。**タスクより前**(締切の再計算と同じ理由: 時刻に意味がある。ただし実行中のステップは中断できない)。
     if (this.oddsSnapStore !== undefined && this.oddsSnapStage !== undefined) {
       let snapDue = this.oddsSnapStore.nextDue(this.now());
       if (snapDue !== null && this.colo?.isPending() === true) {

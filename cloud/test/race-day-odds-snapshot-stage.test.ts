@@ -157,7 +157,7 @@ function harness(startNow = DUE): Harness {
   Object.assign(h, { stage });
   return h;
 }
-const rowOf = (h: Harness, leadMin: 10 | 5 | -1 | -2, raceId = RACE) => h.store.rows().find((r) => r.race_id === raceId && r.lead_min === leadMin)!;
+const rowOf = (h: Harness, leadMin: 10 | 5 | 2 | -1 | -2, raceId = RACE) => h.store.rows().find((r) => r.race_id === raceId && r.lead_min === leadMin)!;
 const registerAndRun = async (h: Harness, raceId = RACE, startMs = START) => {
   h.stage.register(raceId, DATE, startMs);
   const row = h.store.nextDue(h.clock.now);
@@ -399,7 +399,7 @@ describe("積み方", () => {
     const h = harness();
     expect(h.stage.register(RACE, DATE, START)).toBe(true);
     expect(h.stage.register(RACE2, DATE, DUE - 1)).toBe(false);
-    expect(h.store.rows().map((r) => [r.race_id, r.lead_min])).toEqual([[RACE, 10], [RACE, 5]]); // 1 レースにつき 2 時点
+    expect(h.store.rows().map((r) => [r.race_id, r.lead_min])).toEqual([[RACE, 10], [RACE, 5], [RACE, 2]]); // 1 レースにつき 3 時点(#824 で 2 分前が増えた)
     sql!.exec("DROP TABLE race_day_odds_snap");
     expect(h.stage.register("202605050210", DATE, START)).toBe(false);
     expect(h.warns.some((w) => w.includes("202605050210"))).toBe(true);
@@ -720,6 +720,62 @@ describe("馬単・三連単の全組の記録(#794)", () => {
   });
 });
 
+describe("#824: 発走の 2 分前(lead_min = 2。単勝・複勝だけ)", () => {
+  const DUE2 = START - 2 * 60_000;
+  const reg2 = (h: Harness) => h.stage.register(RACE, DATE, START);
+  it("AC2: 単勝・複勝の頁 1 本だけ取り(組合せの頁に出ない)、combos は null で保存。leadMin 2・due は発走の 2 分前・14 頭", async () => {
+    const h = harness(DUE2);
+    reg2(h);
+    h.store.markDone(RACE, 5);
+    h.store.markDone(RACE, 10);
+    const row = h.store.nextDue(DUE2);
+    expect(row, "前提: 2 分前の行が出る").toMatchObject({ lead_min: 2 });
+    const outcome = await h.stage.runStep(row!);
+    expect(outcome).toEqual({ kind: "ran", raceId: RACE, leadMin: 2, mode: "odds-snapshot", step: "record", result: "ok", reason: null });
+    expect(h.jra.fetchOdds).toEqual([linksOf(RACE).cnames.tanpuku]);
+    expect(h.saved).toHaveLength(1);
+    expect(h.saved[0]).toMatchObject({ leadMin: 2, status: "ok", combos: null, dueMs: DUE2, takenAtMs: DUE2, startMs: START, attempts: 1 });
+    expect(h.saved[0]!.horses).toHaveLength(14);
+    expect(rowOf(h, 2).state).toBe("done");
+  });
+  it("AC3: 最後の時刻は発走。発走ちょうど以降は JRA に出ず skipped(too-late)。発走の 1 ミリ秒前は取る", async () => {
+    const late = harness(START);
+    late.stage.register(RACE, DATE, START + 1); // 積むときはまだ発走前(積んだあと時計だけが進んだ)
+    late.clock.now = START + 1; // 発走ちょうど
+    expect(await late.stage.runStep(rowOf(late, 2))).toMatchObject({ result: "failed", reason: "too-late", leadMin: 2 });
+    expect(late.jra.fetchOdds).toEqual([]);
+    expect(late.saved[0]).toMatchObject({ leadMin: 2, status: "skipped", reason: "too-late", horses: null, combos: null });
+    sql?.close();
+    sql = null;
+    const early = harness(START - 1);
+    early.stage.register(RACE, DATE, START);
+    expect(await early.stage.runStep(rowOf(early, 2))).toMatchObject({ result: "ok", leadMin: 2 });
+    expect(early.jra.fetchOdds).toHaveLength(1);
+  });
+  it("AC3: 失敗したら 15 秒後に再試行する(retry。発走より前)。再試行の時刻が発走以降になるときは再試行せず failed", async () => {
+    const h = harness(DUE2);
+    reg2(h);
+    h.jra.oddsResult = () => ({ status: "timeout" } as unknown as JraOddsResult<string>);
+    const out1 = await h.stage.runStep(rowOf(h, 2));
+    expect(out1).toMatchObject({ result: "retry", leadMin: 2 });
+    expect(rowOf(h, 2)).toMatchObject({ state: "pending", attempts: 1, next_try_at: DUE2 + ODDS_SNAPSHOT_FETCH_RETRY_DELAY_MS });
+    sql?.close();
+    sql = null;
+    const edge = harness(START - ODDS_SNAPSHOT_FETCH_RETRY_DELAY_MS); // 再試行の時刻 = 発走(最後の時刻より前ではない)
+    edge.stage.register(RACE, DATE, START);
+    edge.jra.oddsResult = () => ({ status: "timeout" } as unknown as JraOddsResult<string>);
+    expect(await edge.stage.runStep(rowOf(edge, 2))).toMatchObject({ result: "failed", reason: "fetch-failed", leadMin: 2 });
+  });
+  it("AC5: 2 分前が ok で保存できても、保存後のフック(onSaved)は呼ばない(5・10 だけ)", async () => {
+    const h = harness(DUE2);
+    reg2(h);
+    await h.stage.runStep(rowOf(h, 2));
+    expect(h.saved[0]).toMatchObject({ leadMin: 2, status: "ok" }); // 前提: 保存は成功している
+    expect(rowOf(h, 2).state).toBe("done");
+    expect(h.hookCalls).toEqual([]);
+  });
+});
+
 describe("保存後のフック(別の Worker への依頼。Issue #796)", () => {
   it("5 分前・10 分前が ok で保存できたあと、markDone の後に 1 回だけ呼ぶ(呼ばれた時点で行は done)", async () => {
     const h = harness();
@@ -760,13 +816,13 @@ describe("保存後のフック(別の Worker への依頼。Issue #796)", () =>
   it("取らなかった(skipped)記録では呼ばない(オッズが無い)", async () => {
     const h = harness();
     h.stage.register(RACE, DATE, START);
-    h.clock.now = START + 1; // 発走を過ぎてから動いた = どちらの行も too-late
-    for (let i = 0; i < 2; i++) {
+    h.clock.now = START + 1; // 発走を過ぎてから動いた = どの行も too-late
+    for (let i = 0; i < 3; i++) {
       const row = h.store.nextDue(h.clock.now);
       expect(row, "前提: 行が残っている").not.toBeNull();
       await h.stage.runStep(row!);
     }
-    expect(h.saved.map((p) => [p.leadMin, p.status, p.reason]).sort()).toEqual([[10, "skipped", "too-late"], [5, "skipped", "too-late"]]);
+    expect(h.saved.map((p) => [p.leadMin, p.status, p.reason]).sort()).toEqual([[10, "skipped", "too-late"], [2, "skipped", "too-late"], [5, "skipped", "too-late"]]);
     expect(h.hookCalls).toEqual([]);
   });
 
