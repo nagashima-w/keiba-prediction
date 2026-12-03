@@ -207,9 +207,11 @@ describe("計画の確定が予定を積む", () => {
     expect(snapRows(h).map((r) => [r.race_id, r.lead_min, r.due_ms, r.start_ms, r.state])).toEqual([
       ["202606040901", 10, jst("10:05") - ODDS_SNAPSHOT_EARLY_LEAD_MS, jst("10:05"), "pending"],
       ["202606040901", 5, jst("10:05") - ODDS_SNAPSHOT_LEAD_MS, jst("10:05"), "pending"],
+      ["202606040901", 2, jst("10:05") - 120_000, jst("10:05"), "pending"],
       ["202606040901", -2, jst("09:30"), jst("10:05"), "pending"],
       ["202606040902", 10, jst("10:35") - ODDS_SNAPSHOT_EARLY_LEAD_MS, jst("10:35"), "pending"],
       ["202606040902", 5, jst("10:35") - ODDS_SNAPSHOT_LEAD_MS, jst("10:35"), "pending"],
+      ["202606040902", 2, jst("10:35") - 120_000, jst("10:35"), "pending"],
       ["202606040902", -2, jst("09:30"), jst("10:35"), "pending"],
     ]);
   });
@@ -234,7 +236,7 @@ describe("計画の確定が予定を積む", () => {
       await h.core.runNextStep();
     }
     const pending = snapRows(h).filter((r) => r.state === "pending").map((r) => r.due_ms);
-    expect(pending).toHaveLength(6); // 前提: 予定が積まれている(2 レース × 10 分前・5 分前・当日の朝〈-2。#787〉)
+    expect(pending).toHaveLength(8); // 前提: 予定が積まれている(2 レース × 10 分前・5 分前・2 分前〈#824〉・当日の朝〈-2。#787〉)
     expect(pending).toContain(jst("09:25") - ODDS_SNAPSHOT_EARLY_LEAD_MS);
     const earliest = Math.min(...pending);
     expect(earliest, "前提: 予定の時刻は、いま(朝 9 時)より先").toBeGreaterThan(h.clock.now);
@@ -275,7 +277,7 @@ describe("時刻が来たら記録する", () => {
     expect(h.jra.fetched).toHaveLength(13); // 10 分前 6 頁 + 5 分前 7 頁
     expect(h.saved[0]!.combos, "この偽の取得口は、どの頁にも単勝・複勝の頁を返す = 組合せの表が読めない").toEqual({ umaren: { err: "unavailable" }, wakuren: { err: "unavailable" }, wide: { err: "unavailable" }, sanrenpuku: { err: "unavailable" }, umatan: { err: "unavailable" } }); // 10 分前の行(三連単のキーは無い)
     expect(snapRows(h).map((r) => [r.race_id, r.lead_min, r.state])).toEqual([
-      ["202606040901", 10, "done"], ["202606040901", 5, "done"], ["202606040901", -2, "pending"], ["202606040902", 10, "pending"], ["202606040902", 5, "pending"], ["202606040902", -2, "pending"],
+      ["202606040901", 10, "done"], ["202606040901", 5, "done"], ["202606040901", 2, "pending"], ["202606040901", -2, "pending"], ["202606040902", 10, "pending"], ["202606040902", 5, "pending"], ["202606040902", 2, "pending"], ["202606040902", -2, "pending"],
     ]);
   });
   it("5 分前の時刻まで気づかなかったとき、5 分前を先に記録し、10 分前は取らずに too-late で終える", async () => {

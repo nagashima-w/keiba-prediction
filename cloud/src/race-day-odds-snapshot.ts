@@ -3,12 +3,12 @@
  * **型と純関数と SQL だけ**(Worker・DO・D1 の実体を import しない)。取得の手順は `race-day-odds-snapshot-stage.ts`、D1 への保存は `odds-snapshot-repository.ts`。
  *
  * ## 何をするか
- * 計画(`race_day_plan`)の中央のレースごと(**分析したかどうかによらない**。締切の再計算〈`analysis-close.ts`〉は分析したレースだけが対象)に、発走の 10 分前と 5 分前の 2 つの予定を積む
- * (**5 分前が必須。10 分前は比べるための記録**。ユーザー決定 2026-11-13)。時刻が来たら JRA の単勝・複勝の頁を 1 本取り、全頭の単勝と複勝(下限・上限)を
+ * 計画(`race_day_plan`)の中央のレースごと(**分析したかどうかによらない**。締切の再計算〈`analysis-close.ts`〉は分析したレースだけが対象)に、発走の 10 分前・5 分前・2 分前(#824)の 3 つの予定を積む
+ * (**5 分前が必須。10 分前は比べるための記録**。ユーザー決定 2026-11-13。**2 分前は締め切り直前の値の記録で、単勝・複勝の頁 1 本だけ**〈組合せは取らず `combos` は null。最後の時刻は発走。保存後のモデルのフックは呼ばない〉。1 レースにつき JRA への頁が 1 本増える)。時刻が来たら JRA の単勝・複勝の頁を 1 本取り、全頭の単勝と複勝(下限・上限)を
  * D1 の `odds_snapshots`(migration 0046)に **1 レース・1 時点で 1 行**(主キー (race_id, lead_min))で残す。
  * 時刻は発走が基準(締切の正確な時刻は未確認のため)。**`start_ms` と、取った実際の時刻 `taken_at_ms`(予定の時刻ではない)の両方を残す**ので、実際の発走までの残りは引き算で分かる。
  * **追記だけ**: 記録した行は書き換えない(INSERT だけ。同じ鍵が既にあれば何もしない)。
- * 10 分前の取得が遅れて 5 分前の時刻にぶつかるときは、5 分前を優先する(10 分前は取らず too-late で終える。5 分前の行は、2 つが同時に動ける間は常に先に動く)。
+ * 10 分前の取得が遅れて 5 分前の時刻にぶつかるときは、5 分前を優先する(10 分前は取らず too-late で終える。5 分前の行は、ほかの行と同時に動ける間は常に先に動く。順は 5 → 2 → 10 → -1 → -2)。
  * 締切の再計算の回(`CLOSE_ROUNDS`)には触らない。取得は独立に行う(締切の再計算が同じ時刻に同じ頁を取ることがあるが、初版は重複を許す)。
  *
  * ## DO の表 `race_day_odds_snap`
@@ -21,27 +21,30 @@ import type { SqlLike } from "./sql-like";
 export const ODDS_SNAPSHOT_LEAD_MS = 5 * 60_000;
 /** 比べるための時点: 発走の 10 分前(ユーザー決定 2026-11-13。探索の要望)。 */
 export const ODDS_SNAPSHOT_EARLY_LEAD_MS = 10 * 60_000;
+/** 発走の 2 分前の時点(Issue #824)。単勝・複勝の頁 1 本だけ。締め切り直前の値を残す。 */
+export const ODDS_SNAPSHOT_FINAL_LEAD_MS = 2 * 60_000;
 /**
- * 時点。D1 の `lead_min`。**正の値は発走の何分前か(10・5)。負の値(#787)は発走からの分数ではなく、時点の種類の符号**:
+ * 時点。D1 の `lead_min`。**正の値は発走の何分前か(10・5・2。2 は #824。単勝・複勝の頁 1 本だけで、組合せは取らない)。負の値(#787)は発走からの分数ではなく、時点の種類の符号**:
  * `-1` = 前日の夜(前日 21:00 JST 以降の最初の起床。単勝・複勝だけ)/ `-2` = 当日の朝(09:30 JST 以降。単勝・複勝だけ)。
  * 実際に取った時刻は `taken_at_ms`、発走までの残りは `start_ms - taken_at_ms`。
  */
-export type OddsSnapshotLeadMin = 10 | 5 | -1 | -2;
+export type OddsSnapshotLeadMin = 10 | 5 | 2 | -1 | -2;
 /** 前日の夜の時点(`lead_min = -1`)。 */
 export const ODDS_SNAPSHOT_EVENING = -1;
 /** 当日の朝の時点(`lead_min = -2`)。 */
 export const ODDS_SNAPSHOT_MORNING = -2;
-export const ODDS_SNAPSHOT_LEAD_MINS: readonly OddsSnapshotLeadMin[] = [10, 5, -1, -2];
+export const ODDS_SNAPSHOT_LEAD_MINS: readonly OddsSnapshotLeadMin[] = [10, 5, 2, -1, -2];
 /** 前日の夜の行を取り始める時刻(前日の JST)と、最後の時刻(開催日の JST)の時。 */
 export const ODDS_SNAPSHOT_EVENING_DUE_HOUR_JST = 21;
 export const ODDS_SNAPSHOT_EVENING_LAST_HOUR_JST = 5;
 /** 当日の朝の行を取り始める時刻(開催日の 09:30 JST)。 */
 export const ODDS_SNAPSHOT_MORNING_DUE_JST = "09:30";
-export const oddsSnapshotLeadMs = (leadMin: 10 | 5): number => (leadMin === 10 ? ODDS_SNAPSHOT_EARLY_LEAD_MS : ODDS_SNAPSHOT_LEAD_MS);
+export const oddsSnapshotLeadMs = (leadMin: 10 | 5 | 2): number =>
+  leadMin === 10 ? ODDS_SNAPSHOT_EARLY_LEAD_MS : leadMin === 2 ? ODDS_SNAPSHOT_FINAL_LEAD_MS : ODDS_SNAPSHOT_LEAD_MS;
 /** 開催日(YYYYMMDD)の JST の時刻(HH:MM)のエポックミリ秒。 */
 const jstMs = (kaisaiDate: string, hhmm: string): number => Date.parse(`${kaisaiDate.slice(0, 4)}-${kaisaiDate.slice(4, 6)}-${kaisaiDate.slice(6, 8)}T${hhmm}:00+09:00`);
 const DAY_MS = 86_400_000;
-/** 取る予定の時刻(`due_ms`)。10・5 は発走から逆算、-1 は前日 21:00 JST、-2 は開催日 09:30 JST。 */
+/** 取る予定の時刻(`due_ms`)。10・5・2 は発走から逆算、-1 は前日 21:00 JST、-2 は開催日 09:30 JST。 */
 export const oddsSnapshotDueMs = (leadMin: OddsSnapshotLeadMin, startMs: number, kaisaiDate: string): number =>
   leadMin === ODDS_SNAPSHOT_EVENING
     ? jstMs(kaisaiDate, `${String(ODDS_SNAPSHOT_EVENING_DUE_HOUR_JST).padStart(2, "0")}:00`) - DAY_MS
@@ -49,7 +52,7 @@ export const oddsSnapshotDueMs = (leadMin: OddsSnapshotLeadMin, startMs: number,
       ? jstMs(kaisaiDate, ODDS_SNAPSHOT_MORNING_DUE_JST)
       : startMs - oddsSnapshotLeadMs(leadMin);
 /**
- * その時点の取得が意味を持つ最後の時刻(これ以降に起きたら取りに行かない)。**5 分前は発走、10 分前は 5 分前の時刻**(5 分前を優先する)、
+ * その時点の取得が意味を持つ最後の時刻(これ以降に起きたら取りに行かない)。**5 分前と 2 分前(#824)は発走、10 分前は 5 分前の時刻**(5 分前を優先する)、
  * **前日の夜は開催日の 05:00 JST、当日の朝は発走の 10 分前**(#787)。再試行も、この時刻より前に限る。
  */
 export const oddsSnapshotSupersedeMs = (startMs: number, leadMin: OddsSnapshotLeadMin, kaisaiDate: string): number =>
@@ -235,7 +238,7 @@ const isWidePage = (v: unknown): v is OddsSnapshotWidePage => isPageWith(v, isNu
 export function parseOddsSnapshotPayload(text: string): OddsSnapshotPayload | null {
   try {
     const p = JSON.parse(text) as Record<string, unknown>;
-    if (p.leadMin !== 10 && p.leadMin !== 5 && p.leadMin !== -1 && p.leadMin !== -2) {
+    if (p.leadMin !== 10 && p.leadMin !== 5 && p.leadMin !== 2 && p.leadMin !== -1 && p.leadMin !== -2) {
       return null;
     }
     if (typeof p.raceId !== "string" || typeof p.kaisaiDate !== "string" || typeof p.startMs !== "number" || typeof p.dueMs !== "number" || typeof p.attempts !== "number") {
@@ -339,12 +342,12 @@ export class OddsSnapshotStore {
   }
 
   /**
-   * 起こす時刻が来ている pending の行のうち、**優先は 5 分前 → 10 分前 → 前日の夜(-1)→ 当日の朝(-2)**。その中で最も早いもの(同じ時刻はレース ID の順)。
-   * 5 分前が必須で、10 分前の遅れが 5 分前を押しのけず、#787 の 2 つ(負の値)がどちらも先に動かないため。`ORDER BY lead_min` の昇順では -2 が 5 より先に来るので、明示する。
+   * 起こす時刻が来ている pending の行のうち、**優先は 5 分前 → 2 分前(#824)→ 10 分前 → 前日の夜(-1)→ 当日の朝(-2)**。その中で最も早いもの(同じ時刻はレース ID の順)。
+   * 5 分前が必須で、10 分前・2 分前の遅れが 5 分前を押しのけず、#787 の 2 つ(負の値)がどちらも先に動かないため。`ORDER BY lead_min` の昇順では -2 が 5 より先に来るので、明示する。
    */
   nextDue(now: number): OddsSnapshotTaskRow | null {
     const rows = this.sql
-      .exec("SELECT * FROM race_day_odds_snap WHERE state = 'pending' AND COALESCE(next_try_at, due_ms) <= ? ORDER BY CASE lead_min WHEN 5 THEN 0 WHEN 10 THEN 1 WHEN -1 THEN 2 ELSE 3 END, COALESCE(next_try_at, due_ms), race_id LIMIT 1", now)
+      .exec("SELECT * FROM race_day_odds_snap WHERE state = 'pending' AND COALESCE(next_try_at, due_ms) <= ? ORDER BY CASE lead_min WHEN 5 THEN 0 WHEN 2 THEN 1 WHEN 10 THEN 2 WHEN -1 THEN 3 ELSE 4 END, COALESCE(next_try_at, due_ms), race_id LIMIT 1", now)
       .toArray() as OddsSnapshotTaskRow[];
     return rows[0] ?? null;
   }

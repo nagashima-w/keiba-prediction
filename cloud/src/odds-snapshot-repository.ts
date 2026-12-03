@@ -1,7 +1,7 @@
 /**
  * 発走 5 分前の単勝・複勝の全頭のオッズの記録 `odds_snapshots` の D1 への書き込み(Issue #732。migration 0046)。
  *
- * 1 レース・1 時点(発走の 10 分前・5 分前)で 1 行(主キーは (race_id, lead_min))。**追記だけ**: SQL 1 文(INSERT。同じ鍵が既にあれば何もしない)。UPDATE・DELETE は書かない。保存の再試行・保存済みの再実行が、先に入った行を書き換えず、書き込みの行も食わない。
+ * 1 レース・1 時点(発走の 10 分前・5 分前・2 分前)で 1 行(主キーは (race_id, lead_min))。**追記だけ**: SQL 1 文(INSERT。同じ鍵が既にあれば何もしない)。UPDATE・DELETE は書かない。保存の再試行・保存済みの再実行が、先に入った行を書き換えず、書き込みの行も食わない。
  * 読み出しは {@link readWinOdds5} だけ(Issue #796。分析の画面が、5 分前の単勝を主キーで 1 行だけ引く。探索は本番の D1 を SELECT で直接読む)。失敗は投げる(呼び出し側の段が再試行する。分析は止めない)。
  */
 import type { OddsSnapshotPayload } from "./race-day-odds-snapshot";
