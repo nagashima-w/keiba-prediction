@@ -85,6 +85,7 @@ const ROUTES: readonly Route[] = [
   { name: "analyses", path: "/api/analyses", constant: "ANALYSES_PARAMS", allowed: ["race_id", "kaisai_date", "limit"], message: "クエリは race_id・kaisai_date・limit だけを、それぞれ1つまで指定できます", site: false },
   { name: "analyses/status", path: "/api/analyses/status", constant: "STATUS_PARAMS", allowed: ["kaisai_date", "race_id"], message: "クエリは kaisai_date(必須)と race_id(任意)だけを、それぞれ1つまで指定できます", site: false },
   { name: "analyses/{id}", path: "/api/analyses/123", constant: "NO_PARAMS", allowed: [], message: NO_QUERY, site: false },
+  { name: "model-forward", path: "/api/model-forward", constant: "NO_PARAMS", allowed: [], message: NO_QUERY, site: true }, // Issue #827
   { name: "reports", path: "/api/reports", constant: "NO_PARAMS", allowed: [], message: NO_QUERY, site: false },
   { name: "reports/{date}", path: "/api/reports/20261005", constant: "NO_PARAMS", allowed: [], message: NO_QUERY, site: false },
   { name: "monthly-reports", path: "/api/monthly-reports", constant: "NO_PARAMS", allowed: [], message: NO_QUERY, site: false },
@@ -122,8 +123,8 @@ describe("許可リストの外のキーは 400(全 18 ルート。ほかのル�
 describe("別サイト(Sec-Fetch-Site が same-origin・none 以外)の検査は、クエリの検査より先(別サイト検査をする 11 ルート)", () => {
   const checked = ROUTES.filter((r) => r.site);
 
-  it("前提: 別サイトを検査するルートは 11 本(Issue #488 で jra/check が加わり 8 → 9、Issue #463 で allocation-export が加わり 9 → 10、Issue #644 で market-edges が加わり 10 → 11)", () => {
-    expect(checked.map((r) => r.name)).toEqual(["horse-runs", "baba-fetch", "verify", "prior-export", "allocation-export", "races", "plan", "targets", "market-edges", "netkeiba/check", "jra/check", "baba-past"]);
+  it("前提: 別サイトを検査するルートは 11 本(Issue #488 で jra/check が加わり 8 → 9、Issue #463 で allocation-export が加わり 9 → 10、Issue #644 で market-edges が加わり 10 → 11、Issue #827 で model-forward が加わった)", () => {
+    expect(checked.map((r) => r.name)).toEqual(["horse-runs", "baba-fetch", "verify", "prior-export", "allocation-export", "races", "plan", "targets", "market-edges", "netkeiba/check", "jra/check", "baba-past", "model-forward"]);
   });
 
   for (const route of checked) {

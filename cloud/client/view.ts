@@ -14,6 +14,7 @@ import { MARK_REPAIRED_BADGE } from "../../packages/core/src/view/format";
 import type { AllocationBetRowView } from "../../packages/core/src/view/allocation-proposal-view";
 import { ACTUAL_HIGHER_MARK, FAIR_WIN_ODDS_LABEL, LABEL_ADJUSTED_DIFF, LABEL_CONCERNS, LABEL_HIGHLIGHTS, shiftNote, type CloseSection, type CourseListView, type CourseSection, type DevelopmentSection, type HorseCard, type HorseSortKey, type HorseTable, type MarkedHorse, type MarketEdgeCell, type ResultContent, type ResultModel, type SortDir, type TopProbHorse } from "./result";
 import type { FieldModel, PreviewModel, SectionModel, SettingsModel, WeightsModel } from "./settings-form";
+import { forwardNodes } from "./model-forward-view";
 import type { CalibrationTarget, StatRow, StatSection, VerifyModel, VerifyNotice, VersionCard, VersionsSection } from "./verify-model";
 import type { VerifyVenue } from "./api-verify";
 import type { MonthlyBodyView, MonthlyModel } from "./monthly-model";
@@ -1054,6 +1055,9 @@ function verifyScreen(model: VerifyModel, actions: ViewActions): VNode {
   }
   if (model.marks !== null) {
     body.push(...statSectionNodes(model.marks));
+  }
+  if (model.forward !== null) {
+    body.push(...forwardNodes(model.forward));
   }
   return h("div", { class: "screen verify-screen" }, [controls, ...body]);
 }

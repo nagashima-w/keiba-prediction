@@ -85,16 +85,19 @@ function respond(method: string, url: string): Resp {
 interface Harness {
   readonly app: App;
   readonly calls: { readonly method: string; readonly url: string }[];
+  /** `/api/model-forward` の呼び出し(Issue #827。検証の取得の数と混ぜない)。 */
+  readonly forwardCalls: { readonly method: string; readonly url: string }[];
   readonly timers: ReturnType<typeof createFakeTimers>;
   tree(): VNode;
 }
 
 function harness(role: Role, hash: string): Harness {
   const calls: { method: string; url: string }[] = [];
+  const forwardCalls: { method: string; url: string }[] = [];
   const timers = createFakeTimers();
   let latest: VNode | null = null;
   const fetchLike: FetchLike = async (url, init) => {
-    calls.push({ method: init.method, url });
+    (url === "/api/model-forward" ? forwardCalls : calls).push({ method: init.method, url });
     return respond(init.method, url);
   };
   const app = createApp({
@@ -109,7 +112,7 @@ function harness(role: Role, hash: string): Harness {
     isVisible: () => true,
     role,
   });
-  return { app, calls, timers, tree: () => latest! };
+  return { app, calls, forwardCalls, timers, tree: () => latest! };
 }
 
 /** 画面を開き、取得を待ち、時間を進め、押せるボタンをすべて押す(画面が出しうる要求をできるだけ引き出す)。 */
@@ -300,6 +303,7 @@ describe("Issue #263: 閲覧者の検証画面(更新ボタンが無く、集計
     viewer.app.start();
     await viewer.app.whenIdle();
     expect(viewer.calls).toEqual([{ method: "GET", url: "/api/verify?venue=all" }]);
+    expect(viewer.forwardCalls).toEqual([{ method: "GET", url: "/api/model-forward" }]); // Issue #827: 閲覧者にも新モデルの記録を取る(GET だけ)
     expect(textOf(viewer.tree())).not.toContain("管理者だけが使えます");
     expect(textOf(viewer.tree())).toContain("累積回収率");
     expect(textOf(viewer.tree())).toContain("管理者が更新したときの内容");
