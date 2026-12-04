@@ -2,7 +2,7 @@
  * 検証画面(`#verify`)の制御(Issue #219〈web の検証画面(1)〉)。取得・区分の切替・更新・ポーリング。DOM・fetch・タイマーは注入する(Node でテストできる)。
  * 画面ごとの状態を closure に持ち、画面を離れたら破棄する(`app.ts` が `enter`・`leave` を呼ぶ)。
  *
- *  - 開く(`enter`): `GET /api/verify?venue=all` を 1 回。他の API には出ない。区分の切替(`onVenue`)は、その区分で取り直す(サーバは 3 区分を同時にキャッシュしているので、D1 は読まない)。
+ *  - 開く(`enter`): `GET /api/verify?venue=all` を 1 回と、新モデルの前向きの記録(`GET /api/model-forward`。Issue #827)を 1 回。後者は検証の取得とは独立で(失敗しても検証の表示は落とさない)、区分の切替・更新・ポーリングでは取り直さない(画面に入るたびに 1 回)。この 2 つのほかの API には出ない。区分の切替(`onVenue`)は、その区分で取り直す(サーバは 3 区分を同時にキャッシュしているので、D1 は読まない)。
  *    「更新」(`onRefresh`)は `refresh=1`(サーバの最短間隔・1 日の上限は守られる)。取得中の「更新」は無視する。
  *  - **ポーリング(画面を開いている間だけ)**: 発走時刻の補完中だけ自動で取り直す。`preparing`(集計がまだ無い。{@link VERIFY_PREPARING_POLL_MS}=3 秒)と、集計が出ていて
  *    `staleReason` が `backfilling`({@link VERIFY_BACKFILL_POLL_MS}=5 秒)。通常の集計・柵(R2・最短間隔・1 日の上限)・エラーで止まっている準備中では張らない。`setInterval` は使わない
@@ -13,6 +13,8 @@
  */
 import { fetchVerify, verifyFetchFailureMessage, type VerifyOutcome, type VerifyVenue } from "./api-verify";
 import type { FetchLike } from "./api";
+import { fetchModelForward } from "./api-model-forward";
+import { forwardFailureMessage, type ForwardLoadState } from "./model-forward-model";
 import { buildVerifyModel, type CalibrationTarget, type VerifyLoadState, type VerifyModel, type VerifyPage } from "./verify-model";
 
 /** 準備中(集計がまだ無い)の更新間隔。 */
@@ -76,6 +78,8 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
   const expandedVersions = new Set<string>();
   /** 対応表の対象(Issue #254。区分の切替・更新をまたいで保つ。画面を離れたら補正後に戻す)。 */
   let calibrationTarget: CalibrationTarget = "adjusted";
+  /** 新モデルの前向きの記録(Issue #827)。検証の取得とは独立に、画面に入ったとき 1 回だけ取る(ポーリングしない。失敗しても検証の表示は落とさない)。 */
+  let forward: ForwardLoadState = { kind: "loading" };
   let gen = 0;
   let seq = 0;
   const inflight = new Set<Promise<unknown>>();
@@ -145,11 +149,25 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
     void promise.finally(() => inflight.delete(promise));
   }
 
+  /** 新モデルの前向きの記録を 1 回取る(世代が替わっていたら反映しない)。 */
+  function fetchForward(): void {
+    const g = gen;
+    forward = { kind: "loading" };
+    const promise = fetchModelForward(deps.fetch).then((result) => {
+      if (g !== gen) return; // 離れた・開き直した(古い応答)
+      forward = result.ok ? { kind: "ready", data: result.data } : { kind: "error", message: forwardFailureMessage(result.error) };
+      deps.onChange();
+    });
+    inflight.add(promise);
+    void promise.finally(() => inflight.delete(promise));
+  }
+
   function enter(): void {
     if (load !== null) return;
     gen += 1;
     venue = "all";
     fetchOnce("first", false);
+    fetchForward();
   }
 
   function leave(): void {
@@ -157,6 +175,7 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
     seq += 1;
     clearTimer();
     load = null;
+    forward = { kind: "loading" };
     venue = "all";
     expandedVersions.clear();
     calibrationTarget = "adjusted";
@@ -210,7 +229,7 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
     onVersionToggle,
     onCalibrationTarget,
     onVisibilityChange,
-    model: (page = "current") => buildVerifyModel({ load: load ?? { kind: "loading" }, page, venue, busy, pollStopped, expandedVersions: [...expandedVersions], calibrationTarget, admin: deps.admin }),
+    model: (page = "current") => buildVerifyModel({ load: load ?? { kind: "loading" }, page, venue, busy, pollStopped, expandedVersions: [...expandedVersions], calibrationTarget, admin: deps.admin, forward }),
     pending: () => [...inflight],
   };
 }

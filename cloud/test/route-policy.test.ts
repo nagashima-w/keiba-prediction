@@ -26,7 +26,7 @@ interface Expected {
 
 /** ルート × 役割の最終表(手書き)。閲覧者に許すのは GET(と、画面の `/`・`/app.js`・アイコン 7 本〈Issue #244〉の HEAD)だけ。 */
 const EXPECTED: readonly Expected[] = [
-  // ---- 閲覧者にも許す(21。画面と API が 14、アイコン〈Issue #244〉が 7) ----
+  // ---- 閲覧者にも許す(22。画面と API が 15、アイコン〈Issue #244〉が 7) ----
   { name: "/", sample: "/", viewer: ["GET", "HEAD"] },
   { name: "/app.js", sample: "/app.js", viewer: ["GET", "HEAD"] },
   { name: "/api/races", sample: "/api/races", viewer: ["GET"] },
@@ -45,6 +45,8 @@ const EXPECTED: readonly Expected[] = [
   { name: "/api/verify", sample: "/api/verify", viewer: ["GET"] },
   // 騎手・調教師の指標の一覧(Issue #644)。D1 の market_edge の読み取りだけ(LLM・netkeiba・R2 に触れない)。#643 の応答にすでに載っている値で、新しい露出は無い。GET だけ(HEAD は管理者専用)
   { name: "/api/market-edges", sample: "/api/market-edges", viewer: ["GET"] },
+  // 新モデルの前向きの記録(Issue #827)。別の Worker の読み取りだけ(こちらの D1・R2・netkeiba・LLM に触れない)。新モデルの確率・買い印は /api/analyses/status で閲覧者にすでに見えている。GET だけ(HEAD は管理者専用)
+  { name: "/api/model-forward", sample: "/api/model-forward", viewer: ["GET"] },
   // アイコン(Issue #244。タブの favicon・見出しの画像・apple-touch-icon。読み取りだけの静的な画像なので、閲覧者にも開く)
   { name: "/favicon.ico", sample: "/favicon.ico", viewer: ["GET", "HEAD"] },
   { name: "/apple-touch-icon.png", sample: "/apple-touch-icon.png", viewer: ["GET", "HEAD"] },
@@ -82,12 +84,12 @@ const EXPECTED: readonly Expected[] = [
 ];
 
 describe("ルート × 役割の表(手書きの期待値と、実装の requiredRole を全 method で突き合わせる)", () => {
-  it("前提: 表は 46 ルート(閲覧者に開くもの 21・管理者だけ 25)で、閲覧者に開く method の組は 30 通り(GET が 21・HEAD が 9)", () => {
-    expect(EXPECTED).toHaveLength(46);
-    expect(EXPECTED.filter((e) => e.viewer.length > 0)).toHaveLength(21);
+  it("前提: 表は 47 ルート(閲覧者に開くもの 22・管理者だけ 25)で、閲覧者に開く method の組は 31 通り(GET が 22・HEAD が 9)", () => {
+    expect(EXPECTED).toHaveLength(47);
+    expect(EXPECTED.filter((e) => e.viewer.length > 0)).toHaveLength(22);
     expect(EXPECTED.filter((e) => e.viewer.length === 0)).toHaveLength(25);
-    expect(EXPECTED.reduce((n, e) => n + e.viewer.length, 0)).toBe(30);
-    expect(EXPECTED.filter((e) => e.viewer.includes("GET"))).toHaveLength(21);
+    expect(EXPECTED.reduce((n, e) => n + e.viewer.length, 0)).toBe(31);
+    expect(EXPECTED.filter((e) => e.viewer.includes("GET"))).toHaveLength(22);
     expect(EXPECTED.filter((e) => e.viewer.includes("HEAD"))).toHaveLength(9);
     expect(ROUTE_RULES).toHaveLength(EXPECTED.length);
     expect(ROUTE_RULES.map((r) => r.path).sort()).toEqual(EXPECTED.map((e) => e.name).sort());
@@ -98,10 +100,10 @@ describe("ルート × 役割の表(手書きの期待値と、実装の require
     expect(requiredRole(method, sample)).toBe(expected);
   });
 
-  it("method の組み合わせの数: 46 ルート × 7 method = 322 通りのうち、閲覧者でよいのは 30 通りだけ", () => {
-    expect(cases).toHaveLength(322);
-    expect(cases.filter((c) => c[3] === "viewer")).toHaveLength(30);
-    expect(cases.filter((c) => c[3] === "admin")).toHaveLength(292);
+  it("method の組み合わせの数: 47 ルート × 7 method = 329 通りのうち、閲覧者でよいのは 31 通りだけ", () => {
+    expect(cases).toHaveLength(329);
+    expect(cases.filter((c) => c[3] === "viewer")).toHaveLength(31);
+    expect(cases.filter((c) => c[3] === "admin")).toHaveLength(298);
   });
 
   it("リクエストの method が小文字などの未知の表記でも、閲覧者に開かない(完全一致の大文字だけを認める)", () => {
@@ -194,12 +196,12 @@ describe("handler.ts の静的ガード(ルーティングの構文を走査す�
     expect(handleBody.length).toBeGreaterThan(2_000);
   });
 
-  it("pathname と完全一致で比べている path は 36 個。これにアイコン 7 本(ICON_PATHS。handler は iconAsset(pathname) で振り分ける)を足すと、表の完全一致のルート(43)と過不足なく一致する", () => {
+  it("pathname と完全一致で比べている path は 37 個。これにアイコン 7 本(ICON_PATHS。handler は iconAsset(pathname) で振り分ける)を足すと、表の完全一致のルート(44)と過不足なく一致する", () => {
     const literals = [...new Set([...code.matchAll(/\bpathname === "([^"]+)"/g)].map((m) => m[1]!))].sort();
     const exactRules = ROUTE_RULES.filter((r) => r.exact).map((r) => r.path).sort();
-    expect(literals).toHaveLength(36);
+    expect(literals).toHaveLength(37);
     expect(ICON_PATHS).toHaveLength(7);
-    expect(exactRules).toHaveLength(43);
+    expect(exactRules).toHaveLength(44);
     expect([...literals, ...ICON_PATHS].sort()).toEqual(exactRules);
     // アイコンの path が handler.ts に直書きされていない(表と共有する定数だけで振り分ける)
     for (const iconPath of ICON_PATHS) {

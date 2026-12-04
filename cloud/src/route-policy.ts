@@ -88,6 +88,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   exact("/api/verify", GET),
   // 騎手・調教師の指標の一覧(Issue #644)。D1 の `market_edge`・`market_edge_meta` の読み取りだけ(R2・netkeiba・LLM に触れない)。同じ値は `GET /api/analyses/{id}`(#643)にすでに載っていて、新しい露出は無い。GET だけ(HEAD は管理者専用)
   exact("/api/market-edges", GET),
+  // 新モデルの前向きの記録(Issue #827)。別の Worker〈env.MODEL〉の読み取りだけ(こちらの D1・R2・netkeiba・LLM に触れない)。新モデルの確率・買い印は `/api/analyses/status` で閲覧者にすでに見えていて、新しい露出は無い。GET だけ(HEAD は管理者専用)。別サイトからの GET は handler.ts が 403 にする
+  exact("/api/model-forward", GET),
   // アイコン(Issue #244)。handler.ts は `iconAsset(pathname)` で配る。パスの一覧は icons.ts と共有する(ここに直書きしない)
   ...ICON_PATHS.map((iconPath) => exact(iconPath, PAGE)),
   // ---- 管理者だけ(method を問わない) ----

@@ -50,7 +50,7 @@ describe("生成物のドリフトと決定性", () => {
     expect(unminified).not.toBe(CLIENT_JS);
   }, 60_000);
 
-  it("生成物は小さい(肥大の検知。上限は 258,000 バイト)", () => {
+  it("生成物は小さい(肥大の検知。上限は 275,000 バイト)", () => {
     // Issue #222: 上限を 125,000 から 175,000 へ引き上げた。移行画面(ファイルのブラウザ検証・アップロード・進捗の表示)を足したため。実測(`pnpm run build:client` が出力する CLIENT_JS のバイト数): #222 の前
     // (421c99c)は 117,977、実装後は 157,309(+39,332)。増分の内訳(esbuild の metafile の `bytesInOutput`): 移行の形式の検証 `cloud-migration-format.ts` 10,437・画面の文言を作る `migration-model.ts` 10,318・
     // API の分類と固定の失敗文言 `api-migration.ts` 7,829・制御 `migration-screen.ts` 2,565・検証 `migration-file.ts` 2,020・行の分割 `src/migration-reader.ts` 1,475、残りは `view.ts`・`dom.ts` の増分。
@@ -332,7 +332,10 @@ describe("生成物のドリフトと決定性", () => {
     // 増えたのは `api-analysis.ts` の塊の検査(`parseRaceModelBlock`・`fetchRaceStatusWithModel`)、`race.ts` の節の組み立て、`view.ts` の節、日本語の文言(`\u` エスケープ)。新しい部品・色は足していない。
     // (追記)Issue #812(一覧に「DO の拠点: NRT 成田(11/28 に確認)」の 1 行を出す。管理者の板の応答の colo の検査・日付ごとの保持・文言・都市名の表 `src/colo-city.ts`): 上限は 264,000 から 266,000 へ引き上げた。
     // 実測(`Buffer.byteLength(CLIENT_JS)`)は 263,275(基点 4a783238 のコミット済みの生成物)→ 264,899(+1,624。`pnpm run build:client` の出力〈「264899 バイト」〉)。新しい上限 266,000 の余裕は 266,000 - 264,899 = 1,101 バイト。
-    expect(Buffer.byteLength(CLIENT_JS)).toBeLessThan(266_000);
+    // (追記)Issue #827(検証の画面に「新モデルの前向きの記録」の節。応答の再検査 `api-model-forward.ts`・文字列の組み立て `model-forward-model.ts`・節の描画 `model-forward-view.ts`・`verify-screen.ts` の取得 1 回): 上限は 266,000 から 275,000 へ引き上げた。
+    // 実測(`Buffer.byteLength(CLIENT_JS)`)は 265,127(基点 e53421bc のコミット済みの生成物を `pnpm run build:client` で作り直した値)→ 274,223(+9,096。`pnpm run build:client` の出力〈「274223 バイト」〉)。新しい上限 275,000 の余裕は 275,000 - 274,223 = 777 バイト。
+    // 増えたのは応答の検査(口 2 つ・要素ごと)と、日本語の文言(`\u` エスケープ。1 文字 6 バイト)、表の描画。サーバが狭めた応答を、クライアントでも信用せず再検査するため、検査の分が大きい。
+    expect(Buffer.byteLength(CLIENT_JS)).toBeLessThan(275_000);
   });
 });
 
@@ -842,7 +845,8 @@ describe("生成物の実行スモーク(偽の DOM・偽の fetch。node:vm)", 
     const viewer = run("#verify", NOT_FOUND, "viewer");
     await until(() => viewer.calls.length >= 1 && viewer.root.children.some((c) => textOf(c).includes("検証")));
     await settle();
-    expect(viewer.calls.map((c) => c.url)).toEqual(["/api/verify?venue=all"]);
+    // Issue #827: 検証の取得のほかに、新モデルの前向きの記録(`/api/model-forward`)を 1 回だけ取る
+    expect(viewer.calls.map((c) => c.url)).toEqual(["/api/verify?venue=all", "/api/model-forward"]);
     expect(viewer.root.children.some((c) => textOf(c).includes("管理者だけが使えます"))).toBe(false);
     expect(buttonClasses(viewer.root)).toContain("verify-venue"); // 前提: 検証の画面が描画されている
     expect(buttonClasses(viewer.root)).not.toContain("refresh");
