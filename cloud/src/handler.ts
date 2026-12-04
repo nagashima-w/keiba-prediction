@@ -24,6 +24,7 @@ import type { GatePostRequest, GateResult, GateStatus } from "./gate-core";
 import { runJraCheck, type JraFetchLike } from "./jra-check";
 import { runGradeWinnerCheck, runShutubaCheck, validateRaceId, type CheckTarget } from "./netkeiba-check";
 import { attachMarketEdge, loadMarketEdge } from "./analysis-market-edge";
+import { loadModelForward } from "./model-forward";
 import { attachCourse, attachModel, loadModelResult, modelBlockOf } from "./model-result";
 import { readWinOdds5, type OddsSnapshotReadDb } from "./odds-snapshot-repository";
 import { D1MarketEdgeStore } from "./market-edge-repository";
@@ -606,6 +607,14 @@ export async function handle(
     return handleVerify(request, env, auth.role);
   }
 
+  if (pathname === "/api/model-forward") {
+    // 読み取り専用(別の Worker〈env.MODEL〉の summary と races を 1 回ずつ読むだけ。こちらの D1・R2・netkeiba・LLM には触れない)。閲覧者にも開く。GET だけ。Issue #827。
+    if (method !== "GET") {
+      return methodNotAllowed("GET");
+    }
+    return handleModelForward(request, env, deps.now ?? (() => new Date()));
+  }
+
   if (pathname === "/api/export/prior-dataset") {
     // 管理者専用(route-policy.ts)。DO の状態を読むか作成を始め、完成していれば R2 のファイルを返すだけ(Worker は D1 に触れない)。GET だけ(HEAD で DO を開かない)。Issue #266。
     if (method !== "GET") {
@@ -882,6 +891,23 @@ async function handleRaceArchiveRunsKick(request: Request, env: Env): Promise<Re
 }
 
 const HORSE_RUNS_PARAMS = new Set(["days", "cells"]);
+
+/**
+ * `GET /api/model-forward`(Issue #827。閲覧者にも開く): 新モデルの前向きの記録(別の Worker の summary と races)を、画面に要る項目だけに狭めて返す。
+ * 相手の口は呼ぶたびに相手の D1 に書くので、別サイトからの要求は 403 にする。順序は: `Sec-Fetch-Site`(別サイトからなら 403)→ クエリの検証(400。ここまでで MODEL に触れない)→ MODEL(失敗は 200 の本文の固定の種類名だけ)。
+ * キャッシュは持たない(画面に入ったときの 1 回だけ取る)。こちらの D1・R2 には触れない。
+ */
+async function handleModelForward(request: Request, env: Env, now: () => Date): Promise<Response> {
+  const crossSite = crossSiteRejection(request);
+  if (crossSite !== null) {
+    return crossSite;
+  }
+  const url = new URL(request.url);
+  if (hasInvalidQueryKeys(url, NO_PARAMS)) {
+    return badRequest("このパスにクエリは指定できません");
+  }
+  return json(await loadModelForward(env.MODEL, now()));
+}
 
 /**
  * `GET /api/baba-past`(Issue #769。管理者専用): 過去の馬場の埋め戻し(JraBabaPastBackfillDO)の進み具合。DO の `status()`(止まっているか・終わったか・待ちの理由・1 日の書き込み行数・積んだ PDF の数・年の頁の状態)と、

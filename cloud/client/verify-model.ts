@@ -8,6 +8,7 @@
 import { judgeCalibration, MIN_COUNT_FOR_JUDGMENT, type CalibrationVerdict, type ProportionInterval } from "@keiba/core/ev/binomial-interval";
 import { formatRecoveryPercent } from "../src/recovery-format";
 import { formatJstDateTime } from "./date";
+import { buildForwardView, type ForwardLoadState, type ForwardView } from "./model-forward-model";
 import type { BreakdownSectionView, CalibrationBinView, CloseComparisonView, CloseRoundView, ProposedSummaryView, PromptVersionView, VerifyOutcome, VerifyReportView, VerifyVenue } from "./api-verify";
 import {
   additionalInstructionsFullText,
@@ -60,6 +61,8 @@ export interface VerifyModelInput {
    * 追加指示の全文を出さない(版別は『あり/なし』だけ。サーバも全文を落とすが、画面でも出さない)。必須(省略で管理者の画面になる向きには倒さない)。
    */
   readonly admin: boolean;
+  /** 新モデルの前向きの記録の取得の状態(Issue #827。検証の取得とは独立。省略すると節を出さない)。 */
+  readonly forward?: ForwardLoadState;
 }
 
 export type Tone = "info" | "ok" | "error" | "wait";
@@ -254,6 +257,8 @@ export interface VerifyModel {
   readonly calibration: CalibrationSection | null;
   /** 印別的中率(Issue #220)。 */
   readonly marks: StatSection | null;
+  /** 新モデルの前向きの記録の節(Issue #827)。取得は検証の集計と独立で、過去の版のページ・取得の状態が渡されないときは null。 */
+  readonly forward: ForwardView | null;
 }
 
 const POLL_STOPPED_NOTICE = "自動更新を止めました。「更新」で取り直せます。";
@@ -644,5 +649,6 @@ export function buildVerifyModel(input: VerifyModelInput): VerifyModel {
     direction: ready === null || past ? null : directionSection(ready.report),
     calibration: ready === null || past ? null : calibrationSection(ready.report, input.calibrationTarget),
     marks: ready === null || past ? null : marksSection(ready.report),
+    forward: past || input.forward === undefined ? null : buildForwardView(input.forward),
   };
 }

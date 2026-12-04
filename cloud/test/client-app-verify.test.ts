@@ -10,7 +10,7 @@ import { calibrationFixture, priorCalibrationFixture, trendFixture, versionsFixt
 /**
  * Issue #219: アプリ全体の中の検証画面(`#verify`)。画面の出入り・他の画面との分離・区分の切替・更新・可視状態。
  * 守ること:
- *  - 検証画面は `GET /api/verify?venue=all` だけを取る(一覧・板・設定・レース・分析は取らない)。他の画面は `/api/verify` を取らない
+ *  - 検証画面は `GET /api/verify?venue=all` と、新モデルの前向きの記録(`GET /api/model-forward`。Issue #827。入るたびに 1 回。`forwardCalls` に分けて数える)だけを取る(一覧・板・設定・レース・分析は取らない)。他の画面は `/api/verify` を取らない
  *  - 補完中だけ自動で取り直し、離れると止まる。遅れて届く応答は今の画面に反映しない
  */
 
@@ -57,6 +57,8 @@ class FakeElement {
 interface Harness {
   readonly app: App;
   readonly calls: string[];
+  /** `/api/model-forward` の呼び出し(Issue #827。検証の取得の数と混ぜない)。 */
+  readonly forwardCalls: string[];
   readonly timers: ReturnType<typeof createFakeTimers>;
   hash: string;
   visible: boolean;
@@ -68,11 +70,16 @@ interface Harness {
 
 function harness(initialHash: string): Harness {
   const calls: string[] = [];
+  const forwardCalls: string[] = [];
   const timers = createFakeTimers();
   let latest: VNode | null = null;
   const doc: DomDocument = { createElement: (tag) => new FakeElement(tag) as never, createTextNode: (t) => new FakeText(t) };
   const mounter = createMounter(doc, { replaceChildren: () => {} });
   const fetchLike: FetchLike = async (url, init) => {
+    if (url === "/api/model-forward") {
+      forwardCalls.push(`${init.method} ${url}`);
+      return ok({ ok: true, summary: { kind: "unavailable", reason: "no_binding" }, races: { kind: "unavailable", reason: "no_binding" } });
+    }
     calls.push(`${init.method} ${url}`);
     if (url.startsWith("/api/verify?")) {
       const venue = new URL(url, "https://x.invalid").searchParams.get("venue") ?? "all";
@@ -85,6 +92,7 @@ function harness(initialHash: string): Harness {
   const h: Harness = {
     app: undefined as never,
     calls,
+    forwardCalls,
     timers,
     hash: initialHash,
     visible: true,
@@ -224,6 +232,25 @@ describe("検証画面を開く", () => {
     h.go("#verify");
     await h.app.whenIdle();
     expect(h.calls.filter((c) => c.includes("/api/verify"))).toHaveLength(3);
+  });
+
+  it("Issue #827: 検証画面に入るたびに /api/model-forward を 1 回だけ取る(区分の切替・更新・ポーリング・過去の版のページとの行き来では増えない)。離れて入り直すと取り直す", async () => {
+    const h = harness("#verify");
+    h.app.start();
+    await h.app.whenIdle();
+    expect(h.forwardCalls).toEqual(["GET /api/model-forward"]);
+    expect(textOf(h.tree())).toContain("新モデルの前向きの記録");
+    h.go("#verify-versions");
+    await h.app.whenIdle();
+    h.go("#verify");
+    await h.app.whenIdle();
+    expect(h.forwardCalls).toHaveLength(1);
+    h.go("#settings");
+    await h.app.whenIdle();
+    h.go("#verify");
+    await h.app.whenIdle();
+    expect(h.forwardCalls).toHaveLength(2);
+    expect(h.calls.some((c) => c.includes("/api/model-forward"))).toBe(false);
   });
 
   it("非表示でポーリングを止め、表示に戻ると即時に 1 回取る(app の onVisibilityChange が届く)", async () => {
