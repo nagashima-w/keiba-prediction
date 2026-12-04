@@ -3,6 +3,7 @@ import type { FetchLike } from "../client/api";
 import { fetchModelForward, parseModelForwardResponse, type ForwardData } from "../client/api-model-forward";
 import { buildForwardView, FORWARD_NOTE, type ForwardLoadState } from "../client/model-forward-model";
 import { forwardNodes } from "../client/model-forward-view";
+import { createMounter, type DomDocument } from "../client/dom";
 import { createVerifyScreen } from "../client/verify-screen";
 import { renderScreen } from "../client/view";
 import type { ViewActions } from "../client/view";
@@ -373,5 +374,60 @@ describe("verify-screen と結び付いた節", () => {
     h.screen.enter();
     await Promise.all(h.screen.pending());
     expect(h.screen.model("past").forward).toBeNull();
+  });
+});
+
+// ---- 実際の dom.ts の組み立て(許可リスト)を通した描画 ----
+
+class DomText {
+  constructor(readonly data: string) {}
+}
+class DomEl {
+  readonly children: unknown[] = [];
+  readonly attrs = new Map<string, string>();
+  constructor(readonly tag: string) {}
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+  appendChild(child: unknown): void {
+    this.children.push(child);
+  }
+  addEventListener(): void {}
+}
+const domTextOf = (n: unknown): string => (n instanceof DomText ? n.data : n instanceof DomEl ? n.children.map(domTextOf).join(" ") : "");
+const domCount = (n: unknown, tag: string): number => (n instanceof DomEl ? (n.tag === tag ? 1 : 0) + n.children.reduce<number>((a, c) => a + domCount(c, tag), 0) : 0);
+
+describe("実際の DOM の組み立て(dom.ts の許可リスト)を通した描画", () => {
+  it("レースの一覧に行がある状態でも、許可されていない要素・属性で例外にならず、表の行が出る", async () => {
+    const h = screenHarness(() => reply(200, body()));
+    h.screen.enter();
+    await Promise.all(h.screen.pending());
+    const tree = renderScreen(h.screen.model(), actions);
+    const doc: DomDocument = { createElement: (tag) => new DomEl(tag) as never, createTextNode: (t) => new DomText(t) as never };
+    let mounted: unknown = null;
+    const mount = createMounter(doc, { replaceChildren: (n: unknown) => (mounted = n) } as never);
+    expect(() => mount(tree, true)).not.toThrow();
+    expect(domCount(mounted, "tr")).toBeGreaterThanOrEqual(RACES.length + 1); // 見出しの行 + 一覧の行(前提: 空振りでない)
+    expect(domTextOf(mounted)).toContain("202605050812");
+    expect(domTextOf(mounted)).toContain("385.5%");
+  });
+
+  it("節のどの状態(取得中・失敗・読めない・一覧が空・一覧が読めない・内訳と未読あり)も、許可リストを通って描画できる", () => {
+    const doc: DomDocument = { createElement: (tag) => new DomEl(tag) as never, createTextNode: (t) => new DomText(t) as never };
+    const loads: ForwardLoadState[] = [
+      { kind: "loading" },
+      { kind: "error", message: "x" },
+      ready({ summary: { kind: "unavailable", reason: "error" } }),
+      ready({ races: { kind: "ok", data: [] } }),
+      ready({ races: { kind: "unavailable", reason: "http" } }),
+      ready({ summary: sum({ days: 3, R: { value: 1, ci: null, level: 0.95 }, pending: { a: 1 }, excluded: { b: 2 }, dropped: { c: 3 }, unread: 4 }) }),
+    ];
+    for (const load of loads) {
+      let mounted: unknown = null;
+      const mount = createMounter(doc, { replaceChildren: (n: unknown) => (mounted = n) } as never);
+      const nodes = forwardNodes(buildForwardView(load));
+      expect(() => mount({ tag: "div", attrs: {}, children: nodes }, true), JSON.stringify(load).slice(0, 50)).not.toThrow();
+      expect(domTextOf(mounted)).toContain("新モデルの前向きの記録");
+    }
   });
 });

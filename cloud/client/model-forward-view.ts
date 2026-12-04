@@ -13,7 +13,7 @@ function racesTable(rows: readonly ForwardRaceRow[]): VNode {
   const head = ["日付", "発走", "レース", "状態", "理由", "買い目(馬番)", "賭け金", "払戻"];
   return h("div", { class: "horse-table-wrap", role: "region", "aria-label": "新モデルのレースの一覧" }, [
     h("table", { class: "horse-table" }, [
-      h("thead", {}, [h("tr", {}, head.map((t) => h("th", { scope: "col" }, [t])))]),
+      h("thead", {}, [h("tr", {}, head.map((t) => h("th", {}, [t])))]),
       h("tbody", {}, rows.map((r) => h("tr", {}, [r.date, r.start, r.raceId, r.state, r.reason, r.bets, r.stake, r.ret].map((c) => h("td", {}, [c]))))),
     ]),
   ]);
