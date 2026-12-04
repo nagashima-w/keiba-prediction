@@ -333,7 +333,7 @@ describe("生成物のドリフトと決定性", () => {
     // (追記)Issue #812(一覧に「DO の拠点: NRT 成田(11/28 に確認)」の 1 行を出す。管理者の板の応答の colo の検査・日付ごとの保持・文言・都市名の表 `src/colo-city.ts`): 上限は 264,000 から 266,000 へ引き上げた。
     // 実測(`Buffer.byteLength(CLIENT_JS)`)は 263,275(基点 4a783238 のコミット済みの生成物)→ 264,899(+1,624。`pnpm run build:client` の出力〈「264899 バイト」〉)。新しい上限 266,000 の余裕は 266,000 - 264,899 = 1,101 バイト。
     // (追記)Issue #827(検証の画面に「新モデルの前向きの記録」の節。応答の再検査 `api-model-forward.ts`・文字列の組み立て `model-forward-model.ts`・節の描画 `model-forward-view.ts`・`verify-screen.ts` の取得 1 回): 上限は 266,000 から 275,000 へ引き上げた。
-    // 実測(`Buffer.byteLength(CLIENT_JS)`)は 265,127(基点 e53421bc のコミット済みの生成物を `pnpm run build:client` で作り直した値)→ 274,159(+9,032。`pnpm run build:client` の出力〈「274159 バイト」〉)。新しい上限 275,000 の余裕は 275,000 - 274,159 = 841 バイト。
+    // 実測(`Buffer.byteLength(CLIENT_JS)`)は 265,127(基点 e53421bc のコミット済みの生成物を `pnpm run build:client` で作り直した値)→ 274,234(+9,107。`pnpm run build:client` の出力〈「274234 バイト」〉)。新しい上限 275,000 の余裕は 275,000 - 274,234 = 766 バイト。
     // 増えたのは応答の検査(口 2 つ・要素ごと)と、日本語の文言(`\u` エスケープ。1 文字 6 バイト)、表の描画。サーバが狭めた応答を、クライアントでも信用せず再検査するため、検査の分が大きい。
     expect(Buffer.byteLength(CLIENT_JS)).toBeLessThan(275_000);
   });

@@ -109,6 +109,8 @@ function readRace(raw: unknown): ForwardRace | null {
   if (!isStr(race_id) || !isDate(date) || !isStr(start) || !isStr(state) || !(FORWARD_RACE_STATES as readonly string[]).includes(state) || !strOrNull(reason)) return null;
   if (!Array.isArray(bets) || !bets.every((b) => isNum(b) && Number.isInteger(b))) return null;
   if (!(stake === null || isCount(stake)) || !(ret === null || isCount(ret)) || !(hit === null || typeof hit === "boolean")) return null;
+  // state ごとの null の約束(サーバが検査済みだが、画面でも再検査する): 数えた(settled)は賭け金・払戻・的中が揃い、ほかは 3 つとも null。
+  if (state === "settled" ? stake === null || ret === null || hit === null : stake !== null || ret !== null || hit !== null) return null;
   return { race_id, date, start, state: state as ForwardRaceState, reason, bets: bets as number[], stake, ret, hit };
 }
 

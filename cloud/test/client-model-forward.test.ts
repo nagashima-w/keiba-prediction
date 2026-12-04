@@ -79,6 +79,16 @@ describe("parseModelForwardResponse", () => {
     expect(d.races.kind).toBe("ok");
   });
 
+  it.each([
+    ["settled なのに hit が null", { ...RACES[0], hit: null }],
+    ["settled なのに stake が null", { ...RACES[0], stake: null }],
+    ["dropped なのに stake が値", { ...RACES[2], stake: 100 }],
+    ["state が語彙の外(ほかは dropped と同じ)", { ...RACES[2], state: "won" }],
+  ])("races の要素の state ごとの null の約束に反する: %s は races だけ読めない扱い(サーバが検査済みでも、画面で再検査する)", (_n, bad) => {
+    const d = dataOf({ races: { kind: "ok", data: [RACES[1], bad] } });
+    expect(d.races).toEqual({ kind: "unavailable", reason: "bad_shape" });
+  });
+
   it("races の 1 件の型違いは races だけ読めない扱い", () => {
     const d = dataOf({ races: { kind: "ok", data: [RACES[0], { ...RACES[1], bets: "1" }] } });
     expect(d.races).toEqual({ kind: "unavailable", reason: "bad_shape" });
@@ -231,6 +241,8 @@ describe("節の表示(buildForwardView・forwardNodes)", () => {
     const loads: ForwardLoadState[] = [
       ready(),
       ready({ summary: sum({ days: 3, R: { value: 5, ci: null, level: 0.95 }, dLL5: { value: 0.5, n: 1, ci: null, level: 0.95 }, pending: { a: 1 }, excluded: { b: 2 }, dropped: { c: 3 }, unread: 4 }) }),
+      ready({ summary: sum({ days: 12, R: { value: null, ci: null, level: 0.95 }, dLL5: { value: null, n: 0, ci: null, level: 0.95 }, last_date: null }) }),
+      ready({ races: { kind: "ok", data: [] } }),
       ready({ summary: { kind: "unavailable", reason: "error" } }),
       ready({ races: { kind: "unavailable", reason: "http" } }),
       { kind: "loading" },

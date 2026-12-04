@@ -183,7 +183,7 @@ describe("GET /api/model-forward: 失敗は固定の種類名だけ", () => {
     ["settled なのに hit が null", { ...RACE_SETTLED, hit: null }],
     ["dropped なのに stake が値", { ...RACE_DROPPED, stake: 100 }],
     ["pending なのに hit が値", { ...RACE_DROPPED, state: "pending", hit: false }],
-    ["state が語彙の外", { ...RACE_SETTLED, state: "won" }],
+    ["state が語彙の外(ほかの項目は dropped と同じで、語彙の検査だけが拒める)", { ...RACE_DROPPED, state: "won" }],
     ["bets が昇順でない", { ...RACE_SETTLED, bets: [2, 1] }],
     ["bets に重複", { ...RACE_SETTLED, bets: [1, 1] }],
     ["bets に 0", { ...RACE_SETTLED, bets: [0, 1] }],
