@@ -1445,3 +1445,12 @@ describe("formatModelAux(Issue #805)", () => {
     expect(formatModelAux(a)).toBe(text);
   });
 });
+
+describe("#826 買い印の列(HorseCard.model.buy)", () => {
+  const tableOf = (a: AnalysisDetail) => content(a).horseTable!;
+  it("modelBuy が true の馬だけ model.buy が true。ほかの値(確率の文字列)は変わらない", () => {
+    const t = tableOf(analysis({ horses: [horse(1, { modelProb: 0.25, modelEv: 2, modelBuy: true } as never), horse(2, { modelProb: 0.25, modelEv: 2, modelBuy: false } as never), horse(3, { modelProb: 0.25, modelEv: 2 })], modelNote: "注記" }));
+    expect(t.rows.map((r) => r.model.buy)).toEqual([true, false, false]);
+    expect(t.rows.map((r) => r.model.prob)).toEqual(["25.0%", "25.0%", "25.0%"]);
+  });
+});

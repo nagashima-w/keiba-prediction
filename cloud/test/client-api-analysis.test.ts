@@ -963,3 +963,40 @@ describe("#806 fetchRaceStatusWithModel", () => {
     expect(await fetchRaceStatusWithModel(failing, "20260628", "202603020211")).toEqual({ ok: false, error: { kind: "network" } });
   });
 });
+
+describe("#826 買い印の読み取り(modelBuy・buy)", () => {
+  const readHorse = (over: Record<string, unknown>) => parseAnalysisResponse(200, { ok: true, analysis: { ...ANALYSIS, horses: [{ ...HORSE, ...over }] } });
+  const horseOf = (over: Record<string, unknown>) => {
+    const r = readHorse(over);
+    if (!r.ok) throw new Error("読めない");
+    return r.analysis.horses[0]!;
+  };
+
+  it("分析の馬: modelBuy が true のときだけ印。文字列・数値・false・無しは印なし(馬の行も確率も落とさない)", () => {
+    expect(horseOf({ modelBuy: true }).modelBuy).toBe(true);
+    for (const v of ["true", 1, false, null, [true]]) {
+      const h = horseOf({ modelBuy: v, modelProb: 0.2 });
+      expect(h.modelBuy, String(v)).toBeFalsy();
+      expect(h.modelProb).toBe(0.2);
+    }
+    expect(horseOf({}).modelBuy).toBeFalsy();
+  });
+
+  it("分析の馬: buy_reason・ev_win などの外のキーは引き継がない", () => {
+    const h = horseOf({ modelBuy: true, buy_reason: "<b>x</b>", ev_win: 9.9 });
+    expect(JSON.stringify(h)).not.toContain("<b>x</b>");
+    expect(JSON.stringify(h)).not.toContain("9.9");
+  });
+
+  it("状態の応答の model: 馬の buy が true のときだけ印。崩れた値・無しは印なしで、塊全体は捨てない", () => {
+    const m = parseRaceModelBlock({ model: { status: "ok", stage: "final", note: "n", horses: [
+      { umaban: 1, prob: 0.1, ev: null, aux: null, buy: true },
+      { umaban: 2, prob: 0.1, ev: null, aux: null, buy: "true" },
+      { umaban: 3, prob: 0.1, ev: null, aux: null, buy: 1 },
+      { umaban: 4, prob: 0.1, ev: null, aux: null, buy: false },
+      { umaban: 5, prob: 0.1, ev: null, aux: null },
+    ] } });
+    expect(m).not.toBeNull();
+    expect(m!.horses.map((h) => h.buy === true)).toEqual([true, false, false, false, false]);
+  });
+});

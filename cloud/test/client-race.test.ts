@@ -709,3 +709,13 @@ describe("modelSection(新モデルでの分析の節)", () => {
     expect(section(ready({ rows: [row(OTHER_RACE_ID, "pre_race", "done", { analysisId: 7 })], model: BLOCK })), "別のレースの分析では隠さない").not.toBeNull();
   });
 });
+
+describe("#826 新モデルでの分析の節の買い印", () => {
+  it("馬の buy が true のときだけ行の buy が true(無い・false は false)。値の文字列は変わらない", () => {
+    const block: RaceModelBlock = { status: "ok", stage: "final", note: "n", horses: [{ umaban: 1, prob: 0.1, ev: 1.5, aux: null, buy: true }, { umaban: 2, prob: 0.1, ev: 1.5, aux: null, buy: false }, { umaban: 3, prob: 0.1, ev: 1.5, aux: null }] };
+    const m = buildRaceModel(input({ status: { kind: "ready", rows: [], prior: null, model: block } }));
+    expect(m.modelSection).not.toBeNull();
+    expect(m.modelSection!.rows.map((r) => r.buy)).toEqual([true, false, false]);
+    expect(m.modelSection!.rows.map((r) => r.prob)).toEqual(["10.0%", "10.0%", "10.0%"]);
+  });
+});
