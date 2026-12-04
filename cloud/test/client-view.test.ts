@@ -2275,3 +2275,58 @@ describe("別の Worker の確率の節の VNode(Issue #806)", () => {
     expect(byClass(t, "model-section")).toHaveLength(0);
   });
 });
+
+/**
+ * Issue #826: 新モデルの買い印。確率のセルの中に、小さい文字「買い」(`ev-table-plus` の流用)を足す。
+ * 分析の詳しい中身の表(B)と、新モデルでの分析の節(A)の両方。印は文字なので色だけに頼らない。外の文字列(`buy_reason` など)は画面に出ない。
+ */
+describe("新モデルの買い印の VNode(Issue #826)", () => {
+  const H = (umaban: number, over: Record<string, unknown>) =>
+    ({ umaban, name: `馬${umaban}`, prior: 0.3, adjustedProb: 0.2, placeOddsMin: 3.0, ev: 0.9, isPositive: false, mark: null, reason: null, highlights: [], concerns: [], winProb: null, fairWinOdds: null, winOdds: 12.0, fairPlaceOdds: null, actualPlaceOddsMin: null, actualPlaceOddsMax: null, modelProb: 0.25, modelEv: 2, ...over }) as AnalysisDetail["horses"][number];
+  const tds = (r: VNode): VNode[] => findAll(r, (n) => n.tag === "td");
+  const resultOf = (a: AnalysisDetail): VNode => renderScreen(buildResultModel({ route, source: { kind: "ready", analysis: a }, openHorses: allOpen(a) }), noopActions);
+
+  it("分析の表(B): 買い印の馬の確率のセルに「買い」。印の無い馬・modelBuy が false の馬には出ない。列の数は変わらない", () => {
+    const a = analysis({ horses: [H(1, { modelBuy: true }), H(2, { modelBuy: false }), H(3, {})], modelNote: "注記" });
+    const t = resultOf(a);
+    const rows = byClass(t, "eval-row");
+    expect(rows).toHaveLength(3);
+    expect(tds(rows[0]!)).toHaveLength(9);
+    expect(rows.map((r) => rawTextOf(tds(r)[7]!))).toEqual(["25.0%買い", "25.0%", "25.0%"]);
+    expect(byClass(t, "ev-table-plus")).toHaveLength(1);
+    expect(textOf(byClass(t, "ev-table-plus")[0]!)).toBe("買い");
+  });
+
+  it("分析の表(B): 「EVプラス」と「買い」が同じ行に並んでも、別のセルの別の文字で見分けられる(EVプラスは EV のセル、買いは確率のセル)", () => {
+    const t = resultOf(analysis({ horses: [H(1, { modelBuy: true, isPositive: true, ev: 1.4 })], modelNote: "注記" }));
+    const cells = tds(byClass(t, "eval-row")[0]!);
+    const plus = byClass(t, "ev-table-plus");
+    expect(plus.map(textOf).sort()).toEqual(["EVプラス", "買い"]);
+    const holder = (label: string) => cells.findIndex((c) => rawTextOf(c).includes(label));
+    expect(holder("EVプラス")).toBe(4);
+    expect(holder("買い")).toBe(7);
+    expect(rawTextOf(cells[4]!)).not.toContain("買い");
+    expect(rawTextOf(cells[7]!)).not.toContain("EVプラス");
+  });
+
+  it("新モデルでの分析の節(A): 買い印の馬の確率のセルに「買い」。外の文字列(buy_reason など)の追加のキーは出ない", () => {
+    const block = {
+      status: "ok" as const,
+      stage: "final" as const,
+      note: "注記",
+      horses: [
+        { umaban: 1, prob: 0.05, ev: null, aux: null, buy: true, buy_reason: "<b>秘密の理由</b>", ev_win: 987.654 },
+        { umaban: 3, prob: 0.25, ev: 2, aux: null, buy: false },
+        { umaban: 4, prob: 0.1, ev: 1, aux: null },
+      ],
+    };
+    const t = renderScreen(buildRaceModel(raceInput({ status: { kind: "ready", rows: [row("morning", "done", { prior: true })], prior: PRIOR_VIEW, model: block } as RaceModelInput["status"] })), noopActions);
+    const sec = byClass(t, "model-section")[0]!;
+    const trs = findAll(sec, (n) => n.tag === "tr" && tds(n).length > 0);
+    expect(trs.map((r) => rawTextOf(tds(r)[3]!))).toEqual(["5.0%買い", "25.0%", "10.0%"]);
+    expect(textOf(byClass(sec, "ev-table-plus")[0]!)).toBe("買い");
+    expect(byClass(sec, "ev-table-plus")).toHaveLength(1);
+    expect(JSON.stringify(t)).not.toContain("秘密の理由");
+    expect(JSON.stringify(t)).not.toContain("987.654");
+  });
+});

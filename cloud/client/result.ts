@@ -146,7 +146,7 @@ export interface HorseCard {
   /** 騎手・調教師の指標のセル(Issue #643)。 */
   readonly marketEdge: HorseMarketCells;
   /** 別の Worker が計算した確率と、確率 × 5 分前の単勝のセル(Issue #796)。値が無い馬は「—」。列を出すかは `HorseTable.columns`。 */
-  readonly model: { readonly prob: string; readonly ev: string; /** 補助の値(Issue #805)。`＋0.42(2位/16頭)` の形(負は全角の −、0.00 は符号なし)。無ければ「—」。 */ readonly aux: string };
+  readonly model: { readonly prob: string; readonly ev: string; /** 補助の値(Issue #805)。`＋0.42(2位/16頭)` の形(負は全角の −、0.00 は符号なし)。無ければ「—」。 */ readonly aux: string; /** 買い印(Issue #826)。サーバが付けた `modelBuy` が true の馬だけ true。 */ readonly buy: boolean };
   /** コース別の成績の文(Issue #802。参考の情報)。欄の無い馬は null。画面は詳しい中身のタイム指数の行の下に出す。 */
   readonly courseFit: CourseFitLines | null;
   readonly umaban: number;
@@ -670,7 +670,7 @@ export function contentOf(a: AnalysisDetail, readOnly = false, notesOpen = false
     timeIndexLine: h.timeIndexLine ?? null,
     marketEdge: h.marketEdge == null ? { jockey: EMPTY_MARKET_CELL, trainer: EMPTY_MARKET_CELL } : { jockey: marketCellOf(h.marketEdge.jockey), trainer: marketCellOf(h.marketEdge.trainer) },
     courseFit: courseFitLinesOf(h.courseFit),
-    model: { prob: h.modelProb == null ? NO_MARKET_VALUE : formatPercent(h.modelProb), ev: h.modelEv == null ? NO_MARKET_VALUE : formatEv(h.modelEv), aux: h.modelAux == null ? NO_MARKET_VALUE : formatModelAux(h.modelAux) },
+    model: { prob: h.modelProb == null ? NO_MARKET_VALUE : formatPercent(h.modelProb), ev: h.modelEv == null ? NO_MARKET_VALUE : formatEv(h.modelEv), aux: h.modelAux == null ? NO_MARKET_VALUE : formatModelAux(h.modelAux), buy: h.modelBuy === true },
     sortValues: {
       prior: finiteOrNull(h.prior),
       adjusted: llmEffective ? finiteOrNull(h.adjustedProb) : null,

@@ -160,6 +160,8 @@ export interface ModelSectionRow {
   readonly prob: string;
   readonly ev: string;
   readonly aux: string;
+  /** 買い印(Issue #826)。応答の `buy` が true の馬だけ true。 */
+  readonly buy: boolean;
 }
 
 /**
@@ -326,6 +328,7 @@ function modelSectionOf(route: Route, rows: readonly BoardRow[], block: RaceMode
       prob: formatPercent(h.prob),
       ev: h.ev === null ? NO_MARKET_VALUE : formatEv(h.ev),
       aux: h.aux === null ? NO_MARKET_VALUE : formatModelAux(h.aux),
+      buy: h.buy === true,
     };
   });
   const fits = sorted.flatMap((h) => {

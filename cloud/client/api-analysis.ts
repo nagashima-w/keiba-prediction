@@ -85,6 +85,8 @@ export interface AnalysisHorse {
   readonly modelEv?: number | null;
   /** 別の Worker が返す、馬ごとの補助の値(Issue #805。小数 2 桁の値・応答の中での順位・値を持つ馬の数)。形が崩れたもの・キー無しは null。 */
   readonly modelAux?: { readonly value: number; readonly rank: number; readonly of: number } | null;
+  /** 買い印(Issue #826)。サーバが「確定の計算で買うと判定された馬」にだけ true を付ける。true 以外(無い・false・崩れた値)は、キーごと無し(パーサは true のときだけ足す)。 */
+  readonly modelBuy?: true;
   /** その馬のコース別の成績(Issue #802。参考の情報)。サーバが検査して付ける。無い・形が不正な馬は、キーごと無し(パーサは足さない)。 */
   readonly courseFit?: AnalysisCourseFit;
 }
@@ -415,7 +417,7 @@ function parseHorse(row: unknown): AnalysisHorse | null {
   // 配列は複製して持つ(応答の本体と配列を共有しない)。
   // Issue #802: コースの成績は、形が不正ならキーごと無し(欄が無い応答と区別しない。補助の表示なので応答ごと不正にはしない)。
   const courseFit = parseCourseFit(row["courseFit"]);
-  return { umaban, name, prior, adjustedProb, placeOddsMin, ev, isPositive, mark, markFrom, reason, highlights: [...highlights], concerns: [...concerns], winProb, fairWinOdds, winOdds, fairPlaceOdds, actualPlaceOddsMin, actualPlaceOddsMax, earlyPos, latePos, legStyle, timeIndexLine, marketEdge, modelProb, modelEv, modelAux, ...(courseFit === null ? {} : { courseFit }) };
+  return { umaban, name, prior, adjustedProb, placeOddsMin, ev, isPositive, mark, markFrom, reason, highlights: [...highlights], concerns: [...concerns], winProb, fairWinOdds, winOdds, fairPlaceOdds, actualPlaceOddsMin, actualPlaceOddsMax, earlyPos, latePos, legStyle, timeIndexLine, marketEdge, modelProb, modelEv, modelAux, ...(row["modelBuy"] === true ? { modelBuy: true as const } : {}), ...(courseFit === null ? {} : { courseFit }) };
 }
 
 /** LLM の呼び出し1件。許可したキーだけを写す(余計なキーは持ち込まない)。どれか1つでも型が違えば null。 */
@@ -637,7 +639,7 @@ export interface RaceModelBlock {
   readonly status: "ok" | "none";
   readonly stage: "final" | "preday" | "provisional" | null;
   readonly note: string;
-  readonly horses: readonly { readonly umaban: number; readonly prob: number; readonly ev: number | null; readonly aux: { readonly value: number; readonly rank: number; readonly of: number } | null; readonly courseFit?: AnalysisCourseFit }[];
+  readonly horses: readonly { readonly umaban: number; readonly prob: number; readonly ev: number | null; readonly aux: { readonly value: number; readonly rank: number; readonly of: number } | null; /** 買い印(Issue #826)。true のときだけ持つ(崩れた値・無しはキーごと無し)。 */ readonly buy?: boolean; readonly courseFit?: AnalysisCourseFit }[];
   readonly course?: AnalysisCourse;
 }
 
@@ -664,7 +666,7 @@ export function parseRaceModelBlock(body: unknown): RaceModelBlock | null {
     if (raw["aux"] !== null && aux === null) return null;
     seen.add(umaban);
     const fit = parseCourseFit(raw["courseFit"]);
-    out.push({ umaban, prob, ev: ev === null ? null : (ev as number), aux, ...(fit === null ? {} : { courseFit: fit }) });
+    out.push({ umaban, prob, ev: ev === null ? null : (ev as number), aux, ...(raw["buy"] === true ? { buy: true as const } : {}), ...(fit === null ? {} : { courseFit: fit }) });
   }
   const course = parseCourse(m["course"]);
   return { status, stage, note, horses: out, ...(course === null ? {} : { course }) };

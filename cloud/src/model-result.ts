@@ -6,6 +6,7 @@
  *  - 理由の表示は固定の語彙だけ({@link MODEL_NONE_LABELS})。外から来た理由の文字列は、語彙に無ければ「理由不明」にし、HTML に入れない。
  *  - 「確率 × 5 分前の単勝」は、本番の `odds_snapshots`(`lead_min = 5`)の単勝と掛ける。5 分前の単勝が無い馬は掛け算だけ null。
  *  - 暫定(Issue #800。`status: "none"` に `stage`・`horses` が付く応答)は「暫定」と区別して出し、応答の `odds_win` で掛ける。`stage`・`odds_source` は固定の表に無ければ暫定の列を出さない(計算なし)。
+ *  - 買い印(Issue #826。馬ごとの `buy_a0`・`buy_rule`): 確定の応答で `buy_a0 === true` かつ `buy_rule === "A0"` の馬だけ印にする。暫定・崩れた値・項目なしは、その馬の印なしにするだけで、確率などの表示は落とさない(全体を unavailable にしない)。`buy_reason`・`ev_win` は読まない。
  *  - 馬ごとの補助の値(`u_mat`)は、別の Worker が返す値で、小数 2 桁に丸めた値と、そのレースの応答の中での順位・頭数を送る(Issue #805)。
  *  - バインディングが無い・地方のレースのときは null(何も読まない。応答に足さない)。
  *  - コースの参考情報(Issue #802。`course`・各馬の `course_fit`)は、確率の検査とは独立に読む(`./model-course`)。応答そのものが不正(HTTP が 200 でない・race_id の不一致・JSON でない)ときだけ出さない。
@@ -65,7 +66,7 @@ export interface ModelProvisional {
 }
 
 export type ModelParsed =
-  | { readonly kind: "ok"; readonly stage: ModelStage; readonly probs: ReadonlyMap<number, number>; readonly aux: ReadonlyMap<number, ModelAux>; readonly provisional: ModelProvisional | null }
+  | { readonly kind: "ok"; readonly stage: ModelStage; readonly probs: ReadonlyMap<number, number>; readonly aux: ReadonlyMap<number, ModelAux>; readonly provisional: ModelProvisional | null; readonly buy: ReadonlySet<number> }
   | { readonly kind: "none"; readonly reason: ModelNoneReason };
 
 const UNAVAILABLE: ModelParsed = { kind: "none", reason: "unavailable" };
@@ -98,10 +99,11 @@ function buildAux(raw: ReadonlyMap<number, number>): Map<number, ModelAux> {
 }
 
 /** 馬の並びを検証する。1 頭でも外れたら null(全体を捨てる)。`withOdds` のときは単勝の表も作る。 */
-function readHorses(horses: unknown[]): { probs: Map<number, number>; aux: Map<number, ModelAux>; winOdds: Map<number, number> } | null {
+function readHorses(horses: unknown[]): { probs: Map<number, number>; aux: Map<number, ModelAux>; winOdds: Map<number, number>; buy: Set<number> } | null {
   const probs = new Map<number, number>();
   const rawAux = new Map<number, number>();
   const winOdds = new Map<number, number>();
+  const buy = new Set<number>();
   for (const h of horses) {
     if (!isRecord(h)) return null;
     const umaban = h["umaban"];
@@ -113,8 +115,10 @@ function readHorses(horses: unknown[]): { probs: Map<number, number>; aux: Map<n
     if (u !== null) rawAux.set(umaban, u);
     const o = h["odds_win"];
     if (typeof o === "number" && Number.isFinite(o) && o > 0) winOdds.set(umaban, o);
+    // 買い印(Issue #826)。true かつ規則が "A0" のときだけ。崩れた値・項目なしは印なし(馬の検査は落とさない)。
+    if (h["buy_a0"] === true && h["buy_rule"] === "A0") buy.add(umaban);
   }
-  return { probs, aux: buildAux(rawAux), winOdds };
+  return { probs, aux: buildAux(rawAux), winOdds, buy };
 }
 
 /** HTTP の状態と JSON の本文を検証する。`raceId` は求めたレース(応答の `race_id` と一致しなければ unavailable)。 */
@@ -141,6 +145,7 @@ export function parseModelResponse(httpStatus: number, body: unknown, raceId: st
       stage: stage as ProvisionalStage,
       probs: read.probs,
       aux: read.aux,
+      buy: new Set<number>(), // 暫定は印を出さない(Issue #826)
       provisional: { stage: stage as ProvisionalStage, oddsSource: source as ModelOddsSource, takenAtMs: typeof taken === "number" ? taken : null, winOdds: read.winOdds },
     };
   }
@@ -150,7 +155,7 @@ export function parseModelResponse(httpStatus: number, body: unknown, raceId: st
   }
   const read = readHorses(body["horses"]);
   if (read === null) return UNAVAILABLE;
-  return { kind: "ok", stage: "final", probs: read.probs, aux: read.aux, provisional: null };
+  return { kind: "ok", stage: "final", probs: read.probs, aux: read.aux, provisional: null, buy: read.buy };
 }
 
 /** 馬ごとのセル。`ev` は 確率 × 単勝(確定は 5 分前の単勝、暫定は応答の単勝。単勝が無ければ null)。`aux` は補助の値(Issue #805。無ければ null)。 */
@@ -158,6 +163,8 @@ export interface ModelCell {
   readonly prob: number;
   readonly ev: number | null;
   readonly aux: ModelAux | null;
+  /** 買い印(Issue #826)。確定の応答で `buy_a0 === true` かつ `buy_rule === "A0"` の馬だけ true。 */
+  readonly buy: boolean;
 }
 
 export interface ModelColumn {
@@ -169,6 +176,9 @@ export interface ModelColumn {
   /** 馬番 → セル。`none` のときは空。応答に無い馬は載せない(画面は —)。 */
   readonly byUmaban: ReadonlyMap<number, ModelCell>;
 }
+
+/** 買い印の意味(Issue #826。固定の語彙。印の馬が 1 頭以上のときだけ注記の末尾に付く)。 */
+export const MODEL_BUY_NOTE = "印(買い): 新モデルの規則で、発走5分前の確定の計算により買うと判定された馬(単勝100円の前提)";
 
 /** epoch ミリ秒 → JST の `M/D HH:MM`。 */
 function jstShort(ms: number): string {
@@ -187,7 +197,7 @@ export function buildModelColumn(parsed: ModelParsed, win5: ReadonlyMap<number, 
   const byUmaban = new Map<number, ModelCell>();
   for (const [umaban, prob] of parsed.probs) {
     const odds = oddsOf?.get(umaban);
-    byUmaban.set(umaban, { prob, ev: odds === undefined ? null : prob * odds, aux: parsed.aux.get(umaban) ?? null });
+    byUmaban.set(umaban, { prob, ev: odds === undefined ? null : prob * odds, aux: parsed.aux.get(umaban) ?? null, buy: parsed.buy.has(umaban) });
   }
   if (prov !== null) {
     const at = prov.takenAtMs === null ? "" : `(${jstShort(prov.takenAtMs)} 時点)`;
@@ -198,10 +208,12 @@ export function buildModelColumn(parsed: ModelParsed, win5: ReadonlyMap<number, 
       byUmaban,
     };
   }
-  const note =
+  const base =
     win5 === null
       ? "新モデルが計算した勝つ確率。発走5分前の単勝の記録が無いため、確率 × 単勝は —"
       : "新モデルが計算した勝つ確率と、確率 × 発走5分前の単勝(記録の無い馬は —)";
+  // 印の馬が 1 頭以上のときだけ、印の意味を 1 文足す(記述の言葉だけ。規則の名前は出さない)。
+  const note = parsed.buy.size > 0 ? `${base}。${MODEL_BUY_NOTE}` : base;
   return { status: "ok", stage: "final", note, byUmaban };
 }
 
@@ -214,7 +226,7 @@ export function attachModel<V extends Pick<AnalysisView, "horses">>(view: V, col
     ...view,
     horses: view.horses.map((h) => {
       const cell = column.byUmaban.get(h.umaban);
-      return { ...h, modelProb: cell?.prob ?? null, modelEv: cell?.ev ?? null, modelAux: cell?.aux ?? null };
+      return { ...h, modelProb: cell?.prob ?? null, modelEv: cell?.ev ?? null, modelAux: cell?.aux ?? null, modelBuy: cell?.buy ?? false };
     }),
     modelStatus: column.status,
     modelStage: column.stage,
@@ -315,7 +327,7 @@ export interface ModelBlock {
   readonly status: "ok" | "none";
   readonly stage: ModelStage | null;
   readonly note: string;
-  readonly horses: readonly { readonly umaban: number; readonly prob: number; readonly ev: number | null; readonly aux: ModelAux | null; readonly courseFit?: CourseFit }[];
+  readonly horses: readonly { readonly umaban: number; readonly prob: number; readonly ev: number | null; readonly aux: ModelAux | null; readonly buy: boolean; readonly courseFit?: CourseFit }[];
   readonly course?: CourseView;
 }
 
@@ -327,7 +339,7 @@ export function modelBlockOf(result: ModelResult | null): ModelBlock | null {
   }
   const horses = [...column.byUmaban].map(([umaban, cell]) => {
     const fit = course?.fits.get(umaban);
-    return { umaban, prob: cell.prob, ev: cell.ev, aux: cell.aux, ...(fit === undefined ? {} : { courseFit: fit }) };
+    return { umaban, prob: cell.prob, ev: cell.ev, aux: cell.aux, buy: cell.buy, ...(fit === undefined ? {} : { courseFit: fit }) };
   });
   return { status: "ok", stage: column.stage, note: column.note, horses, ...(course?.course == null ? {} : { course: course.course }) };
 }

@@ -331,7 +331,7 @@ function modelSectionNode(s: ModelSection): VNode {
           h("div", { class: "horse-table-wrap", role: "region", "aria-label": `${s.heading}の表` }, [
             h("table", { class: "horse-table" }, [
               h("thead", {}, [h("tr", {}, s.columns.map((c) => h("th", {}, [c.label])))]),
-              h("tbody", {}, s.rows.map((r) => h("tr", { class: "eval-row" }, s.columns.map((c) => h("td", {}, [c.key === "umaban" ? `${r.umaban}` : (r[c.key] ?? "")]))))),
+              h("tbody", {}, s.rows.map((r) => h("tr", { class: "eval-row" }, s.columns.map((c) => h("td", {}, [c.key === "umaban" ? `${r.umaban}` : (r[c.key] ?? ""), ...(c.key === "prob" ? buyMark(r.buy) : [])]))))),
             ]),
           ]),
         ];
@@ -474,6 +474,11 @@ function horseToggle(content: ResultContent, r: HorseCard, open: boolean, action
   );
 }
 
+/** 新モデルの買い印(Issue #826)。確率のセルに小さい文字「買い」(EV プラスの「EVプラス」と同じ部品〈ev-table-plus〉。EV のセルの「EVプラス」とはセルも文字も別)。固定の文字だけ。 */
+function buyMark(buy: boolean): VNode[] {
+  return buy ? [h("small", { class: "ev-table-plus" }, ["買い"])] : [];
+}
+
 function horseTable(content: ResultContent, table: HorseTable, actions: ViewActions): VNode[] {
   const hasAdjusted = table.columns.some((c) => c.key === "adjusted");
   const hasMarket = table.columns.some((c) => c.key === "jockey");
@@ -506,7 +511,7 @@ function horseTable(content: ResultContent, table: HorseTable, actions: ViewActi
       h("td", {}, [r.winOdds.actual]),
       h("td", {}, [r.odds]),
       ...(hasMarket ? [marketCell(r.marketEdge.jockey), marketCell(r.marketEdge.trainer)] : []),
-      ...(hasModel ? [h("td", {}, [r.model.prob]), h("td", {}, [r.model.ev]), ...(hasAux ? [h("td", {}, [r.model.aux])] : [])] : []),
+      ...(hasModel ? [h("td", {}, [r.model.prob, ...buyMark(r.model.buy)]), h("td", {}, [r.model.ev]), ...(hasAux ? [h("td", {}, [r.model.aux])] : [])] : []),
     ]);
     // 開いている馬は、その行の直後に詳しい行(id は開閉のボタンの aria-controls と同じ。td は全列にまたがる)。
     return open ? [row, h("tr", { class: "eval-detail", id: `horse-detail-${content.id}-${r.umaban}` }, [h("td", { colspan: String(columnCount) }, [horseDetail(r)])])] : [row];

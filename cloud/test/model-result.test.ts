@@ -90,19 +90,19 @@ describe("buildModelColumn(確率 × 5 分前の単勝)", () => {
   it("確率 × 単勝 を馬ごとに掛ける", () => {
     const col = buildModelColumn(ok, new Map([[1, 8], [2, 3]]));
     expect(col.status).toBe("ok");
-    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null });
-    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: 1.5, aux: null });
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null, buy: false });
+    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: 1.5, aux: null, buy: false });
   });
 
   it("5 分前の単勝が無い馬は確率だけで掛け算は null", () => {
     const col = buildModelColumn(ok, new Map([[1, 8]]));
-    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null });
-    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: null, aux: null });
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null, buy: false });
+    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: null, aux: null, buy: false });
   });
 
   it("5 分前の記録が無い(null)ときは全馬で掛け算が null。注記に書く", () => {
     const col = buildModelColumn(ok, null);
-    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: null, aux: null });
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: null, aux: null, buy: false });
     expect(col.note).toContain("5分前");
   });
 
@@ -142,7 +142,7 @@ describe("attachModel", () => {
   });
 
   it("馬ごとに modelProb・modelEv を足し、無い馬は null。注記と状態は 1 つ", () => {
-    const col: ModelColumn = { status: "ok", stage: "final", note: "注記", byUmaban: new Map([[1, { prob: 0.2, ev: 1.6, aux: null }], [2, { prob: 0.3, ev: null, aux: null }]]) };
+    const col: ModelColumn = { status: "ok", stage: "final", note: "注記", byUmaban: new Map([[1, { prob: 0.2, ev: 1.6, aux: null, buy: false }], [2, { prob: 0.3, ev: null, aux: null, buy: false }]]) };
     const out = attachModel(view, col) as unknown as { horses: Record<string, unknown>[]; modelNote: string; modelStatus: string };
     expect(out.modelNote).toBe("注記");
     expect(out.modelStatus).toBe("ok");
@@ -185,7 +185,7 @@ describe("loadModelColumn", () => {
     const col = await loadModelColumn({ model: fetcher, readWinOdds: winOdds }, RACE, () => undefined);
     expect(urls).toEqual([`GET /v1/races/${RACE}`]);
     expect(signals).toEqual([true]);
-    expect(col!.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null });
+    expect(col!.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null, buy: false });
   });
 
   it("本文が JSON でなければ unavailable", async () => {
@@ -216,7 +216,7 @@ describe("loadModelColumn", () => {
     const { fetcher } = fetcherOf(() => Response.json(okBody()));
     const col = await loadModelColumn({ model: fetcher, readWinOdds: async () => { throw new Error("d1"); } }, RACE, () => undefined);
     expect(col!.status).toBe("ok");
-    expect(col!.byUmaban.get(1)).toEqual({ prob: 0.25, ev: null, aux: null });
+    expect(col!.byUmaban.get(1)).toEqual({ prob: 0.25, ev: null, aux: null, buy: false });
   });
 
   it("計算なし(none)のときは、列は全馬 —", async () => {
@@ -403,8 +403,8 @@ describe("#800 buildModelColumn(暫定)", () => {
     const col = buildModelColumn(prov(), new Map([[1, 100], [2, 100]]));
     expect(col.status).toBe("ok");
     expect(col.stage).toBe("provisional");
-    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: { value: 0.3, rank: 1, of: 2 } });
-    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: 1.5, aux: { value: -0.1, rank: 2, of: 2 } });
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: { value: 0.3, rank: 1, of: 2 }, buy: false });
+    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: 1.5, aux: { value: -0.1, rank: 2, of: 2 }, buy: false });
   });
 
   it("暫定は 5 分前の記録が無い(null)でも掛ける", () => {
@@ -413,15 +413,15 @@ describe("#800 buildModelColumn(暫定)", () => {
 
   it("暫定: odds_win が正でない馬は掛け算だけ空欄", () => {
     const col = buildModelColumn(prov({}, [{ umaban: 1, p_win: 0.25, odds_win: 0, u_mat: 1 }, { umaban: 2, p_win: 0.5, odds_win: 3 }]), null);
-    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: null, aux: { value: 1, rank: 1, of: 1 } });
-    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: 1.5, aux: null });
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: null, aux: { value: 1, rank: 1, of: 1 }, buy: false });
+    expect(col.byUmaban.get(2)).toEqual({ prob: 0.5, ev: 1.5, aux: null, buy: false });
   });
 
   it("確定は今までどおり 5 分前の単勝で掛け、補助を持つ", () => {
     const p = parseModelResponse(200, okBody([{ umaban: 1, p_win: 0.25, u_mat: -2 }]), RACE);
     const col = buildModelColumn(p, new Map([[1, 8]]));
     expect(col.stage).toBe("final");
-    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: { value: -2, rank: 1, of: 1 } });
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: { value: -2, rank: 1, of: 1 }, buy: false });
   });
 
   it("計算なしの列の stage は null", () => {
@@ -473,7 +473,7 @@ describe("#800 buildModelColumn(暫定)", () => {
 describe("#800 attachModel(暫定・補助)", () => {
   const view = { id: 1, horses: [{ umaban: 1 }, { umaban: 2 }] } as never;
   it("馬ごとに modelAux、全体に modelStage を足す", () => {
-    const col: ModelColumn = { status: "ok", stage: "provisional", note: "n", byUmaban: new Map([[1, { prob: 0.2, ev: 1, aux: { value: 0.2, rank: 1, of: 3 } }]]) };
+    const col: ModelColumn = { status: "ok", stage: "provisional", note: "n", byUmaban: new Map([[1, { prob: 0.2, ev: 1, aux: { value: 0.2, rank: 1, of: 3 }, buy: false }]]) };
     const out = attachModel(view, col) as unknown as { horses: Record<string, unknown>[]; modelStage: string };
     expect(out.modelStage).toBe("provisional");
     expect(out.horses.map((h) => h["modelAux"])).toEqual([{ value: 0.2, rank: 1, of: 3 }, null]);
@@ -607,7 +607,7 @@ describe("コースの参考情報(Issue #802)", () => {
       const { fetcher, urls } = fetcherOf(() => Response.json(withCourse()));
       const r = await loadModelResult({ model: fetcher, readWinOdds: winOdds }, RACE, () => undefined);
       expect(urls).toEqual([`GET /v1/races/${RACE}`]);
-      expect(r!.column.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null });
+      expect(r!.column.byUmaban.get(1)).toEqual({ prob: 0.25, ev: 2, aux: null, buy: false });
       expect(r!.course!.course!.name).toBe("東京 芝1600");
     });
 
@@ -685,5 +685,103 @@ describe("#806 modelBlockOf(レースの画面の状態の応答に足す、検�
     expect(block!.status).toBe("none");
     expect(block!.horses).toEqual([]);
     expect("course" in block!).toBe(false);
+  });
+});
+
+describe("#826 買い印(buy_a0)", () => {
+  const BUY_NOTE = "印(買い): 新モデルの規則で、発走5分前の確定の計算により買うと判定された馬(単勝100円の前提)";
+  const h = (umaban: number, extra: Record<string, unknown> = {}) => ({ umaban, p_win: 0.1, ...extra });
+  const buyOf = (body: unknown) => {
+    const r = parseModelResponse(200, body, RACE);
+    if (r.kind !== "ok") throw new Error("ok でない");
+    return [...r.buy].sort((a, b) => a - b);
+  };
+  const win5 = new Map([[1, 8], [2, 3], [3, 5]]);
+
+  it("AC1: 確定で buy_a0 が true かつ buy_rule が A0 の馬だけ印。false・null は印なし", () => {
+    const body = okBody([
+      h(1, { buy_a0: true, buy_rule: "A0" }),
+      h(2, { buy_a0: false, buy_rule: "A0" }),
+      h(3, { buy_a0: null, buy_rule: "A0" }),
+      h(4, { buy_a0: true, buy_rule: "A0" }),
+    ], { stage: "final" });
+    expect(buyOf(body)).toEqual([1, 4]);
+    const col = buildModelColumn(parseModelResponse(200, body, RACE), win5);
+    expect([1, 2, 3, 4].map((u) => col.byUmaban.get(u)!.buy)).toEqual([true, false, false, true]);
+  });
+
+  it("AC1: stage の無い確定(古い版の形)でも印は付く", () => {
+    expect(buyOf(okBody([h(1, { buy_a0: true, buy_rule: "A0" })]))).toEqual([1]);
+  });
+
+  it("AC2: 暫定(preday・provisional)では buy_a0 が true でも印なし。ほかの値は読む", () => {
+    for (const stage of ["preday", "provisional"]) {
+      const body = provBody([h(1, { odds_win: 4, buy_a0: true, buy_rule: "A0" }), h(2, { odds_win: 2, buy_a0: true, buy_rule: "A0" })], { stage, odds_source: "analysis" });
+      const parsed = parseModelResponse(200, body, RACE);
+      expect(parsed.kind).toBe("ok");
+      expect(buyOf(body)).toEqual([]);
+      const col = buildModelColumn(parsed, null);
+      expect(col.byUmaban.size).toBe(2);
+      expect([...col.byUmaban.values()].map((c) => c.buy)).toEqual([false, false]);
+      expect(col.note).not.toContain("印(買い)");
+    }
+  });
+
+  it.each([
+    ["buy_a0 が文字列 'true'", { buy_a0: "true", buy_rule: "A0" }],
+    ["buy_a0 が数値 1", { buy_a0: 1, buy_rule: "A0" }],
+    ["buy_a0 が配列", { buy_a0: [true], buy_rule: "A0" }],
+    ["buy_a0 が無い", { buy_rule: "A0" }],
+    ["buy_rule が A1", { buy_a0: true, buy_rule: "A1" }],
+    ["buy_rule が小文字 a0", { buy_a0: true, buy_rule: "a0" }],
+    ["buy_rule が数値", { buy_a0: true, buy_rule: 0 }],
+    ["buy_rule が無い", { buy_a0: true }],
+    ["両方無い(古い版)", {}],
+  ])("AC3: %s は、その馬だけ印なし。確率・補助は変わらず全体は ok のまま", (_n, extra) => {
+    const body = okBody([h(1, { ...extra, u_mat: 0.3 }), h(2, { buy_a0: true, buy_rule: "A0" })]);
+    const parsed = parseModelResponse(200, body, RACE);
+    expect(parsed.kind).toBe("ok");
+    expect(buyOf(body)).toEqual([2]);
+    const col = buildModelColumn(parsed, win5);
+    expect(col.byUmaban.get(1)).toEqual({ prob: 0.1, ev: 0.1 * 8, aux: { value: 0.3, rank: 1, of: 1 }, buy: false });
+    expect(col.byUmaban.get(2)!.buy).toBe(true);
+  });
+
+  it("AC3: 印が全部崩れていても確率の列は出る(unavailable にならない)", () => {
+    const col = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: "x" }), h(2, { buy_a0: {} })]), RACE), win5);
+    expect(col.status).toBe("ok");
+    expect(col.byUmaban.size).toBe(2);
+  });
+
+  it("注記: 印の馬が 1 頭以上のときだけ、固定の 1 文が末尾に付く。規則の名前 A0 は出さない", () => {
+    const withBuy = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: true, buy_rule: "A0" })]), RACE), win5);
+    const without = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: false, buy_rule: "A0" })]), RACE), win5);
+    expect(withBuy.note.endsWith(BUY_NOTE)).toBe(true);
+    expect(withBuy.note).not.toContain("A0");
+    expect(without.note).not.toContain("印(買い)");
+    expect(withBuy.note.startsWith(without.note)).toBe(true);
+    expect(withBuy.note.length).toBeGreaterThan(without.note.length);
+  });
+
+  it("AC4: buy_reason・ev_win の値は、列にも注記にも出ない", () => {
+    const body = okBody([h(1, { buy_a0: true, buy_rule: "A0", buy_reason: "<b>秘密の理由</b>", ev_win: 987.654 })]);
+    const col = buildModelColumn(parseModelResponse(200, body, RACE), win5);
+    const dump = JSON.stringify([col.note, [...col.byUmaban]]);
+    expect(dump).not.toContain("秘密の理由");
+    expect(dump).not.toContain("987.654");
+  });
+
+  it("attachModel: 列があれば馬ごとに modelBuy(無い馬は false)。列が無ければキーを増やさない", () => {
+    const view = { id: 1, horses: [{ umaban: 1 }, { umaban: 2 }, { umaban: 3 }] } as never;
+    const col = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: true, buy_rule: "A0" }), h(2)]), RACE), win5);
+    const out = attachModel(view, col) as unknown as { horses: Record<string, unknown>[] };
+    expect(out.horses.map((x) => x["modelBuy"])).toEqual([true, false, false]);
+    expect(Object.keys(((attachModel(view, null) as unknown as { horses: object[] }).horses[0]!))).toEqual(["umaban"]);
+  });
+
+  it("modelBlockOf: 馬ごとに buy を持つ", async () => {
+    const model = { fetch: async () => new Response(JSON.stringify(okBody([h(1, { buy_a0: true, buy_rule: "A0" }), h(2)])), { status: 200 }) } as unknown as Fetcher;
+    const block = modelBlockOf(await loadModelResult({ model, readWinOdds: async () => null }, RACE, () => {}));
+    expect(block!.horses.map((x) => [x.umaban, x.buy])).toEqual([[1, true], [2, false]]);
   });
 });
