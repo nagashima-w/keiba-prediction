@@ -646,7 +646,7 @@ describe("modelSection(新モデルでの分析の節)", () => {
     expect(s, "前提: 節が出る").not.toBeNull();
     expect(s!.heading).toBe("新モデルでの分析");
     expect(s!.note).toBe("注記の文");
-    expect(s!.columns.map((c) => c.label)).toEqual(["馬番", "馬名", "確率(暫定)", "確率×単勝(暫定)", "補助(暫定)"]);
+    expect(s!.columns.map((c) => c.label)).toEqual(["馬番", "馬名", "確率(暫定)", "買い(新モデル)", "確率×単勝(暫定)", "補助(暫定)"]);
     expect(s!.rows.map((r) => [r.umaban, r.name, r.prior, r.prob, r.ev, r.aux])).toEqual([
       [1, null, null, "5.0%", "—", "−0.10(2位/2頭)"],
       [3, null, null, "25.0%", "2.00", "+0.30(1位/2頭)"],
@@ -655,13 +655,13 @@ describe("modelSection(新モデルでの分析の節)", () => {
 
   it("確定(final)の見出しは「暫定」なし。補助が 1 頭も無ければ補助の列は出さない", () => {
     const s = section(ready({ model: { ...BLOCK, stage: "final", horses: [{ umaban: 1, prob: 0.1, ev: 1.5, aux: null }] } }));
-    expect(s!.columns.map((c) => c.label)).toEqual(["馬番", "馬名", "確率(新モデル)", "確率×5分前単勝"]);
+    expect(s!.columns.map((c) => c.label)).toEqual(["馬番", "馬名", "確率(新モデル)", "買い(新モデル)", "確率×5分前単勝"]);
     expect(s!.rows[0]!.ev).toBe("1.50");
   });
 
   it("朝が完了して prior があるときは、3着内率の列と馬名を足す(馬名・値は prior から。prior に無い馬は馬名なし・—)", () => {
     const s = section(ready({ rows: [row(RACE_ID, "morning", "done", { prior: true })], prior: PRIOR, model: BLOCK }));
-    expect(s!.columns.map((c) => c.key)).toEqual(["umaban", "name", "prior", "prob", "ev", "aux"]);
+    expect(s!.columns.map((c) => c.key)).toEqual(["umaban", "name", "prior", "prob", "buy", "ev", "aux"]);
     expect(s!.rows.map((r) => [r.umaban, r.name, r.prior])).toEqual([[1, null, "31.0%"], [3, "アルファ", "52.3%"]]);
     const extra = section(ready({ rows: [row(RACE_ID, "morning", "done", { prior: true })], prior: PRIOR, model: { ...BLOCK, horses: [...BLOCK.horses, { umaban: 5, prob: 0.1, ev: null, aux: null }] } }));
     expect(extra!.rows.map((r) => [r.umaban, r.name, r.prior]), "prior に無い馬は馬名なし・3着内率は —").toEqual([[1, null, "31.0%"], [3, "アルファ", "52.3%"], [5, null, "—"]]);
@@ -670,7 +670,7 @@ describe("modelSection(新モデルでの分析の節)", () => {
   it("朝が完了していない・板の prior が false なら、prior があっても列も馬名も出さない(カードの prior と同じ条件)", () => {
     for (const rows of [[row(RACE_ID, "morning", "failed", { prior: true })], [row(RACE_ID, "morning", "done", { prior: false })], []]) {
       const s = section(ready({ rows, prior: PRIOR, model: BLOCK }));
-      expect(s!.columns.map((c) => c.key), JSON.stringify(rows)).toEqual(["umaban", "name", "prob", "ev", "aux"]);
+      expect(s!.columns.map((c) => c.key), JSON.stringify(rows)).toEqual(["umaban", "name", "prob", "buy", "ev", "aux"]);
       expect(s!.rows.every((r) => r.name === null && r.prior === null)).toBe(true);
     }
   });
@@ -710,12 +710,24 @@ describe("modelSection(新モデルでの分析の節)", () => {
   });
 });
 
-describe("#826 新モデルでの分析の節の買い印", () => {
-  it("馬の buy が true のときだけ行の buy が true(無い・false は false)。値の文字列は変わらない", () => {
-    const block: RaceModelBlock = { status: "ok", stage: "final", note: "n", horses: [{ umaban: 1, prob: 0.1, ev: 1.5, aux: null, buy: true }, { umaban: 2, prob: 0.1, ev: 1.5, aux: null, buy: false }, { umaban: 3, prob: 0.1, ev: 1.5, aux: null }] };
-    const m = buildRaceModel(input({ status: { kind: "ready", rows: [], prior: null, model: block } }));
-    expect(m.modelSection).not.toBeNull();
-    expect(m.modelSection!.rows.map((r) => r.buy)).toEqual([true, false, false]);
-    expect(m.modelSection!.rows.map((r) => r.prob)).toEqual(["10.0%", "10.0%", "10.0%"]);
+describe("#830 新モデルでの分析の節の買いの列", () => {
+  const blockOf = (horses: RaceModelBlock["horses"]): RaceModelBlock => ({ status: "ok", stage: "final", note: "n", horses });
+  const sectionOf = (block: RaceModelBlock) => buildRaceModel(input({ status: { kind: "ready", rows: [], prior: null, model: block } })).modelSection!;
+  it("AC3: 3 状態を「買い」「見送り」「判定前」に。確率の文字列は変わらない", () => {
+    const m = sectionOf(blockOf([{ umaban: 1, prob: 0.1, ev: 1.5, aux: null, buyState: "buy" }, { umaban: 2, prob: 0.1, ev: 1.5, aux: null, buyState: "skip" }, { umaban: 3, prob: 0.1, ev: 1.5, aux: null, buyState: "pending" }]));
+    expect(m.rows.map((r) => r.buy)).toEqual(["買い", "見送り", "判定前"]);
+    expect(m.rows.map((r) => r.buyState)).toEqual(["buy", "skip", "pending"]);
+    expect(m.rows.map((r) => r.prob)).toEqual(["10.0%", "10.0%", "10.0%"]);
+  });
+  it("AC3: 列は確率の直後に「買い(新モデル)」(暫定でも固定の見出し)", () => {
+    const m = sectionOf(blockOf([{ umaban: 1, prob: 0.1, ev: 1.5, aux: { value: 0.1, rank: 1, of: 1 }, buyState: "buy" }]));
+    expect(m.columns.map((c) => c.key)).toEqual(["umaban", "name", "prob", "buy", "ev", "aux"]);
+    expect(m.columns.find((c) => c.key === "buy")!.label).toBe("買い(新モデル)");
+    const prov = sectionOf({ ...blockOf([{ umaban: 1, prob: 0.1, ev: 1.5, aux: null, buyState: "pending" }]), stage: "provisional" });
+    expect(prov.columns.find((c) => c.key === "buy")!.label).toBe("買い(新モデル)");
+  });
+  it("AC3: 計算なしの節は表が無いので、買いの列も無い", () => {
+    const m = sectionOf({ status: "none", stage: null, note: "計算なし", horses: [] });
+    expect(m.columns).toEqual([]);
   });
 });

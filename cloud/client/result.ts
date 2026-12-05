@@ -31,7 +31,7 @@ import { BET_ALLOCATION_UNSET_NOTE } from "../../packages/core/src/view/bet-allo
 import { formatEstimatedEvSuffix, formatEv, formatMarkRepair, formatOdds, formatPercent, LABEL_ADJUSTED_PROB, LABEL_CONCERNS, LABEL_HIGHLIGHTS, LABEL_PRIOR, MARK_LEGEND } from "../../packages/core/src/view/format";
 import { markRank, PREDICTION_MARKS } from "../../packages/core/src/common/prediction-marks";
 import type { RaceRow } from "./api";
-import type { AnalysisCourse, AnalysisCourseFit, AnalysisCourseRecord, AnalysisDetail, MarketEdgePerson } from "./api-analysis";
+import type { AnalysisCourse, AnalysisCourseFit, AnalysisCourseRecord, AnalysisDetail, MarketEdgePerson, ModelBuyState } from "./api-analysis";
 import { breadcrumbOf, neighborsOf, type Crumb, type RaceNeighbors } from "./neighbors";
 import { formatJstDateTime, isRealYmd } from "./date";
 import { nameWithGrade } from "./grade";
@@ -146,7 +146,7 @@ export interface HorseCard {
   /** 騎手・調教師の指標のセル(Issue #643)。 */
   readonly marketEdge: HorseMarketCells;
   /** 別の Worker が計算した確率と、確率 × 5 分前の単勝のセル(Issue #796)。値が無い馬は「—」。列を出すかは `HorseTable.columns`。 */
-  readonly model: { readonly prob: string; readonly ev: string; /** 補助の値(Issue #805)。`＋0.42(2位/16頭)` の形(負は全角の −、0.00 は符号なし)。無ければ「—」。 */ readonly aux: string; /** 買い印(Issue #826)。サーバが付けた `modelBuy` が true の馬だけ true。 */ readonly buy: boolean };
+  readonly model: { readonly prob: string; readonly ev: string; /** 補助の値(Issue #805)。`＋0.42(2位/16頭)` の形(負は全角の −、0.00 は符号なし)。無ければ「—」。 */ readonly aux: string; /** 買いの列の文字(Issue #830)。「買い」「見送り」「判定前」。新モデルの値(確率)が無い馬は「—」。 */ readonly buy: string; /** 買いの判定の状態。新モデルの値が無い馬は null。 */ readonly buyState: ModelBuyState | null };
   /** コース別の成績の文(Issue #802。参考の情報)。欄の無い馬は null。画面は詳しい中身のタイム指数の行の下に出す。 */
   readonly courseFit: CourseFitLines | null;
   readonly umaban: number;
@@ -228,7 +228,7 @@ export function nextHorseSort(current: HorseSort, key: HorseSortKey): HorseSort 
 
 /** 馬ごとの評価の表の列(Issue #546-2)。`sort` が null の列(印・馬名)は並べ替えられない(ボタンにしない)。 */
 export interface HorseTableColumn {
-  readonly key: "mark" | "name" | "jockey" | "trainer" | "modelProb" | "modelEv" | "modelAux" | HorseSortKey;
+  readonly key: "mark" | "name" | "jockey" | "trainer" | "modelProb" | "modelBuy" | "modelEv" | "modelAux" | HorseSortKey;
   readonly label: string;
   readonly sort: {
     readonly ariaSort: "ascending" | "descending" | "none";
@@ -497,6 +497,18 @@ export function signedPtText(diff: number): string {
 
 export const NO_MARKET_VALUE = "—";
 
+/** 買いの列の見出し(Issue #830。暫定でも変えない。馬の表と新モデルの節が共有する)。 */
+export const MODEL_BUY_COLUMN_LABEL = "買い(新モデル)";
+
+const MODEL_BUY_TEXTS: Readonly<Record<ModelBuyState, string>> = { buy: "買い", skip: "見送り", pending: "判定前" };
+
+/** 買いの列のセル(Issue #830)。状態が null(新モデルの値が無い)は「—」。語彙外は pending として「判定前」。 */
+export function buyCellOf(state: ModelBuyState | null): { readonly buy: string; readonly buyState: ModelBuyState | null } {
+  if (state === null) return { buy: NO_MARKET_VALUE, buyState: null };
+  const s: ModelBuyState = state === "buy" || state === "skip" ? state : "pending";
+  return { buy: MODEL_BUY_TEXTS[s], buyState: s };
+}
+
 /** 別の Worker の確率の列の見出し(馬ごとの評価の表〈Issue #796・#800・#805〉と、レースの画面の「別の Worker の確率」の節〈Issue #806〉が共有する)。暫定(確定以外の段階)は「暫定」付き。 */
 export function modelColumnLabels(provisional: boolean): { readonly prob: string; readonly ev: string; readonly aux: string } {
   return provisional ? { prob: "確率(暫定)", ev: "確率×単勝(暫定)", aux: "補助(暫定)" } : { prob: "確率(新モデル)", ev: "確率×5分前単勝", aux: "補助(新モデル)" };
@@ -623,6 +635,7 @@ function horseTableOf(horses: readonly HorseCard[], llmEffective: boolean, oddsS
     ...(showModel
       ? [
           { key: "modelProb" as const, label: modelColumnLabels(provisional).prob, sort: null },
+          { key: "modelBuy" as const, label: MODEL_BUY_COLUMN_LABEL, sort: null },
           { key: "modelEv" as const, label: modelColumnLabels(provisional).ev, sort: null },
           ...(horses.some((x) => x.model.aux !== NO_MARKET_VALUE) ? [{ key: "modelAux" as const, label: modelColumnLabels(provisional).aux, sort: null }] : []),
         ]
@@ -670,7 +683,7 @@ export function contentOf(a: AnalysisDetail, readOnly = false, notesOpen = false
     timeIndexLine: h.timeIndexLine ?? null,
     marketEdge: h.marketEdge == null ? { jockey: EMPTY_MARKET_CELL, trainer: EMPTY_MARKET_CELL } : { jockey: marketCellOf(h.marketEdge.jockey), trainer: marketCellOf(h.marketEdge.trainer) },
     courseFit: courseFitLinesOf(h.courseFit),
-    model: { prob: h.modelProb == null ? NO_MARKET_VALUE : formatPercent(h.modelProb), ev: h.modelEv == null ? NO_MARKET_VALUE : formatEv(h.modelEv), aux: h.modelAux == null ? NO_MARKET_VALUE : formatModelAux(h.modelAux), buy: h.modelBuy === true },
+    model: { prob: h.modelProb == null ? NO_MARKET_VALUE : formatPercent(h.modelProb), ev: h.modelEv == null ? NO_MARKET_VALUE : formatEv(h.modelEv), aux: h.modelAux == null ? NO_MARKET_VALUE : formatModelAux(h.modelAux), ...buyCellOf(h.modelProb == null ? null : (h.modelBuyState ?? "pending")) },
     sortValues: {
       prior: finiteOrNull(h.prior),
       adjusted: llmEffective ? finiteOrNull(h.adjustedProb) : null,
