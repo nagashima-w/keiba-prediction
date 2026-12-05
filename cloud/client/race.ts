@@ -10,12 +10,12 @@
  */
 import { formatEv, formatPercent, LABEL_PRIOR } from "../../packages/core/src/view/format";
 import type { BoardRow, MorningPriorView, RaceRow, TaskMode, TaskStatus } from "./api";
-import type { PastAnalysis, RaceModelBlock } from "./api-analysis";
+import type { ModelBuyState, PastAnalysis, RaceModelBlock } from "./api-analysis";
 import { formatJstDateTime } from "./date";
 import { nameWithGrade } from "./grade";
 import { badgeOf, pick, type Badge } from "./badge";
 import { breadcrumbOf, neighborsOf, type Crumb, type RaceNeighbors } from "./neighbors";
-import { contentOf, courseFitLinesOf, courseSectionOf, formatModelAux, modelColumnLabels, NO_MARKET_VALUE, type CourseSection, type HorseSort, type ResultContent, type ResultSource } from "./result";
+import { buyCellOf, contentOf, courseFitLinesOf, courseSectionOf, formatModelAux, MODEL_BUY_COLUMN_LABEL, modelColumnLabels, NO_MARKET_VALUE, type CourseSection, type HorseSort, type ResultContent, type ResultSource } from "./result";
 import { buildHash, type Route } from "./route";
 
 export type RaceStatusSource =
@@ -148,7 +148,7 @@ export interface RaceModel {
 
 /** 別の Worker の確率の節の列。`key` は列の中身の種類(画面が行の値を引く)。 */
 export interface ModelSectionColumn {
-  readonly key: "umaban" | "name" | "prior" | "prob" | "ev" | "aux";
+  readonly key: "umaban" | "name" | "prior" | "prob" | "buy" | "ev" | "aux";
   readonly label: string;
 }
 
@@ -160,8 +160,9 @@ export interface ModelSectionRow {
   readonly prob: string;
   readonly ev: string;
   readonly aux: string;
-  /** 買い印(Issue #826)。応答の `buy` が true の馬だけ true。 */
-  readonly buy: boolean;
+  /** 買いの列の文字(Issue #830。「買い」「見送り」「判定前」)。 */
+  readonly buy: string;
+  readonly buyState: ModelBuyState | null;
 }
 
 /**
@@ -315,6 +316,7 @@ function modelSectionOf(route: Route, rows: readonly BoardRow[], block: RaceMode
     { key: "name", label: "馬名" },
     ...(priorItems === null ? [] : [{ key: "prior" as const, label: LABEL_PRIOR }]),
     { key: "prob", label: labels.prob },
+    { key: "buy", label: MODEL_BUY_COLUMN_LABEL },
     { key: "ev", label: labels.ev },
     ...(hasAux ? [{ key: "aux" as const, label: labels.aux }] : []),
   ];
@@ -328,7 +330,7 @@ function modelSectionOf(route: Route, rows: readonly BoardRow[], block: RaceMode
       prob: formatPercent(h.prob),
       ev: h.ev === null ? NO_MARKET_VALUE : formatEv(h.ev),
       aux: h.aux === null ? NO_MARKET_VALUE : formatModelAux(h.aux),
-      buy: h.buy === true,
+      ...buyCellOf(h.buyState ?? "pending"),
     };
   });
   const fits = sorted.flatMap((h) => {

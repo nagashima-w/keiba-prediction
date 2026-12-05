@@ -2,7 +2,7 @@ import { PLACE_ODDS_NOTE } from "../src/place-odds-format";
 import { WIN_ODDS_NOTE } from "../src/win-odds-format";
 import { describe, expect, it } from "vitest";
 import type { AnalysisDetail } from "../client/api-analysis";
-import type { DomDocument } from "../client/dom";
+import { createMounter, type DomDocument } from "../client/dom";
 import { mount } from "./support/dom-mount";
 import { buildListModel, type ListModelInput } from "../client/list";
 import { buildRaceModel, type RaceModelInput, type RunUi } from "../client/race";
@@ -2129,16 +2129,16 @@ describe("別の Worker が計算した確率の列の VNode(Issue #796)", () =>
   const rowsOf = (t: VNode): VNode[] => byClass(t, "eval-row");
   const tds = (r: VNode): VNode[] => findAll(r, (n) => n.tag === "td");
 
-  it("th は 既存 7 + 2、各行の td も 9。見出しは並べ替えのボタンにしない。値が無い馬は「—」。既存のセルは変わらない", () => {
+  it("th は 既存 7 + 3、各行の td も 10。見出しは並べ替えのボタンにしない。値が無い馬は「—」。既存のセルは変わらない", () => {
     const t = resultOf(mk());
     const ths = findAll(t, (n) => n.tag === "th");
-    expect(ths.map(textOf).slice(-2)).toEqual(["確率(新モデル)", "確率×5分前単勝"]);
-    expect(ths).toHaveLength(9);
+    expect(ths.map(textOf).slice(-3)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝"]);
+    expect(ths).toHaveLength(10);
     expect(byClass(t, "sort-button")).toHaveLength(5);
     const [r1, r2] = rowsOf(t);
-    expect(tds(r1!)).toHaveLength(9);
-    expect(tds(r1!).map(rawTextOf).slice(-2)).toEqual(["25.0%", "2.00"]);
-    expect(tds(r2!).map(rawTextOf).slice(-2)).toEqual(["—", "—"]);
+    expect(tds(r1!)).toHaveLength(10);
+    expect(tds(r1!).map(rawTextOf).slice(-3)).toEqual(["25.0%", "判定前", "2.00"]);
+    expect(tds(r2!).map(rawTextOf).slice(-3)).toEqual(["—", "—", "—"]);
     expect(tds(r1!).map(rawTextOf).slice(0, 7)).toEqual(["1", "", "▾ アルファ", "30.0%", "0.90", "12.0倍", "3.0"]);
   });
 
@@ -2169,18 +2169,18 @@ describe("補助の符号の列の VNode(Issue #800)", () => {
       ...(stage === undefined ? {} : { modelStage: stage }),
     } as never);
   const resultOf = (a: AnalysisDetail): VNode => renderScreen(buildResultModel({ route, source: { kind: "ready", analysis: a }, openHorses: allOpen(a) }), noopActions);
-  it("th・td が 1 つ増えて 10。補助は +0.42(2位/16頭)、無い馬は —。暫定の見出しは「(暫定)」", () => {
+  it("th・td が 1 つ増えて 11。補助は +0.42(2位/16頭)、無い馬は —。暫定の見出しは「(暫定)」", () => {
     const t = resultOf(withSign("provisional"));
     const ths = findAll(t, (n) => n.tag === "th");
-    expect(ths).toHaveLength(10);
-    expect(ths.map(textOf).slice(-3)).toEqual(["確率(暫定)", "確率×単勝(暫定)", "補助(暫定)"]);
+    expect(ths).toHaveLength(11);
+    expect(ths.map(textOf).slice(-4)).toEqual(["確率(暫定)", "買い(新モデル)", "確率×単勝(暫定)", "補助(暫定)"]);
     const rows = byClass(t, "eval-row");
-    expect(findAll(rows[0]!, (n) => n.tag === "td").map(rawTextOf).slice(-3)).toEqual(["25.0%", "2.00", "+0.42(2位/16頭)"]);
-    expect(findAll(rows[1]!, (n) => n.tag === "td").map(rawTextOf).slice(-3)).toEqual(["50.0%", "—", "—"]);
+    expect(findAll(rows[0]!, (n) => n.tag === "td").map(rawTextOf).slice(-4)).toEqual(["25.0%", "判定前", "2.00", "+0.42(2位/16頭)"]);
+    expect(findAll(rows[1]!, (n) => n.tag === "td").map(rawTextOf).slice(-4)).toEqual(["50.0%", "判定前", "—", "—"]);
   });
   it("確定は今までの見出し + 補助(新モデル)", () => {
     const ths = findAll(resultOf(withSign("final")), (n) => n.tag === "th");
-    expect(ths.map(textOf).slice(-3)).toEqual(["確率(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
+    expect(ths.map(textOf).slice(-4)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
   });
 });
 const HORSES_FOR_SIGN = [
@@ -2199,8 +2199,8 @@ describe("別の Worker の確率の節の VNode(Issue #806)", () => {
     stage: "preday" as const,
     note: "注記 <b>太字</b>",
     horses: [
-      { umaban: 3, prob: 0.25, ev: 2, aux: { value: 0.3, rank: 1, of: 2 }, courseFit: FIT },
-      { umaban: 1, prob: 0.05, ev: null, aux: null },
+      { umaban: 3, prob: 0.25, ev: 2, aux: { value: 0.3, rank: 1, of: 2 }, buyState: "skip" as const, courseFit: FIT },
+      { umaban: 1, prob: 0.05, ev: null, aux: null, buyState: "buy" as const },
     ],
     course: { name: "東京 芝1600", similarShape: [{ name: "中山 芝2000", s: 0.5 }], similarResults: null },
   };
@@ -2216,16 +2216,16 @@ describe("別の Worker の確率の節の VNode(Issue #806)", () => {
     expect(byClass(tree(undefined), "model-section")).toHaveLength(0);
   });
 
-  it("見出し・表(列は馬番・馬名・3着内率・確率・確率×単勝・補助)・注記・各馬の成績・コースの欄が、この順で出る。表は馬ごとの評価の表の枠と同じ class", () => {
+  it("見出し・表(列は馬番・馬名・3着内率・確率・買い・確率×単勝・補助)・注記・各馬の成績・コースの欄が、この順で出る。表は馬ごとの評価の表の枠と同じ class", () => {
     const sec = sectionOf(tree(BLOCK));
     expect(sec.tag).toBe("section");
     expect(textOf(findAll(sec, (n) => n.tag === "h2")[0]!)).toBe("新モデルでの分析");
     const ths = findAll(sec, (n) => n.tag === "th").map(textOf);
-    expect(ths).toEqual(["馬番", "馬名", "3着内率", "確率(暫定)", "確率×単勝(暫定)", "補助(暫定)"]);
+    expect(ths).toEqual(["馬番", "馬名", "3着内率", "確率(暫定)", "買い(新モデル)", "確率×単勝(暫定)", "補助(暫定)"]);
     const trs = findAll(sec, (n) => n.tag === "tr" && findAll(n, (c) => c.tag === "td").length > 0);
     expect(trs.map((r) => findAll(r, (c) => c.tag === "td").map(rawTextOf))).toEqual([
-      ["1", "", "—", "5.0%", "—", "—"],
-      ["3", "アルファ", "52.3%", "25.0%", "2.00", "+0.30(1位/2頭)"],
+      ["1", "", "—", "5.0%", "買い", "—", "—"],
+      ["3", "アルファ", "52.3%", "25.0%", "見送り", "2.00", "+0.30(1位/2頭)"],
     ]);
     expect(byClass(sec, "horse-table-wrap")).toHaveLength(1);
     expect(byClass(sec, "horse-table")).toHaveLength(1);
@@ -2277,56 +2277,112 @@ describe("別の Worker の確率の節の VNode(Issue #806)", () => {
 });
 
 /**
- * Issue #826: 新モデルの買い印。確率のセルの中に、小さい文字「買い」(`ev-table-plus` の流用)を足す。
- * 分析の詳しい中身の表(B)と、新モデルでの分析の節(A)の両方。印は文字なので色だけに頼らない。外の文字列(`buy_reason` など)は画面に出ない。
+ * Issue #830: 新モデルの買いの判定は、独立した列「買い(新モデル)」(確率の直後)に「買い」「見送り」「判定前」の 3 語で出す。
+ * 分析の詳しい中身の表(B)と、新モデルでの分析の節(A)の両方。確率のセルの下の小さい「買い」は無い。外の文字列(`buy_reason` など)は画面に出ない。
  */
-describe("新モデルの買い印の VNode(Issue #826)", () => {
+describe("新モデルの買いの列の VNode(Issue #830)", () => {
   const H = (umaban: number, over: Record<string, unknown>) =>
     ({ umaban, name: `馬${umaban}`, prior: 0.3, adjustedProb: 0.2, placeOddsMin: 3.0, ev: 0.9, isPositive: false, mark: null, reason: null, highlights: [], concerns: [], winProb: null, fairWinOdds: null, winOdds: 12.0, fairPlaceOdds: null, actualPlaceOddsMin: null, actualPlaceOddsMax: null, modelProb: 0.25, modelEv: 2, ...over }) as AnalysisDetail["horses"][number];
   const tds = (r: VNode): VNode[] => findAll(r, (n) => n.tag === "td");
+  const ths = (r: VNode): string[] => findAll(r, (n) => n.tag === "th").map(rawTextOf);
   const resultOf = (a: AnalysisDetail): VNode => renderScreen(buildResultModel({ route, source: { kind: "ready", analysis: a }, openHorses: allOpen(a) }), noopActions);
 
-  it("分析の表(B): 買い印の馬の確率のセルに「買い」。印の無い馬・modelBuy が false の馬には出ない。列の数は変わらない", () => {
-    const a = analysis({ horses: [H(1, { modelBuy: true }), H(2, { modelBuy: false }), H(3, {})], modelNote: "注記" });
+  it("AC3: 分析の表(B): 見出し「買い(新モデル)」が確率の直後。セルは buy「買い」・skip「見送り」・pending「判定前」。新モデルの値が無い馬は「—」", () => {
+    const a = analysis({ horses: [H(1, { modelBuyState: "buy" }), H(2, { modelBuyState: "skip" }), H(3, { modelBuyState: "pending" }), H(4, {}), H(5, { modelProb: null, modelEv: null, modelBuyState: "buy" })], modelNote: "注記" });
     const t = resultOf(a);
+    const heads = ths(t);
+    const k = heads.findIndex((x) => x.includes("買い(新モデル)"));
+    expect(k).toBeGreaterThan(0);
+    expect(heads[k - 1]).toContain("確率(新モデル)");
+    expect(heads[k + 1]).toContain("確率×5分前単勝");
     const rows = byClass(t, "eval-row");
-    expect(rows).toHaveLength(3);
-    expect(tds(rows[0]!)).toHaveLength(9);
-    expect(rows.map((r) => rawTextOf(tds(r)[7]!))).toEqual(["25.0%買い", "25.0%", "25.0%"]);
-    expect(byClass(t, "ev-table-plus")).toHaveLength(1);
-    expect(textOf(byClass(t, "ev-table-plus")[0]!)).toBe("買い");
+    expect(rows).toHaveLength(5);
+    expect(tds(rows[0]!)).toHaveLength(10);
+    expect(rows.map((r) => rawTextOf(tds(r)[7]!))).toEqual(["25.0%", "25.0%", "25.0%", "25.0%", "—"]);
+    expect(rows.map((r) => rawTextOf(tds(r)[8]!))).toEqual(["買い", "見送り", "判定前", "判定前", "—"]);
   });
 
-  it("分析の表(B): 「EVプラス」と「買い」が同じ行に並んでも、別のセルの別の文字で見分けられる(EVプラスは EV のセル、買いは確率のセル)", () => {
-    const t = resultOf(analysis({ horses: [H(1, { modelBuy: true, isPositive: true, ev: 1.4 })], modelNote: "注記" }));
+  it("AC3: 分析の表(B): 小さい「買い」は買いの列のセルだけ(確率のセルには出ない)。「EVプラス」とも別のセルで見分けられる", () => {
+    const t = resultOf(analysis({ horses: [H(1, { modelBuyState: "buy", isPositive: true, ev: 1.4 }), H(2, { modelBuyState: "skip" })], modelNote: "注記" }));
     const cells = tds(byClass(t, "eval-row")[0]!);
     const plus = byClass(t, "ev-table-plus");
     expect(plus.map(textOf).sort()).toEqual(["EVプラス", "買い"]);
-    const holder = (label: string) => cells.findIndex((c) => rawTextOf(c).includes(label));
-    expect(holder("EVプラス")).toBe(4);
-    expect(holder("買い")).toBe(7);
+    expect(rawTextOf(cells[7]!)).toBe("25.0%");
+    expect(rawTextOf(cells[4]!)).toContain("EVプラス");
     expect(rawTextOf(cells[4]!)).not.toContain("買い");
-    expect(rawTextOf(cells[7]!)).not.toContain("EVプラス");
+    expect(byClass(cells[8]!, "ev-table-plus")).toHaveLength(1);
+    expect(byClass(tds(byClass(t, "eval-row")[1]!)[8]!, "ev-table-plus")).toHaveLength(0);
   });
 
-  it("新モデルでの分析の節(A): 買い印の馬の確率のセルに「買い」。外の文字列(buy_reason など)の追加のキーは出ない", () => {
+  it("AC3: 分析の表(B): 新モデルの列が無いレース(注記なし)では、買いの列も無い", () => {
+    const t = resultOf(analysis({ horses: [H(1, { modelBuyState: "buy" })] }));
+    expect(ths(t).some((x) => x.includes("買い(新モデル)"))).toBe(false);
+    expect(byClass(t, "ev-table-plus")).toHaveLength(0);
+  });
+
+  it("AC3: 新モデルでの分析の節(A): 確率の直後の買いの列に 3 語。外の文字列(buy_reason など)は出ない", () => {
     const block = {
       status: "ok" as const,
       stage: "final" as const,
       note: "注記",
       horses: [
-        { umaban: 1, prob: 0.05, ev: null, aux: null, buy: true, buy_reason: "<b>秘密の理由</b>", ev_win: 987.654 },
-        { umaban: 3, prob: 0.25, ev: 2, aux: null, buy: false },
-        { umaban: 4, prob: 0.1, ev: 1, aux: null },
+        { umaban: 1, prob: 0.05, ev: null, aux: null, buyState: "buy", buy_reason: "<b>秘密の理由</b>", ev_win: 987.654 },
+        { umaban: 3, prob: 0.25, ev: 2, aux: null, buyState: "skip" },
+        { umaban: 4, prob: 0.1, ev: 1, aux: null, buyState: "pending" },
       ],
     };
     const t = renderScreen(buildRaceModel(raceInput({ status: { kind: "ready", rows: [row("morning", "done", { prior: true })], prior: PRIOR_VIEW, model: block } as RaceModelInput["status"] })), noopActions);
     const sec = byClass(t, "model-section")[0]!;
+    const heads = ths(sec);
+    expect(heads.findIndex((x) => x.includes("買い(新モデル)"))).toBe(heads.findIndex((x) => x.includes("確率(新モデル)")) + 1);
     const trs = findAll(sec, (n) => n.tag === "tr" && tds(n).length > 0);
-    expect(trs.map((r) => rawTextOf(tds(r)[3]!))).toEqual(["5.0%買い", "25.0%", "10.0%"]);
-    expect(textOf(byClass(sec, "ev-table-plus")[0]!)).toBe("買い");
+    expect(trs.map((r) => rawTextOf(tds(r)[3]!))).toEqual(["5.0%", "25.0%", "10.0%"]);
+    expect(trs.map((r) => rawTextOf(tds(r)[4]!))).toEqual(["買い", "見送り", "判定前"]);
     expect(byClass(sec, "ev-table-plus")).toHaveLength(1);
     expect(JSON.stringify(t)).not.toContain("秘密の理由");
     expect(JSON.stringify(t)).not.toContain("987.654");
   });
+
+  it("AC3: 新モデルでの分析の節(A): 計算なしは表が無く、買いの列も無い", () => {
+    const block = { status: "none" as const, stage: null, note: "計算なし(準備中)", horses: [] };
+    const t = renderScreen(buildRaceModel(raceInput({ status: { kind: "ready", rows: [row("morning", "done", { prior: true })], prior: PRIOR_VIEW, model: block } as RaceModelInput["status"] })), noopActions);
+    expect(ths(t).some((x) => x.includes("買い(新モデル)"))).toBe(false);
+  });
+
+  it("AC5: 実際の dom.ts(createMounter)を通しても throw しない。列あり(分析の表・節)・暫定・計算なし", () => {
+    const doc: DomDocument = { createElement: (tag) => new DomEl(tag) as never, createTextNode: (t) => new DomText(t) as never };
+    const mountOk = (tree: VNode): unknown => {
+      let mounted: unknown = null;
+      const mount = createMounter(doc, { replaceChildren: (n: unknown) => (mounted = n) } as never);
+      expect(() => mount(tree, true)).not.toThrow();
+      return mounted;
+    };
+    const full = mountOk(resultOf(analysis({ horses: [H(1, { modelBuyState: "buy" }), H(2, { modelBuyState: "skip" }), H(3, { modelBuyState: "pending" }), H(4, { modelProb: null, modelEv: null })], modelNote: "注記" })));
+    expect(domTextOf(full)).toContain("買い(新モデル)");
+    expect(domTextOf(full)).toContain("見送り");
+    const prov = mountOk(resultOf(analysis({ horses: [H(1, { modelBuyState: "pending" })], modelNote: "暫定", modelStage: "provisional" } as never)));
+    expect(domTextOf(prov)).toContain("判定前");
+    expect(domTextOf(mountOk(resultOf(analysis({ horses: [H(1, { modelProb: null, modelEv: null })], modelNote: "新モデルの確率: 計算なし" }))))).toContain("買い(新モデル)");
+    const mk = (model: unknown) => mountOk(renderScreen(buildRaceModel(raceInput({ status: { kind: "ready", rows: [row("morning", "done", { prior: true })], prior: PRIOR_VIEW, model } as RaceModelInput["status"] })), noopActions));
+    const sec = mk({ status: "ok", stage: "final", note: "注記", horses: [{ umaban: 1, prob: 0.05, ev: null, aux: null, buyState: "buy" }, { umaban: 2, prob: 0.2, ev: 1, aux: null, buyState: "skip" }] });
+    expect(domTextOf(sec)).toContain("見送り");
+    expect(domTextOf(mk({ status: "none", stage: null, note: "計算なし", horses: [] }))).toContain("計算なし");
+  });
 });
+
+class DomText {
+  constructor(readonly data: string) {}
+}
+class DomEl {
+  readonly children: unknown[] = [];
+  readonly attrs = new Map<string, string>();
+  constructor(readonly tag: string) {}
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+  appendChild(child: unknown): void {
+    this.children.push(child);
+  }
+  addEventListener(): void {}
+}
+const domTextOf = (n: unknown): string => (n instanceof DomText ? n.data : n instanceof DomEl ? n.children.map(domTextOf).join(" ") : "");
