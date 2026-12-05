@@ -1357,10 +1357,10 @@ describe("別の Worker が計算した確率の列(Issue #796)", () => {
   const withModel = (cells: ({ p: number | null; ev: number | null } | null)[], note: string | null = NOTE) =>
     analysis({ horses: cells.map((c, i) => horse(i + 1, c === null ? {} : { modelProb: c.p, modelEv: c.ev })), ...(note === null ? {} : { modelNote: note }) });
 
-  it("列は既存の列の末尾に「確率(新モデル)」「確率×5分前単勝」(並べ替えなし)。注記は表に載る", () => {
+  it("列は既存の列の末尾に「確率(新モデル)」「買い(新モデル)」「確率×5分前単勝」(並べ替えなし)。注記は表に載る", () => {
     const t = tableOf(withModel([{ p: 0.25, ev: 2 }]));
-    expect(t.columns.map((c) => c.key)).toEqual(["umaban", "mark", "name", "prior", "ev", "winOdds", "placeOddsMin", "modelProb", "modelEv"]);
-    expect(t.columns.slice(-2).map((c) => [c.label, c.sort])).toEqual([["確率(新モデル)", null], ["確率×5分前単勝", null]]);
+    expect(t.columns.map((c) => c.key)).toEqual(["umaban", "mark", "name", "prior", "ev", "winOdds", "placeOddsMin", "modelProb", "modelBuy", "modelEv"]);
+    expect(t.columns.slice(-3).map((c) => [c.label, c.sort])).toEqual([["確率(新モデル)", null], ["買い(新モデル)", null], ["確率×5分前単勝", null]]);
     expect(t.modelNote).toBe(NOTE);
   });
 
@@ -1408,7 +1408,7 @@ describe("暫定の確率と補助の符号の列(Issue #800)", () => {
 
   it("符号の列: 符号を持つ馬がいれば、モデルの列の末尾に「補助(新モデル)」(並べ替えなし)。セルは +0.42(2位/16頭)・−0.15(…)・0.00(…)・—", () => {
     const t = tableOf(build([A, { value: -0.15, rank: 14, of: 16 }, { value: 0.004, rank: 8, of: 16 }, null]));
-    expect(t.columns.map((c) => c.key).slice(-3)).toEqual(["modelProb", "modelEv", "modelAux"]);
+    expect(t.columns.map((c) => c.key).slice(-4)).toEqual(["modelProb", "modelBuy", "modelEv", "modelAux"]);
     expect(t.columns.at(-1)).toMatchObject({ label: "補助(新モデル)", sort: null });
     expect(t.rows.map((r) => r.model.aux)).toEqual(["+0.42(2位/16頭)", "−0.15(14位/16頭)", "0.00(8位/16頭)", "—"]);
   });
@@ -1420,10 +1420,10 @@ describe("暫定の確率と補助の符号の列(Issue #800)", () => {
   it("暫定(preday・provisional)は見出しに「暫定」を付ける。確定・stage 無しは今までの見出し", () => {
     for (const stage of ["preday", "provisional"]) {
       const t = tableOf(build([A], stage));
-      expect(t.columns.slice(-3).map((c) => c.label)).toEqual(["確率(暫定)", "確率×単勝(暫定)", "補助(暫定)"]);
+      expect(t.columns.slice(-4).map((c) => c.label)).toEqual(["確率(暫定)", "買い(新モデル)", "確率×単勝(暫定)", "補助(暫定)"]);
     }
-    expect(tableOf(build([A], "final")).columns.slice(-3).map((c) => c.label)).toEqual(["確率(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
-    expect(tableOf(build([A], undefined)).columns.slice(-3).map((c) => c.label)).toEqual(["確率(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
+    expect(tableOf(build([A], "final")).columns.slice(-4).map((c) => c.label)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
+    expect(tableOf(build([A], undefined)).columns.slice(-4).map((c) => c.label)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
   });
 
   it("補助の値だけを持つ馬の補助は、並べ替えても馬について回る", () => {
@@ -1446,11 +1446,27 @@ describe("formatModelAux(Issue #805)", () => {
   });
 });
 
-describe("#826 買い印の列(HorseCard.model.buy)", () => {
+describe("#830 買いの列(HorseCard.model.buy・buyState)", () => {
   const tableOf = (a: AnalysisDetail) => content(a).horseTable!;
-  it("modelBuy が true の馬だけ model.buy が true。ほかの値(確率の文字列)は変わらない", () => {
-    const t = tableOf(analysis({ horses: [horse(1, { modelProb: 0.25, modelEv: 2, modelBuy: true } as never), horse(2, { modelProb: 0.25, modelEv: 2, modelBuy: false } as never), horse(3, { modelProb: 0.25, modelEv: 2 })], modelNote: "注記" }));
-    expect(t.rows.map((r) => r.model.buy)).toEqual([true, false, false]);
+  const cell = (over: Record<string, unknown>) => ({ modelProb: 0.25, modelEv: 2, ...over }) as never;
+  it("AC3: 3 状態を「買い」「見送り」「判定前」に。確率の文字列は変わらない", () => {
+    const t = tableOf(analysis({ horses: [horse(1, cell({ modelBuyState: "buy" })), horse(2, cell({ modelBuyState: "skip" })), horse(3, cell({ modelBuyState: "pending" }))], modelNote: "注記" }));
+    expect(t.rows.map((r) => r.model.buy)).toEqual(["買い", "見送り", "判定前"]);
+    expect(t.rows.map((r) => r.model.buyState)).toEqual(["buy", "skip", "pending"]);
     expect(t.rows.map((r) => r.model.prob)).toEqual(["25.0%", "25.0%", "25.0%"]);
+  });
+  it("AC3: 状態が無い・語彙外の馬は、値があれば「判定前」。新モデルの値(確率)が無い馬は、状態によらず「—」", () => {
+    const t = tableOf(analysis({ horses: [horse(1, cell({})), horse(2, cell({ modelBuyState: "oops" })), horse(3, { modelBuyState: "buy" } as never), horse(4, {})], modelNote: "注記" }));
+    expect(t.rows.map((r) => r.model.buy)).toEqual(["判定前", "判定前", "—", "—"]);
+    expect(t.rows.map((r) => r.model.buyState)).toEqual(["pending", "pending", null, null]);
+  });
+  it("AC3: 計算なし(全馬の確率が無い)でも列は出て、全馬「—」", () => {
+    const t = tableOf(analysis({ horses: [horse(1, {}), horse(2, {})], modelNote: "新モデルの確率: 計算なし(まだ計算していません)" }));
+    expect(t.columns.map((c) => c.key)).toContain("modelBuy");
+    expect(t.rows.map((r) => r.model.buy)).toEqual(["—", "—"]);
+  });
+  it("AC3: 注記なし(新モデルの列が無いレース)では買いの列も無い", () => {
+    const t = tableOf(analysis({ horses: [horse(1, cell({ modelBuyState: "buy" }))] }));
+    expect(t.columns.map((c) => c.key)).not.toContain("modelBuy");
   });
 });

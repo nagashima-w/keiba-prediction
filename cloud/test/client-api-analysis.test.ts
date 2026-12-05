@@ -174,7 +174,7 @@ const ALLOCATION = {
     { betType: "wide", comboKey: "0102", stake: 200, odds: null, ev: null },
   ],
 };
-const HORSE = { umaban: 1, name: "アルファ", prior: 0.2, adjustedProb: 0.18, placeOddsMin: 1.8, ev: 1.05, isPositive: true, mark: "◎", markFrom: null, reason: "根拠", highlights: ["追い切り好時計", "内枠有利"], concerns: ["距離延長"], winProb: 0.12, fairWinOdds: 6.7, winOdds: 8.4, fairPlaceOdds: 2.1, actualPlaceOddsMin: 1.5, actualPlaceOddsMax: 2.3, earlyPos: 0.25, latePos: 0.6, legStyle: "差し" as const, timeIndexLine: null, marketEdge: null, modelProb: null, modelEv: null, modelAux: null };
+const HORSE = { umaban: 1, name: "アルファ", prior: 0.2, adjustedProb: 0.18, placeOddsMin: 1.8, ev: 1.05, isPositive: true, mark: "◎", markFrom: null, reason: "根拠", highlights: ["追い切り好時計", "内枠有利"], concerns: ["距離延長"], winProb: 0.12, fairWinOdds: 6.7, winOdds: 8.4, fairPlaceOdds: 2.1, actualPlaceOddsMin: 1.5, actualPlaceOddsMax: 2.3, earlyPos: 0.25, latePos: 0.6, legStyle: "差し" as const, timeIndexLine: null, marketEdge: null, modelProb: null, modelEv: null, modelAux: null, modelBuyState: "pending" as const };
 const RACE = { venueName: "福島", raceNumber: 11, raceName: "テストステークス", startTime: "15:45", courseType: "芝", distance: 1800, weather: "晴", trackCondition: "良", oddsStatus: "result", placeBasis: "top3" };
 const ANALYSIS = { id: 7, raceId: "202603020211", analyzedAt: "2026-06-28T05:00:00.000Z", kaisaiDate: "20260628", evEstimated: false, model: null, promptVersion: null, llmNote: null, llmCalls: null, race: RACE, horses: [HORSE], allocation: ALLOCATION, detail: "present" };
 const wrap = (analysis: unknown) => ({ ok: true, analysis });
@@ -893,11 +893,11 @@ describe("#806 parseRaceModelBlock(status?race_id= の model)", () => {
     expect(m!.status).toBe("ok");
     expect(m!.stage).toBe("preday");
     expect(m!.horses).toHaveLength(2);
-    expect(m!.horses[0]).toEqual({ umaban: 1, prob: 0.25, ev: 2, aux: { value: 0.3, rank: 1, of: 2 }, courseFit: FIT });
-    expect(m!.horses[1]).toEqual({ umaban: 2, prob: 0.5, ev: null, aux: null });
+    expect(m!.horses[0]).toEqual({ umaban: 1, prob: 0.25, ev: 2, aux: { value: 0.3, rank: 1, of: 2 }, buyState: "pending", courseFit: FIT });
+    expect(m!.horses[1]).toEqual({ umaban: 2, prob: 0.5, ev: null, aux: null, buyState: "pending" });
     expect(m!.course).toEqual(GOOD.course);
     const bare = parseRaceModelBlock({ model: { status: "ok", stage: "final", note: "n", horses: [{ umaban: 3, prob: 0.1, ev: null, aux: null }] } });
-    expect(bare).toEqual({ status: "ok", stage: "final", note: "n", horses: [{ umaban: 3, prob: 0.1, ev: null, aux: null }] });
+    expect(bare).toEqual({ status: "ok", stage: "final", note: "n", horses: [{ umaban: 3, prob: 0.1, ev: null, aux: null, buyState: "pending" }] });
   });
 
   it("計算なしは、注記だけ(馬は空)", () => {
@@ -964,7 +964,7 @@ describe("#806 fetchRaceStatusWithModel", () => {
   });
 });
 
-describe("#826 買い印の読み取り(modelBuy・buy)", () => {
+describe("#830 買いの判定の読み取り(modelBuyState・buyState)", () => {
   const readHorse = (over: Record<string, unknown>) => parseAnalysisResponse(200, { ok: true, analysis: { ...ANALYSIS, horses: [{ ...HORSE, ...over }] } });
   const horseOf = (over: Record<string, unknown>) => {
     const r = readHorse(over);
@@ -972,31 +972,36 @@ describe("#826 買い印の読み取り(modelBuy・buy)", () => {
     return r.analysis.horses[0]!;
   };
 
-  it("分析の馬: modelBuy が true のときだけ印。文字列・数値・false・無しは印なし(馬の行も確率も落とさない)", () => {
-    expect(horseOf({ modelBuy: true }).modelBuy).toBe(true);
-    for (const v of ["true", 1, false, null, [true]]) {
-      const h = horseOf({ modelBuy: v, modelProb: 0.2 });
-      expect(h.modelBuy, String(v)).toBeFalsy();
+  it("AC2: 分析の馬: modelBuyState は buy・skip・pending をそのまま読む", () => {
+    for (const v of ["buy", "skip", "pending"]) expect(horseOf({ modelBuyState: v }).modelBuyState).toBe(v);
+  });
+
+  it("AC2: 分析の馬: 語彙外(旧形式の true・false・文字列・数値・null)と無しは pending。馬の行も確率も落とさない", () => {
+    for (const v of [true, false, "true", "BUY", 1, null, ["buy"], {}]) {
+      const h = horseOf({ modelBuyState: v, modelProb: 0.2 });
+      expect(h.modelBuyState, String(v)).toBe("pending");
       expect(h.modelProb).toBe(0.2);
     }
-    expect(horseOf({}).modelBuy).toBeFalsy();
+    expect(horseOf({}).modelBuyState).toBe("pending");
   });
 
   it("分析の馬: buy_reason・ev_win などの外のキーは引き継がない", () => {
-    const h = horseOf({ modelBuy: true, buy_reason: "<b>x</b>", ev_win: 9.9 });
+    const h = horseOf({ modelBuyState: "buy", buy_reason: "<b>x</b>", ev_win: 9.9 });
     expect(JSON.stringify(h)).not.toContain("<b>x</b>");
     expect(JSON.stringify(h)).not.toContain("9.9");
   });
 
-  it("状態の応答の model: 馬の buy が true のときだけ印。崩れた値・無しは印なしで、塊全体は捨てない", () => {
+  it("AC2: 状態の応答の model: 馬の buyState の 3 語はそのまま。語彙外・旧形式・無しは pending で、塊全体は捨てない", () => {
     const m = parseRaceModelBlock({ model: { status: "ok", stage: "final", note: "n", horses: [
-      { umaban: 1, prob: 0.1, ev: null, aux: null, buy: true },
-      { umaban: 2, prob: 0.1, ev: null, aux: null, buy: "true" },
-      { umaban: 3, prob: 0.1, ev: null, aux: null, buy: 1 },
-      { umaban: 4, prob: 0.1, ev: null, aux: null, buy: false },
-      { umaban: 5, prob: 0.1, ev: null, aux: null },
+      { umaban: 1, prob: 0.1, ev: null, aux: null, buyState: "buy" },
+      { umaban: 2, prob: 0.1, ev: null, aux: null, buyState: "skip" },
+      { umaban: 3, prob: 0.1, ev: null, aux: null, buyState: "pending" },
+      { umaban: 4, prob: 0.1, ev: null, aux: null, buyState: "true" },
+      { umaban: 5, prob: 0.1, ev: null, aux: null, buyState: 1 },
+      { umaban: 6, prob: 0.1, ev: null, aux: null, buy: true },
+      { umaban: 7, prob: 0.1, ev: null, aux: null },
     ] } });
     expect(m).not.toBeNull();
-    expect(m!.horses.map((h) => h.buy === true)).toEqual([true, false, false, false, false]);
+    expect(m!.horses.map((h) => h.buyState)).toEqual(["buy", "skip", "pending", "pending", "pending", "pending", "pending"]);
   });
 });
