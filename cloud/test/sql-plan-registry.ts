@@ -119,9 +119,10 @@ export const HERE: Record<string, PlanEntry> = {
   ...here(["daily-report-repository.ts::READ_PERIOD_SQL.races"], "期間(28 日・1 か月)の分析(開催日の索引で絞る)の ROW_NUMBER() OVER と ORDER BY"),
   ...here(["monthly-report-repository.ts::LAST_DAY_STATUS_SQL"], "1 日の分析(開催日の索引で絞る)の ROW_NUMBER() OVER と ORDER BY"),
   ...here(["targets-repository.ts::TARGETS_ANALYSES_SQL"], "1 日の分析(開催日の索引で絞る)の ROW_NUMBER() OVER と ORDER BY"),
+  ...here(["model-forward-names.ts::SELECT_RACE_NAMES_SQL"], "束縛した JSON の配列(新モデルの一覧のレース。多くて数百)の race_id ごとの ROW_NUMBER() OVER(索引 idx_analyses_race_analyzed の範囲を引いたあとの並べ替え)"),
   ...here(["verify-race-mark.ts::MARK_VERIFY_RACES_SQL", "verify-race-mark.ts::MARK_VERIFY_BY_ANALYSIS_IDS_SQL"], "束縛した JSON の配列(書いたレース・分析の数)の ROW_NUMBER() OVER と DISTINCT"),
 };
-export const CHECK_HERE_TEMP_BTREE = 6;
+export const CHECK_HERE_TEMP_BTREE = 7;
 
 /** 既存の検査: workerd を開く integration テストが、実行計画を見ている(ここでは複製しない)。 */
 export const EXISTING: Record<string, PlanEntry> = {

@@ -8,7 +8,7 @@
 import { judgeCalibration, MIN_COUNT_FOR_JUDGMENT, type CalibrationVerdict, type ProportionInterval } from "@keiba/core/ev/binomial-interval";
 import { formatRecoveryPercent } from "../src/recovery-format";
 import { formatJstDateTime } from "./date";
-import { buildForwardView, type ForwardLoadState, type ForwardView } from "./model-forward-model";
+import { buildForwardView, type ForwardLoadState, type ForwardUi, type ForwardView } from "./model-forward-model";
 import type { BreakdownSectionView, CalibrationBinView, CloseComparisonView, CloseRoundView, ProposedSummaryView, PromptVersionView, VerifyOutcome, VerifyReportView, VerifyVenue } from "./api-verify";
 import {
   additionalInstructionsFullText,
@@ -63,6 +63,8 @@ export interface VerifyModelInput {
   readonly admin: boolean;
   /** 新モデルの前向きの記録の取得の状態(Issue #827。検証の取得とは独立。省略すると節を出さない)。 */
   readonly forward?: ForwardLoadState;
+  /** 新モデルの一覧の画面の状態(全レース表示・開閉。Issue #831。省略は初期)。 */
+  readonly forwardUi?: ForwardUi;
 }
 
 export type Tone = "info" | "ok" | "error" | "wait";
@@ -649,6 +651,6 @@ export function buildVerifyModel(input: VerifyModelInput): VerifyModel {
     direction: ready === null || past ? null : directionSection(ready.report),
     calibration: ready === null || past ? null : calibrationSection(ready.report, input.calibrationTarget),
     marks: ready === null || past ? null : marksSection(ready.report),
-    forward: past || input.forward === undefined ? null : buildForwardView(input.forward),
+    forward: past || input.forward === undefined ? null : buildForwardView(input.forward, input.forwardUi),
   };
 }

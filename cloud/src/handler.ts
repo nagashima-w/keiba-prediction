@@ -24,7 +24,8 @@ import type { GatePostRequest, GateResult, GateStatus } from "./gate-core";
 import { runJraCheck, type JraFetchLike } from "./jra-check";
 import { runGradeWinnerCheck, runShutubaCheck, validateRaceId, type CheckTarget } from "./netkeiba-check";
 import { attachMarketEdge, loadMarketEdge } from "./analysis-market-edge";
-import { loadModelForward } from "./model-forward";
+import { attachRaceNames, loadModelForward } from "./model-forward";
+import { readRaceNames } from "./model-forward-names";
 import { attachCourse, attachModel, loadModelResult, modelBlockOf } from "./model-result";
 import { readWinOdds5, type OddsSnapshotReadDb } from "./odds-snapshot-repository";
 import { D1MarketEdgeStore } from "./market-edge-repository";
@@ -906,7 +907,9 @@ async function handleModelForward(request: Request, env: Env, now: () => Date): 
   if (hasInvalidQueryKeys(url, NO_PARAMS)) {
     return badRequest("このパスにクエリは指定できません");
   }
-  return json(await loadModelForward(env.MODEL, now()));
+  const loaded = await loadModelForward(env.MODEL, now());
+  // 競馬場・R・レース名を付ける(Issue #831)。D1 の読み取りは一覧が読めたときだけ 1 回。失敗は名前を null にするだけ。
+  return json(await attachRaceNames(loaded, (ids) => readRaceNames(env.DB, ids)));
 }
 
 /**
