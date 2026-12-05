@@ -218,6 +218,8 @@ export function createApp(deps: AppDeps): App {
     onVerifyVenue: verify.onVenue,
     onVerifyVersionToggle: verify.onVersionToggle,
     onVerifyCalibrationTarget: verify.onCalibrationTarget,
+    onForwardShowAll: verify.onForwardShowAll,
+    onForwardGroupToggle: verify.onForwardGroupToggle,
     // 日報と月報の画面は同じ操作(作る・作り直す)を持つので、表示中の側に振り分ける(Issue #280)。
     onReportRun: () => (isMonthlyRoute() ? monthly.onRun() : report.onRun()),
     onReportRegenOpen: () => (isMonthlyRoute() ? monthly.onRegenOpen() : report.onRegenOpen()),

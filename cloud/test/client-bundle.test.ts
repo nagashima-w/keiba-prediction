@@ -335,7 +335,10 @@ describe("生成物のドリフトと決定性", () => {
     // (追記)Issue #827(検証の画面に「新モデルの前向きの記録」の節。応答の再検査 `api-model-forward.ts`・文字列の組み立て `model-forward-model.ts`・節の描画 `model-forward-view.ts`・`verify-screen.ts` の取得 1 回): 上限は 266,000 から 275,000 へ引き上げた。
     // 実測(`Buffer.byteLength(CLIENT_JS)`)は 265,127(基点 e53421bc のコミット済みの生成物を `pnpm run build:client` で作り直した値)→ 274,223(+9,096。`pnpm run build:client` の出力〈「274223 バイト」〉)。新しい上限 275,000 の余裕は 275,000 - 274,223 = 777 バイト。
     // 増えたのは応答の検査(口 2 つ・要素ごと)と、日本語の文言(`\u` エスケープ。1 文字 6 バイト)、表の描画。サーバが狭めた応答を、クライアントでも信用せず再検査するため、検査の分が大きい。
-    expect(Buffer.byteLength(CLIENT_JS)).toBeLessThan(275_000);
+    // (追記)Issue #831(新モデルの一覧に競馬場・R・レース名の列とリンク、買い目のあるレースだけの切り替え、日付×競馬場の折りたたみと小計): 上限は 275,000 から 280,000 へ引き上げた。
+    // 実測(`Buffer.byteLength(CLIENT_JS)`)は 274,658(基点 8ac84b24 のコミット済みの生成物を `pnpm run build:client` で作り直した値〈「274658 バイト」〉)→ 277,432(+2,774。`pnpm run build:client` の出力〈「277432 バイト」〉)。
+    // 新しい上限 280,000 の余裕は 280,000 - 277,432 = 2,568 バイト(5,000 バイト単位に切り上げ)。増えたのは `model-forward-model.ts` のグループ化・小計・行の整形、`model-forward-view.ts` の見出しとボタンとリンク、`verify-screen.ts` の状態と 2 操作、日本語の文言(`\u` エスケープ)。
+    expect(Buffer.byteLength(CLIENT_JS)).toBeLessThan(280_000);
   });
 });
 

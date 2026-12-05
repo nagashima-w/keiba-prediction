@@ -68,6 +68,9 @@ export interface ViewActions {
   readonly onVerifyVersionToggle: (key: string, open: boolean) => void;
   /** 検証画面: 対応表の対象の切替(補正後〈AI〉/補正前〈統計〉。Issue #254)。 */
   readonly onVerifyCalibrationTarget: (target: CalibrationTarget) => void;
+  /** 新モデルの一覧(Issue #831): 全レース表示の切り替えと、日・場の開閉(鍵は `d:<日付>`・`v:<日付>:<場コード>`)。 */
+  readonly onForwardShowAll: () => void;
+  readonly onForwardGroupToggle: (key: string) => void;
   /** 日報画面の「この日の日報を作る」ボタン(Issue #235)。引数なし(表示中の日は `report-screen.ts` が持つ)。 */
   readonly onReportRun: () => void;
   /** 日報画面の「日報を作り直す」(Issue #268。管理者だけ)。押すと確認が開き、確認の「作り直す」で依頼し、「やめる」で閉じる。 */
@@ -1057,7 +1060,7 @@ function verifyScreen(model: VerifyModel, actions: ViewActions): VNode {
     body.push(...statSectionNodes(model.marks));
   }
   if (model.forward !== null) {
-    body.push(...forwardNodes(model.forward));
+    body.push(...forwardNodes(model.forward, actions));
   }
   return h("div", { class: "screen verify-screen" }, [controls, ...body]);
 }
