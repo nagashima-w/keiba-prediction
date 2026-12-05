@@ -50,6 +50,10 @@ export interface VerifyScreen {
   onRefresh(): void;
   /** 版別のキャリブレーションの開閉(Issue #220)。`open` は押したあとの状態。画面に居ないときは何もしない。取得は増えない。 */
   onVersionToggle(key: string, open: boolean): void;
+  /** 新モデルの一覧: 全レース表示と買い目のあるレースだけを切り替える(Issue #831。メモリだけ)。 */
+  onForwardShowAll(): void;
+  /** 新モデルの一覧: 日(`d:<日付>`)・場(`v:<日付>:<場コード>`)の開閉を反転する。 */
+  onForwardGroupToggle(key: string): void;
   /** 対応表の対象の切替(補正後〈AI〉/補正前〈統計〉。Issue #254)。同じ対象・画面に居ないときは何もしない。取得は増えない。 */
   onCalibrationTarget(target: CalibrationTarget): void;
   onVisibilityChange(): void;
@@ -76,6 +80,9 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
   let timer: unknown = null;
   /** キャリブレーションを開いている版のキー(Issue #220。区分の切替・更新をまたいで保つ。画面を離れたら捨てる)。 */
   const expandedVersions = new Set<string>();
+  /** 新モデルの一覧の状態(Issue #831。メモリだけ。離れたら捨てる)。 */
+  let forwardShowAll = false;
+  const forwardToggled = new Set<string>();
   /** 対応表の対象(Issue #254。区分の切替・更新をまたいで保つ。画面を離れたら補正後に戻す)。 */
   let calibrationTarget: CalibrationTarget = "adjusted";
   /** 新モデルの前向きの記録(Issue #827)。検証の取得とは独立に、画面に入ったとき 1 回だけ取る(ポーリングしない。失敗しても検証の表示は落とさない)。 */
@@ -178,6 +185,8 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
     forward = { kind: "loading" };
     venue = "all";
     expandedVersions.clear();
+    forwardShowAll = false;
+    forwardToggled.clear();
     calibrationTarget = "adjusted";
     busy = false;
     pollStopped = false;
@@ -200,6 +209,19 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
     if (load === null) return;
     if (open) expandedVersions.add(key);
     else expandedVersions.delete(key);
+    deps.onChange();
+  }
+
+  function onForwardShowAll(): void {
+    if (load === null) return;
+    forwardShowAll = !forwardShowAll;
+    deps.onChange();
+  }
+
+  function onForwardGroupToggle(key: string): void {
+    if (load === null) return;
+    if (forwardToggled.has(key)) forwardToggled.delete(key);
+    else forwardToggled.add(key);
     deps.onChange();
   }
 
@@ -227,9 +249,11 @@ export function createVerifyScreen(deps: VerifyScreenDeps): VerifyScreen {
     onVenue,
     onRefresh,
     onVersionToggle,
+    onForwardShowAll,
+    onForwardGroupToggle,
     onCalibrationTarget,
     onVisibilityChange,
-    model: (page = "current") => buildVerifyModel({ load: load ?? { kind: "loading" }, page, venue, busy, pollStopped, expandedVersions: [...expandedVersions], calibrationTarget, admin: deps.admin, forward }),
+    model: (page = "current") => buildVerifyModel({ load: load ?? { kind: "loading" }, page, venue, busy, pollStopped, expandedVersions: [...expandedVersions], calibrationTarget, admin: deps.admin, forward, forwardUi: { showAll: forwardShowAll, toggled: new Set(forwardToggled) } }),
     pending: () => [...inflight],
   };
 }

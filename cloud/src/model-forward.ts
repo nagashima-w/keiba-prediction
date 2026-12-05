@@ -6,8 +6,11 @@
  *    races は 1 件でも崩れていれば一覧ごと「読めない」(部分だけ出すと、累計と食い違って見えるため)。summary と races は独立(片方が読めなくても、もう片方は出す)。
  *  - **失敗は固定の種類名だけ**({@link ForwardUnavailableReason})。例外の文面・相手の `message` は返さない。
  *  - R・ΔLL5 の値と信頼区間は丸めず、切り詰めずに出す(区間の下限は 0 未満もあり得る)。
- *  - こちらの D1・R2 には触れない。純ロジック。`Fetcher`・時刻は注入する。
+ *  - `loadModelForward` は、こちらの D1・R2 には触れない純ロジック。`Fetcher`・時刻は注入する。
+ *  - レースの競馬場・R・レース名(Issue #831)は別の関数 {@link attachRaceNames} で付ける。名前を引く処理は注入する(D1 に触れるのはそちら側)。
+ *    引く処理が失敗しても節は壊さず、名前だけ null にする。上流の応答の検査(1 件崩れたら一覧ごと bad_shape)は変えない。
  */
+import { venueNameFromRaceId } from "../../packages/core/src/analysis/venue-codes";
 import { MODEL_BASE_URL } from "./model-hook";
 
 /** 相手の口ごとの時間切れ(ミリ秒)。相手は呼ぶたびに結果の頁を読むので、画面の確率の読み取り(2 秒)より長くとる。 */
@@ -48,7 +51,8 @@ export interface ForwardSummary {
 export const RACE_STATES = ["settled", "pending", "excluded", "dropped", "awaiting_result"] as const;
 export type ForwardRaceState = (typeof RACE_STATES)[number];
 
-export interface ForwardRace {
+/** 上流(新モデルの Worker)が返すレース 1 件(画面に要る項目だけ)。 */
+export interface ForwardRaceBase {
   readonly race_id: string;
   readonly date: string;
   readonly start: string;
@@ -60,7 +64,21 @@ export interface ForwardRace {
   readonly hit: boolean | null;
 }
 
+/** 画面へ返すレース 1 件。上流の項目に、競馬場・R・レース名(取れなければ null。Issue #831)を足したもの。 */
+export interface ForwardRace extends ForwardRaceBase {
+  readonly venue_name: string | null;
+  readonly race_number: number | null;
+  readonly race_name: string | null;
+}
+
 export type ForwardPart<T> = { readonly kind: "ok"; readonly data: T } | ForwardUnavailable;
+/** `loadModelForward` の結果(上流の応答だけ。名前はまだ付いていない)。 */
+export interface ModelForwardLoaded {
+  readonly ok: true;
+  readonly summary: ForwardPart<ForwardSummary>;
+  readonly races: ForwardPart<readonly ForwardRaceBase[]>;
+}
+/** `GET /api/model-forward` の本体(名前を付けたあと)。 */
 export interface ModelForwardBody {
   readonly ok: true;
   readonly summary: ForwardPart<ForwardSummary>;
@@ -124,7 +142,7 @@ export function readForwardSummary(raw: unknown): ForwardSummary | null {
   };
 }
 
-function readRace(raw: unknown): ForwardRace | null {
+function readRace(raw: unknown): ForwardRaceBase | null {
   if (!isRecord(raw)) return null;
   const { race_id, date, start, state, reason, bets, stake, ret, hit } = raw;
   if (typeof race_id !== "string" || !RACE_ID_RE.test(race_id) || !isDate(date)) return null;
@@ -145,9 +163,9 @@ function readRace(raw: unknown): ForwardRace | null {
 }
 
 /** races の応答を検査する。1 件でも崩れていれば null(部分だけは返さない)。 */
-export function readForwardRaces(raw: unknown): ForwardRace[] | null {
+export function readForwardRaces(raw: unknown): ForwardRaceBase[] | null {
   if (!isRecord(raw) || raw["format"] !== RACES_FORMAT || !Array.isArray(raw["races"])) return null;
-  const out: ForwardRace[] = [];
+  const out: ForwardRaceBase[] = [];
   for (const r of raw["races"]) {
     const one = readRace(r);
     if (one === null) return null;
@@ -185,7 +203,7 @@ async function getPart<T>(model: Fetcher, path: string, read: (raw: unknown) => 
 }
 
 /** summary と races を並行に 1 回ずつ取って、画面向けの本体を作る。MODEL が無い構成は、どちらも `no_binding`。 */
-export async function loadModelForward(model: Fetcher | undefined, now: Date): Promise<ModelForwardBody> {
+export async function loadModelForward(model: Fetcher | undefined, now: Date): Promise<ModelForwardLoaded> {
   if (model === undefined) {
     const none: ForwardUnavailable = { kind: "unavailable", reason: "no_binding" };
     return { ok: true, summary: none, races: none };
@@ -195,4 +213,39 @@ export async function loadModelForward(model: Fetcher | undefined, now: Date): P
     getPart(model, `/model/f720/races?from=${MODEL_FORWARD_FROM}&to=${jstDateOf(now)}`, readForwardRaces),
   ]);
   return { ok: true, summary, races };
+}
+
+/** race_id(12 桁)から競馬場名と R を求める(Issue #831)。不正な id・未知の場コードでも throw せず、求められない側を null にする。R は末尾 2 桁(1〜99)。 */
+export function raceLabelParts(raceId: string): { readonly venue_name: string | null; readonly race_number: number | null } {
+  if (!RACE_ID_RE.test(raceId)) return { venue_name: null, race_number: null };
+  let venue: string | null = null;
+  try {
+    venue = venueNameFromRaceId(raceId);
+  } catch {
+    venue = null;
+  }
+  const n = Number(raceId.slice(10, 12));
+  return { venue_name: venue, race_number: n >= 1 ? n : null };
+}
+
+/** race_id の配列から、レース名の Map を引く処理(D1 の読み取りを注入する)。 */
+export type RaceNameLookup = (raceIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+
+/**
+ * 一覧の各レースに競馬場・R・レース名を付ける(Issue #831)。一覧が読めない・空のときは引かない。重複を除いた race_id で、引く処理を 1 回だけ呼ぶ。
+ * 引く処理が throw したら全レースの名前を null にする(節は壊さない)。summary はそのまま返す。
+ */
+export async function attachRaceNames(loaded: ModelForwardLoaded, lookup: RaceNameLookup): Promise<ModelForwardBody> {
+  if (loaded.races.kind !== "ok") return { ok: true, summary: loaded.summary, races: loaded.races };
+  const rows = loaded.races.data;
+  let names: ReadonlyMap<string, string> = new Map();
+  if (rows.length > 0) {
+    try {
+      names = await lookup([...new Set(rows.map((r) => r.race_id))]);
+    } catch {
+      names = new Map();
+    }
+  }
+  const data: ForwardRace[] = rows.map((r) => ({ ...r, ...raceLabelParts(r.race_id), race_name: names.get(r.race_id) ?? null }));
+  return { ok: true, summary: loaded.summary, races: { kind: "ok", data } };
 }

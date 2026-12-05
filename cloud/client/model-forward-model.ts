@@ -6,9 +6,12 @@
  *  - 回収率 R: 比(1.0 = 100%)を % の小数 1 桁。信頼系列の下限は 0 未満もあり得て、切り詰めずにそのまま出す。
  *  - ΔLL5: 単位なしの小数 3 桁。
  *  - 信頼系列が無い(`ci` が null)ときは、区間が無いことが分かる文にする(開催日数が足りないなら、あと何日の条件も)。値が null は「—」。
- *  - 一覧は日付・発走の降順(発走が空の行は、同じ日の最後)。理由の文字列は相手から来るので、表示は文字列の子(textContent)だけで、HTML としては扱わない。
+ *  - 一覧(Issue #831): 日付の新しい順に日でまとめ、日の中を競馬場(race_id の場コード 5〜6 桁目の昇順。発走は当てにならないので使わない)でまとめ、場の中は R の昇順。
+ *    最新の日(表示するレースのある日の中で最新)だけ開く。初期は買い目(bets)が 1 件以上のレースだけ(A)。見出しの小計は、その日・その場の**全レース**から出す(A の切り替えに依らない)。
+ *    理由の文字列は相手から来るので、表示は文字列の子(textContent)だけで、HTML としては扱わない。
  */
 import type { ApiFailure } from "./api";
+import { buildHash } from "./route";
 import type { ForwardData, ForwardInterval, ForwardRace, ForwardRaceState, ForwardSummary, ForwardUnavailableReason } from "./api-model-forward";
 
 export type ForwardLoadState = { readonly kind: "loading" } | { readonly kind: "error"; readonly message: string } | { readonly kind: "ready"; readonly data: ForwardData };
@@ -47,9 +50,15 @@ export interface ForwardMetric {
   readonly interval: string;
 }
 
+/** 一覧の 1 行(レース 1 件)。 */
 export interface ForwardRaceRow {
   readonly raceId: string;
-  readonly date: string;
+  /** レース画面へのリンク(`buildHash`。新モデルの記録は中央のレースだけ)。 */
+  readonly href: string;
+  readonly venue: string;
+  readonly number: string;
+  /** リンクの文字。レース名、無ければ「競馬場 R」、それも無ければ「—」。 */
+  readonly label: string;
   readonly start: string;
   readonly state: string;
   readonly reason: string;
@@ -58,11 +67,44 @@ export interface ForwardRaceRow {
   readonly ret: string;
 }
 
+export interface ForwardVenueGroup {
+  /** 開閉の鍵(`v:<日付>:<場コード>`)。 */
+  readonly key: string;
+  readonly venue: string;
+  readonly open: boolean;
+  readonly subtotal: string;
+  readonly rows: readonly ForwardRaceRow[];
+}
+
+export interface ForwardDayGroup {
+  /** 開閉の鍵(`d:<日付>`)。 */
+  readonly key: string;
+  readonly date: string;
+  readonly open: boolean;
+  readonly subtotal: string;
+  readonly venues: readonly ForwardVenueGroup[];
+}
+
+/** 一覧の画面の状態(メモリだけ。Issue #831)。`toggled` は、初期の開閉から反転させた鍵。 */
+export interface ForwardUi {
+  readonly showAll: boolean;
+  readonly toggled: ReadonlySet<string>;
+}
+export const DEFAULT_FORWARD_UI: ForwardUi = { showAll: false, toggled: new Set() };
+
 export type ForwardRacesView =
   | { readonly kind: "hidden" }
   | { readonly kind: "unavailable"; readonly text: string }
   | { readonly kind: "empty"; readonly text: string }
-  | { readonly kind: "rows"; readonly rows: readonly ForwardRaceRow[] };
+  | {
+      readonly kind: "groups";
+      readonly showAll: boolean;
+      /** 切り替えのボタンの文言(全表示でないときは全件数つき)。 */
+      readonly toggleLabel: string;
+      /** 表示するレースが 0 件のときの 1 行。それ以外は null。 */
+      readonly emptyNote: string | null;
+      readonly days: readonly ForwardDayGroup[];
+    };
 
 export interface ForwardView {
   readonly heading: string;
@@ -104,29 +146,64 @@ function countRows(counts: Readonly<Record<string, number>>): ForwardRow[] {
   return Object.entries(counts).map(([reason, n]) => ({ label: reason, value: `${n} 件` }));
 }
 
+const dash = "—";
+
 function raceRow(r: ForwardRace): ForwardRaceRow {
   const state = r.state === "settled" ? (r.hit === true ? "的中" : "外れ") : STATE_LABELS[r.state];
+  const venue = r.venue_name ?? dash;
+  const number = r.race_number === null ? dash : String(r.race_number);
+  const fallback = r.venue_name !== null && r.race_number !== null ? `${r.venue_name} ${r.race_number}R` : r.venue_name ?? (r.race_number !== null ? `${r.race_number}R` : dash);
   return {
     raceId: r.race_id,
-    date: r.date,
-    start: r.start === "" ? "—" : r.start,
+    href: buildHash({ date: r.date.replace(/-/g, ""), venue: "central", race: r.race_id }),
+    venue,
+    number,
+    label: r.race_name ?? fallback,
+    start: r.start === "" ? dash : r.start,
     state,
-    reason: r.reason ?? "",
-    bets: r.bets.length === 0 ? "—" : r.bets.join(", "),
-    stake: r.stake === null ? "—" : yen(r.stake),
-    ret: r.ret === null ? "—" : yen(r.ret),
+    // 結果待ちは、新モデル側の理由(結果の読み込み待ち)を出さない(利用者の指示。ほかの状態は理由を出す)。
+    reason: r.state === "awaiting_result" ? dash : (r.reason ?? ""),
+    bets: r.bets.length === 0 ? dash : r.bets.join(", "),
+    stake: r.stake === null ? dash : yen(r.stake),
+    ret: r.ret === null ? dash : yen(r.ret),
   };
 }
 
-/** 日付・発走の降順。発走が空の行は同じ日の最後。同じなら race_id の降順。 */
-function compareRaces(a: ForwardRace, b: ForwardRace): number {
-  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-  if (a.start !== b.start) {
-    if (a.start === "") return 1;
-    if (b.start === "") return -1;
-    return a.start < b.start ? 1 : -1;
-  }
-  return a.race_id < b.race_id ? 1 : a.race_id > b.race_id ? -1 : 0;
+/** 小計の文。買ったレース = bets が 1 件以上。賭け金・払戻は null を数えない(数えるものが無ければ「—」)。結果待ちは状態が awaiting_result の数。 */
+function subtotalText(races: readonly ForwardRace[]): string {
+  const bought = races.filter((r) => r.bets.length >= 1).length;
+  const sum = (pick: (r: ForwardRace) => number | null): string => {
+    const vals = races.map(pick).filter((v): v is number => v !== null);
+    return vals.length === 0 ? dash : yen(vals.reduce((a, b) => a + b, 0));
+  };
+  const waiting = races.filter((r) => r.state === "awaiting_result").length;
+  return `買ったレース ${bought} / 賭け金 ${sum((r) => r.stake)} / 払戻 ${sum((r) => r.ret)} / 結果待ち ${waiting}`;
+}
+
+const venueCode = (raceId: string): string => raceId.slice(4, 6);
+
+function groupRaces(all: readonly ForwardRace[], ui: ForwardUi): Extract<ForwardRacesView, { kind: "groups" }> {
+  const shown = ui.showAll ? all : all.filter((r) => r.bets.length >= 1);
+  const dates = [...new Set(shown.map((r) => r.date))].sort().reverse();
+  const flip = (key: string, initial: boolean): boolean => (ui.toggled.has(key) ? !initial : initial);
+  const days: ForwardDayGroup[] = dates.map((date, i) => {
+    const codes = [...new Set(shown.filter((r) => r.date === date).map((r) => venueCode(r.race_id)))].sort();
+    const venues: ForwardVenueGroup[] = codes.map((code) => {
+      const key = `v:${date}:${code}`;
+      const rows = shown.filter((r) => r.date === date && venueCode(r.race_id) === code).sort((a, b) => (a.race_number ?? 0) - (b.race_number ?? 0) || (a.race_id < b.race_id ? -1 : 1));
+      const everyRace = all.filter((r) => r.date === date && venueCode(r.race_id) === code);
+      return { key, venue: rows[0]!.venue_name ?? dash, open: flip(key, true), subtotal: subtotalText(everyRace), rows: rows.map(raceRow) };
+    });
+    const key = `d:${date}`;
+    return { key, date, open: flip(key, i === 0), subtotal: subtotalText(all.filter((r) => r.date === date)), venues };
+  });
+  return {
+    kind: "groups",
+    showAll: ui.showAll,
+    toggleLabel: ui.showAll ? "買い目のあるレースだけ表示" : `全レースを表示(${all.length} 件)`,
+    emptyNote: shown.length === 0 ? "買い目のあるレースはまだありません。" : null,
+    days,
+  };
 }
 
 function summaryParts(s: ForwardSummary): Pick<ForwardView, "period" | "rows" | "metrics" | "breakdowns" | "unreadNotice"> {
@@ -158,7 +235,7 @@ function summaryParts(s: ForwardSummary): Pick<ForwardView, "period" | "rows" | 
 
 const EMPTY_PARTS = { period: null, rows: [], metrics: [], breakdowns: [], unreadNotice: null } as const;
 
-export function buildForwardView(load: ForwardLoadState): ForwardView {
+export function buildForwardView(load: ForwardLoadState, ui: ForwardUi = DEFAULT_FORWARD_UI): ForwardView {
   const base = { heading: FORWARD_HEADING, note: FORWARD_NOTE, ...EMPTY_PARTS, races: { kind: "hidden" } as ForwardRacesView };
   if (load.kind === "loading") return { ...base, state: "loading", message: "新モデルの記録を読み込み中…" };
   if (load.kind === "error") return { ...base, state: "error", message: load.message };
@@ -169,6 +246,6 @@ export function buildForwardView(load: ForwardLoadState): ForwardView {
       ? { kind: "unavailable", text: `レースの一覧は読めませんでした(${UNAVAILABLE_LABELS[races.reason]})。` }
       : races.data.length === 0
         ? { kind: "empty", text: "まだレースはありません。" }
-        : { kind: "rows", rows: [...races.data].sort(compareRaces).map(raceRow) };
+        : groupRaces(races.data, ui);
   return { ...base, ...summaryParts(summary.data), state: "ready", message: null, races: racesView };
 }

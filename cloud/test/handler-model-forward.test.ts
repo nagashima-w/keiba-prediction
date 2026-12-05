@@ -46,7 +46,7 @@ function fakeModel(routes: { summary?: () => unknown; races?: () => unknown }): 
 }
 const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
 
-async function get(opts: { model?: Fetcher; headers?: Record<string, string>; method?: string; now?: Date; viewer?: boolean; path?: string } = {}): Promise<{ status: number; text: string; body: Record<string, unknown> | null; dbTouched: boolean }> {
+async function get(opts: { db?: Env["DB"]; model?: Fetcher; headers?: Record<string, string>; method?: string; now?: Date; viewer?: boolean; path?: string } = {}): Promise<{ status: number; text: string; body: Record<string, unknown> | null; dbTouched: boolean }> {
   const key = await makeKey("k1");
   const exp = Math.floor((opts.now ?? NOW).getTime() / 1000) + 3600;
   const token = opts.viewer === true ? await signToken(key, { email: "stranger@example.com", exp }) : await signToken(key, { exp });
@@ -54,7 +54,7 @@ async function get(opts: { model?: Fetcher; headers?: Record<string, string>; me
   const env = {
     ...GOOD_ENV,
     NETKEIBA_GATE: { idFromName: NOT_CALLED, get: NOT_CALLED },
-    DB: { prepare: () => ((dbTouched = true), NOT_CALLED()), batch: NOT_CALLED } as unknown as Env["DB"],
+    DB: opts.db ?? ({ prepare: () => ((dbTouched = true), NOT_CALLED()), batch: NOT_CALLED } as unknown as Env["DB"]),
     ...(opts.model === undefined ? {} : { MODEL: opts.model }),
   } as unknown as Env;
   const res = await handle(
@@ -89,15 +89,14 @@ describe("GET /api/model-forward: 正常系", () => {
     const races = r.body!["races"] as { kind: string; data: Record<string, unknown>[] };
     expect(races.kind).toBe("ok");
     expect(races.data).toEqual([
-      { race_id: "202605050801", date: "2026-11-28", start: "10:05", state: "settled", reason: null, bets: [1, 2, 5], stake: 300, ret: 0, hit: false },
-      { race_id: "202605050805", date: "2026-11-28", start: "12:05", state: "dropped", reason: "5 分前の取得が遅い", bets: [], stake: null, ret: null, hit: null },
+      { race_id: "202605050801", date: "2026-11-28", start: "10:05", state: "settled", reason: null, bets: [1, 2, 5], stake: 300, ret: 0, hit: false, venue_name: "東京", race_number: 1, race_name: null },
+      { race_id: "202605050805", date: "2026-11-28", start: "12:05", state: "dropped", reason: "5 分前の取得が遅い", bets: [], stake: null, ret: null, hit: null, venue_name: "東京", race_number: 5, race_name: null },
     ]);
   });
 
-  it("応答は no-store。D1 には触れない。summary と races を 1 回ずつ呼び、races は from=2026-11-26・to=今日(JST)", async () => {
+  it("応答は no-store。summary と races を 1 回ずつ呼び、races は from=2026-11-26・to=今日(JST)", async () => {
     const f = fakeModel({ summary: ok(SUMMARY), races: ok(RACES) });
-    const r = await get({ model: f.fetcher });
-    expect(r.dbTouched).toBe(false);
+    await get({ model: f.fetcher });
     expect(f.urls).toHaveLength(2);
     expect(f.urls).toContain("https://model/model/f720/summary");
     expect(f.urls).toContain(`https://model/model/f720/races?from=2026-11-26&to=${jstDate(NOW)}`);
@@ -279,5 +278,55 @@ describe("GET /api/model-forward: 入口", () => {
     const r = await get({ model: f.fetcher, path: "/api/model-forward?from=2020-01-01" });
     expect(r.status).toBe(400);
     expect(f.urls).toEqual([]);
+  });
+});
+
+
+describe("GET /api/model-forward: 競馬場・R・レース名(Issue #831)", () => {
+  /** D1 の偽物。prepare の回数・束縛した値を記録する。 */
+  function fakeDb(rows: unknown[] | "throw") {
+    const calls: { sql: string; binds: unknown[] }[] = [];
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (...binds: unknown[]) => ({
+          all: async () => {
+            calls.push({ sql, binds });
+            if (rows === "throw") throw new Error("D1 失敗(この文面は応答に出ない)");
+            return { results: rows };
+          },
+        }),
+      }),
+    } as unknown as Env["DB"];
+    return { db, calls };
+  }
+
+  it("競馬場と R は race_id から、レース名は D1 から付く。D1 は 1 回だけ、race_id の JSON を 1 つ束縛して読む", async () => {
+    const d = fakeDb([{ race_id: "202605050801", race_name: "東京 1R 名" }]);
+    const r = await get({ model: fakeModel({ summary: ok(SUMMARY), races: ok(RACES) }).fetcher, db: d.db });
+    const races = (r.body!["races"] as { data: Record<string, unknown>[] }).data;
+    expect(races[0]).toMatchObject({ race_id: "202605050801", venue_name: "東京", race_number: 1, race_name: "東京 1R 名" });
+    expect(races[1]).toMatchObject({ race_id: "202605050805", venue_name: "東京", race_number: 5, race_name: null });
+    expect(d.calls).toHaveLength(1);
+    expect(d.calls[0]!.binds).toEqual([JSON.stringify(["202605050801", "202605050805"])]);
+  });
+
+  it("D1 の読み取りが失敗しても節は壊れず(200・races は ok)、名前だけ null。例外の文面は応答に出ない", async () => {
+    const d = fakeDb("throw");
+    const r = await get({ model: fakeModel({ summary: ok(SUMMARY), races: ok(RACES) }).fetcher, db: d.db });
+    expect(r.status).toBe(200);
+    const races = r.body!["races"] as { kind: string; data: Record<string, unknown>[] };
+    expect(races.kind).toBe("ok");
+    expect(races.data.map((x) => x["race_name"])).toEqual([null, null]);
+    expect(races.data[0]).toMatchObject({ venue_name: "東京", race_number: 1 });
+    expect(r.text).not.toContain("D1 失敗");
+    expect(d.calls).toHaveLength(1);
+  });
+
+  it("races が読めない・空のときは D1 を読まない。MODEL が無い構成でも読まない", async () => {
+    const d = fakeDb([]);
+    await get({ model: fakeModel({ summary: ok(SUMMARY), races: () => new Response("x", { status: 500 }) }).fetcher, db: d.db });
+    await get({ model: fakeModel({ summary: ok(SUMMARY), races: ok({ ...RACES, races: [] }) }).fetcher, db: d.db });
+    await get({ db: d.db });
+    expect(d.calls).toHaveLength(0);
   });
 });

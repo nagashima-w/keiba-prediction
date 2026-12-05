@@ -48,6 +48,10 @@ export interface ForwardRace {
   readonly stake: number | null;
   readonly ret: number | null;
   readonly hit: boolean | null;
+  /** 競馬場名・R・レース名(Issue #831。サーバが付ける。取れなければ null)。 */
+  readonly venue_name: string | null;
+  readonly race_number: number | null;
+  readonly race_name: string | null;
 }
 
 export interface ForwardData {
@@ -105,13 +109,14 @@ function readSummary(raw: unknown): ForwardSummary | null {
 
 function readRace(raw: unknown): ForwardRace | null {
   if (!isRecord(raw)) return null;
-  const { race_id, date, start, state, reason, bets, stake, ret, hit } = raw;
+  const { race_id, date, start, state, reason, bets, stake, ret, hit, venue_name, race_number, race_name } = raw;
   if (!isStr(race_id) || !isDate(date) || !isStr(start) || !isStr(state) || !(FORWARD_RACE_STATES as readonly string[]).includes(state) || !strOrNull(reason)) return null;
   if (!Array.isArray(bets) || !bets.every((b) => isNum(b) && Number.isInteger(b))) return null;
   if (!(stake === null || isCount(stake)) || !(ret === null || isCount(ret)) || !(hit === null || typeof hit === "boolean")) return null;
   // state ごとの null の約束(サーバが検査済みだが、画面でも再検査する): 数えた(settled)は賭け金・払戻・的中が揃い、ほかは 3 つとも null。
   if (state === "settled" ? stake === null || ret === null || hit === null : stake !== null || ret !== null || hit !== null) return null;
-  return { race_id, date, start, state: state as ForwardRaceState, reason, bets: bets as number[], stake, ret, hit };
+  if (!strOrNull(venue_name) || !strOrNull(race_name) || !(race_number === null || (isNum(race_number) && Number.isInteger(race_number) && race_number >= 1))) return null;
+  return { race_id, date, start, state: state as ForwardRaceState, reason, bets: bets as number[], stake, ret, hit, venue_name, race_number, race_name };
 }
 
 function readRaces(raw: unknown): ForwardRace[] | null {
