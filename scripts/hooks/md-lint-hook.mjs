@@ -11,14 +11,14 @@
 //
 // 入力: 標準入力の JSON(tool_name・tool_input.file_path)。出力: additionalContext を持つ JSON。
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { addedLineNumbers, emitContext, hasCandidates, keptBlocks, runLint } from "./lib/ja-lint.mjs";
+
+export { addedLineNumbers, keptBlocks };
 
 const TOOLS = new Set(["Edit", "Write", "MultiEdit"]);
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const LINT = path.resolve(HERE, "../../.claude/skills/yomiyasu/scripts/yomiyasu_lint.py");
 
 /** リポジトリのルートからの相対パスが対象外か。 */
 export function isExcluded(rel) {
@@ -29,28 +29,6 @@ export function isExcluded(rel) {
     rel.startsWith(".claude/skills/") ||
     /investigation[^/]*\.md$/.test(rel)
   );
-}
-
-/** `git diff -U0` の出力から、足された行の番号(1 始まり)の集合を取り出す。 */
-export function addedLineNumbers(diff) {
-  const added = new Set();
-  for (const m of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
-    const start = Number(m[1]);
-    const count = m[2] === undefined ? 1 : Number(m[2]);
-    for (let i = 0; i < count; i++) added.add(start + i);
-  }
-  return added;
-}
-
-/**
- * lint の出力から候補のブロック(`L<行> [区分] 規則: …` と引用の行)を取り出す。keep があれば、書き換えた行の候補だけ残す。
- * 文書全体で決まる候補(箇条書きの比率など)は、空行に置き換えた一時ファイルでは意味を持たないので、行が書き換え対象に無ければ落ちる。
- */
-export function keptBlocks(out, keep) {
-  return out
-    .split(/\n\n+/)
-    .filter((b) => /^L\d+ \[/.test(b))
-    .filter((b) => keep === null || keep.has(Number(/^L(\d+) /.exec(b)?.[1])));
 }
 
 function git(cwd, args) {
@@ -90,28 +68,16 @@ function main() {
   }
   const body = keep ? lines.map((l, i) => (keep.has(i + 1) ? l : "")).join("\n") : text;
 
-  const tmp = mkdtempSync(path.join(tmpdir(), "md-lint-hook-"));
-  try {
-    const tmpFile = path.join(tmp, "target.md");
-    writeFileSync(tmpFile, body);
-    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1" };
-    let r = spawnSync("python3", ["-I", "-B", LINT, tmpFile], { cwd: root ?? dir, encoding: "utf8", env });
-    if (r.error) r = spawnSync("python", ["-I", "-B", LINT, tmpFile], { cwd: root ?? dir, encoding: "utf8", env });
-    if (r.error || r.status !== 0) return;
-    const out = r.stdout;
-    if (!out.includes("見直し候補:") || /見直し候補:\s*0件/.test(out)) return;
-    const blocks = keptBlocks(out, keep);
-    if (blocks.length === 0) return;
-    const scope = keep ? "書き換えた行だけ" : "ファイル全体";
-    const context =
-      `yomiyasu の検査(${rel ?? abs}。${scope}。行番号は元のファイルのもの)で見直し候補が${blocks.length}件出ました。` +
-      `直すかどうかは文脈で判断してください。\n\n${blocks.join("\n\n")}`;
-    process.stdout.write(
-      JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }),
-    );
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  const out = runLint(body, root ?? dir);
+  if (out === null || !hasCandidates(out)) return;
+  const blocks = keptBlocks(out, keep);
+  if (blocks.length === 0) return;
+  const scope = keep ? "書き換えた行だけ" : "ファイル全体";
+  emitContext(
+    "PostToolUse",
+    `yomiyasu の検査(${rel ?? abs}。${scope}。行番号は元のファイルのもの)で見直し候補が${blocks.length}件出ました。` +
+      `直すかどうかは文脈で判断してください。\n\n${blocks.join("\n\n")}`,
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
