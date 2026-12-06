@@ -154,6 +154,6 @@ export function createTracker(deps: TrackerDeps): Tracker {
 /** 停止の注記の文言(理由ごと。「状態を更新」で再開できることを示す)。 */
 export function trackingMessage(reason: StopReason): string {
   return reason === "timeout"
-    ? "状態の自動更新を止めました(5分たちました)。「状態を更新」で再開できます。"
-    : "状態の自動更新を止めました(通信に失敗しました)。「状態を更新」で再開できます。";
+    ? "状態の自動更新を止めました(5分たったため)。「状態を更新」で再開できます。"
+    : "状態の自動更新を止めました(通信に失敗したため)。「状態を更新」で再開できます。";
 }

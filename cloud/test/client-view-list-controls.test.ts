@@ -120,7 +120,7 @@ describe("Issue #812: DO の拠点の行(管理者の応答にある値だけ)",
     const t = tree({ board: ready, colo: { colo: "NRT", day: "20261101" } });
     const found = lines(t);
     expect(found).toHaveLength(1);
-    expect(textOf(found[0]!)).toBe("DO の拠点: NRT 成田(11/1 に確認)");
+    expect(textOf(found[0]!)).toBe("処理の拠点: NRT 成田(11/1 に確認)");
     expect(classOf(found[0]!).split(" ")).toContain("meta");
     expect((t.children ?? []).indexOf(found[0]!)).toBe(1); // controls(0)の直後
   });
@@ -128,6 +128,6 @@ describe("Issue #812: DO の拠点の行(管理者の応答にある値だけ)",
     expect(lines(tree({ board: ready }))).toHaveLength(0);
   });
   it("未確認の行", () => {
-    expect(textOf(lines(tree({ board: ready, colo: null }))[0]!)).toBe("DO の拠点: 未確認");
+    expect(textOf(lines(tree({ board: ready, colo: null }))[0]!)).toBe("処理の拠点: 未確認");
   });
 });

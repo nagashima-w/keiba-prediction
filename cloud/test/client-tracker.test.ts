@@ -365,7 +365,7 @@ describe("停止の注記の文言", () => {
     for (const m of [timeout, failures]) {
       expect(m).toContain("状態を更新");
     }
-    expect(timeout).toContain("5分");
-    expect(failures).toContain("通信");
+    expect(timeout).toContain("5分たったため");
+    expect(failures).toContain("通信に失敗したため");
   });
 });

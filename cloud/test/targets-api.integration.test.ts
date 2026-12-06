@@ -143,7 +143,7 @@ describe("GET /api/targets(本物の D1。Issue #336)", () => {
     expect(status).toBe(200);
     expect([...doCalls].sort()).toEqual(["getPlanProgress", "getTargetsLedger"]); // 発走前(サーバの時計は 10/06)なので、収支の RPC は null を返す
     expect(body["ok"]).toBe(true);
-    expect(body["summary"]).toBe("分析済み 3 レース中、狙い目 1(見送り 1)");
+    expect(body["summary"]).toBe("分析済み 3 レース中、狙い目は 1 レース(見送り 1)");
     const races = body["races"] as Record<string, any>[];
     expect(races.map((r) => r["race_id"])).toEqual([R11, R12]); // R13(提案なし)は載らない
     expect(races[0]).toMatchObject({ place: "東京11R", pick: "◎7", start_time: "15:40", source: "close", round: 2, bet_count: 2, total_stake: 800, max_ev: 1.35, skipped: false, detail: "2点 800円 EV 1.35・発走2分前の再計算" });

@@ -330,7 +330,7 @@ describe("一括実行: 結果と追跡", () => {
     click(goButton(h));
     await h.settle();
     const result = byClass(h.tree(), "bulk-result")[0]!;
-    expect(textOf(result)).toContain("この開催日に受け付けられる上限(100)を超えるため、何も予約していません(現在 99・追加で必要 3)。");
+    expect(textOf(result)).toContain("この開催日に受け付けられる上限(100 件)を超えるため、何も予約していません(現在 99 件・追加で必要 3 件)。");
     expect(result.attrs?.["role"]).toBe("alert");
     expect(badgeTexts(h).every((t) => t.includes("未実行"))).toBe(true);
     const boardGetsBefore = h.gets().filter((u) => u === BOARD_URL).length;
@@ -340,8 +340,8 @@ describe("一括実行: 結果と追跡", () => {
 
   it.each([
     ["503", () => resp(503, { ok: false, error: { type: "race-day-error" } }), "起動できませんでした。サーバでエラーが起きました。"],
-    ["403(Origin の不一致)", () => resp(403, { ok: false, error: { type: "origin-mismatch" } }), "送信元の確認に失敗しました"],
-    ["400", () => resp(400, { ok: false, error: { type: "bad-request" } }), "リクエストが正しくありません"],
+    ["403(Origin の不一致)", () => resp(403, { ok: false, error: { type: "origin-mismatch" } }), "送信元を確認できませんでした"],
+    ["400", () => resp(400, { ok: false, error: { type: "bad-request" } }), "指定が正しくありません"],
   ])("失敗(%s)は固定の文言で、確認画面に戻れる状態(結果の「閉じる」のあとに再実行できる)。バッジは変わらない", async (_name, make, expected) => {
     const h = await started("admin", LIST_HASH, SINGLE_VENUE, (x) => x.responders.set(`POST ${BULK_URL}`, async () => make()));
     click(bulkButton(h, "morning"));

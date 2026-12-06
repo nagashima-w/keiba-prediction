@@ -71,13 +71,13 @@ export async function postRun(fetchLike: FetchLike, request: RunRequest): Promis
 export function runFailureMessage(failure: RunFailure): string {
   switch (failure.kind) {
     case "origin-mismatch":
-      return "起動のリクエストの送信元の確認に失敗しました(Origin の不一致)。ページを再読み込みしてください。直らないときは、別のブラウザで開いてください。";
+      return "起動の操作の送信元を確認できませんでした。ページを再読み込みしてください。直らないときは、別のブラウザで開いてください。";
     case "forbidden":
       return "起動できませんでした。アクセスできません。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "network":
       return "起動の通信に失敗しました。ログインの期限切れかもしれません。ページを再読み込みしてください。もう一度押して再試行することもできます。";
     case "bad-request":
-      return "起動のリクエストが正しくありません(日付・レースを確認してください)。";
+      return "起動の指定が正しくありません(日付とレースを確認してください)。";
     case "server-error":
     case "netkeiba-unavailable":
       return "起動できませんでした。サーバでエラーが起きました。少し待ってから、もう一度押してください。";
