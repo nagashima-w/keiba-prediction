@@ -23,7 +23,8 @@ describe("検証の取得の失敗の文言: 想定外の応答は「応答が�
 
 describe("日報の失敗の文言", () => {
   it("読み込み: 送信元の確認・想定外の応答", () => {
-    expect(reportFetchFailureMessage({ kind: "origin-mismatch" })).toBe("日報を読み込めませんでした(リクエストの送信元を確認できませんでした)。ページを再読み込みしてください。");
+    expect(reportFetchFailureMessage({ kind: "origin-mismatch" })).toBe("日報を読み込めませんでした(操作の送信元を確認できませんでした)。ページを再読み込みしてください。");
+    expect(reportFetchFailureMessage({ kind: "bad-request" })).toBe("日報の指定が正しくありません。");
     expect(reportFetchFailureMessage({ kind: "unexpected", httpStatus: 502 })).toBe("日報の読み込みで想定外の応答が返りました(HTTP 502)。少し待ってから、もう一度開いてください。");
   });
   it("作成: 「の」の連続をほどく・「リクエスト」を「依頼」に", () => {

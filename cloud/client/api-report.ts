@@ -499,11 +499,11 @@ export function reportFetchFailureMessage(failure: ApiFailure): string {
     case "forbidden":
       return "日報を読み込めませんでした。アクセスできません。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "origin-mismatch":
-      return "日報を読み込めませんでした(リクエストの送信元を確認できませんでした)。ページを再読み込みしてください。";
+      return "日報を読み込めませんでした(操作の送信元を確認できませんでした)。ページを再読み込みしてください。";
     case "network":
       return "日報の通信に失敗しました。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "bad-request":
-      return "日報のリクエストが正しくありません。";
+      return "日報の指定が正しくありません。";
     case "not-found":
       return "その日の日報の画面を開けませんでした(日付が正しくありません)。";
     case "server-error":
