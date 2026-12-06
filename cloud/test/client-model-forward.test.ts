@@ -7,7 +7,7 @@ import { createMounter, type DomDocument } from "../client/dom";
 import { createVerifyScreen } from "../client/verify-screen";
 import { renderScreen } from "../client/view";
 import type { ViewActions } from "../client/view";
-import type { VNode } from "../client/vnode";
+import { h, type VNode } from "../client/vnode";
 import { createFakeTimers, noopActions } from "./client-fakes";
 import { calibrationFixture, priorCalibrationFixture, trendFixture, versionsFixture } from "./verify-fixtures";
 
@@ -199,7 +199,7 @@ describe("節の表示(buildForwardView・forwardNodes)", () => {
   });
 
   it("注記を出す(記述であること・探索側が正であること)", () => {
-    expect(FORWARD_NOTE).toBe("記述です。累計は新モデルの Worker が数えた値で、探索側の記録と食い違うときは探索側が正です。");
+    expect(FORWARD_NOTE).toBe("この節の数は、新モデルの側で集計した記録をそのまま出したもので、成績の良し悪しを判定するものではありません。探索の側の記録と食い違うときは、探索の側の記録を正しい値とします。");
     expect(viewText(ready())).toContain(FORWARD_NOTE);
   });
 
@@ -494,13 +494,49 @@ function buildHashFor(date: string, id: string): string {
   return rowOf(v, id).href;
 }
 
-describe("理由の欄(結果待ちは「—」)", () => {
-  const view = buildForwardView(ready(), SHOW_ALL);
-  it("結果待ち(awaiting_result)の理由は、新モデル側の reason があっても「—」", () => {
-    expect(RACES.find((r) => r.race_id === "202605060101")!.reason).toBe("結果の読み込み待ち"); // 前提: 相手は理由を持っている
-    expect(rowOf(view, "202605060101").reason).toBe("—");
-    expect(textAll(forwardNodes(view, noopActions))).not.toContain("結果の読み込み待ち");
+describe("結果待ちの行は、新モデルの理由で状態の語を分ける(理由の欄は「—」)", () => {
+  const rows = [
+    race({ race_id: "202605060101", date: "2026-11-29", state: "awaiting_result", reason: "結果の読み込み待ち", bets: [4], stake: null, ret: null, hit: null }),
+    race({ race_id: "202605060102", date: "2026-11-29", state: "awaiting_result", reason: "結果が無い", bets: [4], stake: null, ret: null, hit: null }),
+    race({ race_id: "202605060103", date: "2026-11-29", state: "awaiting_result", reason: "知らない理由", bets: [4], stake: null, ret: null, hit: null }),
+    race({ race_id: "202605060104", date: "2026-11-29", state: "awaiting_result", reason: null, bets: [4], stake: null, ret: null, hit: null }),
+  ];
+  const view = buildForwardView(ready({ races: { kind: "ok", data: rows } }), SHOW_ALL);
+  it("理由が「結果の読み込み待ち」なら状態は「結果の読み込み待ち」", () => {
+    expect(rowOf(view, "202605060101").state).toBe("結果の読み込み待ち");
   });
+  it("理由が「結果が無い」なら状態は「結果なし(数えない)」", () => {
+    expect(rowOf(view, "202605060102").state).toBe("結果なし(数えない)");
+  });
+  it("それ以外の文字列・null は今までどおり「結果待ち」", () => {
+    expect(rowOf(view, "202605060103").state).toBe("結果待ち");
+    expect(rowOf(view, "202605060104").state).toBe("結果待ち");
+  });
+  it("どの行も理由の欄は「—」(新モデル側の理由の文字は理由の欄に出ない)", () => {
+    for (const id of ["202605060101", "202605060102", "202605060103", "202605060104"]) expect(rowOf(view, id).reason).toBe("—");
+  });
+  it("見出しの小計の「読み込み待ち」は、awaiting_result のうち理由が「結果が無い」でないものだけを数える", () => {
+    const sub = groupsOf(view).days[0]!.subtotal;
+    expect(sub).toBe("買ったレース 4 / 賭け金 — / 払戻 — / 読み込み待ち 3");
+    expect(sub).not.toContain("結果待ち");
+  });
+  it("本物の createMounter を通した描画で、状態の語・見出し「単勝の買い目」・小計が出て、旧い見出しは出ない", () => {
+    const doc: DomDocument = { createElement: (tag) => new DomEl(tag) as never, createTextNode: (t) => new DomText(t) as never };
+    let mounted: unknown = null;
+    const mount = createMounter(doc, { replaceChildren: (n: unknown) => (mounted = n) } as never);
+    const nodes = forwardNodes(view, noopActions);
+    expect(() => mount(h("div", {}, nodes), true)).not.toThrow();
+    const t = domTextOf(mounted);
+    expect(t).toContain("結果の読み込み待ち");
+    expect(t).toContain("結果なし(数えない)");
+    expect(t).toContain("単勝の買い目");
+    expect(t).not.toContain("買い目(馬番)");
+    expect(t).toContain("読み込み待ち 3");
+  });
+});
+
+describe("ほかの状態の理由の欄", () => {
+  const view = buildForwardView(ready(), SHOW_ALL);
   it("ほかの状態(払戻待ち・数えなかった・除いた)は、今までどおり理由を出す。理由が null の行は空", () => {
     expect(rowOf(view, "202605060102").reason).toBe("払戻なし");
     expect(rowOf(view, "202605050805").reason).toBe("5 分前の取得が遅い");
@@ -596,14 +632,14 @@ describe("B: 日付×競馬場の折りたたみ", () => {
     const v = buildForwardView(multi, SHOW_ALL_CLOSED);
     const days = groupsOf(v).days;
     // 11-28: 3 レース(中山 3R 300/0・東京 12R 100/710・東京 1R 300/0)
-    expect(days[1]!.subtotal).toBe("買ったレース 3 / 賭け金 700円 / 払戻 710円 / 結果待ち 0");
+    expect(days[1]!.subtotal).toBe("買ったレース 3 / 賭け金 700円 / 払戻 710円 / 読み込み待ち 0");
     // 11-29: 結果待ち 1 件(買い目あり・賭け金も払戻も null)→ 合計は数えるものが無いので「—」
-    expect(days[0]!.subtotal).toBe("買ったレース 1 / 賭け金 — / 払戻 — / 結果待ち 1");
+    expect(days[0]!.subtotal).toBe("買ったレース 1 / 賭け金 — / 払戻 — / 読み込み待ち 1");
     // 11-27: 買い目なし(除いた)→ 買ったレース 0
-    expect(days[2]!.subtotal).toBe("買ったレース 0 / 賭け金 — / 払戻 — / 結果待ち 0");
+    expect(days[2]!.subtotal).toBe("買ったレース 0 / 賭け金 — / 払戻 — / 読み込み待ち 0");
     const tokyo28 = days[1]!.venues.find((x) => x.venue === "東京")!;
-    expect(tokyo28.subtotal).toBe("買ったレース 2 / 賭け金 400円 / 払戻 710円 / 結果待ち 0");
-    expect(days[1]!.venues.find((x) => x.venue === "中山")!.subtotal).toBe("買ったレース 1 / 賭け金 300円 / 払戻 0円 / 結果待ち 0");
+    expect(tokyo28.subtotal).toBe("買ったレース 2 / 賭け金 400円 / 払戻 710円 / 読み込み待ち 0");
+    expect(days[1]!.venues.find((x) => x.venue === "中山")!.subtotal).toBe("買ったレース 1 / 賭け金 300円 / 払戻 0円 / 読み込み待ち 0");
   });
   it("小計は A の切り替えに関係なく、その日・その場の全レースから計算する(表示するレースだけの合計にしない)", () => {
     const withDropped = ready({
@@ -614,13 +650,13 @@ describe("B: 日付×競馬場の折りたたみ", () => {
     expect(off.days[0]!.venues[0]!.rows).toHaveLength(1);
     expect(on.days[0]!.venues[0]!.rows).toHaveLength(3);
     // 結果待ちは、買い目が無くても状態で数える(買い目なしの結果待ちは表示されないが、小計には入る)
-    expect(off.days[0]!.subtotal).toBe("買ったレース 1 / 賭け金 300円 / 払戻 0円 / 結果待ち 1");
+    expect(off.days[0]!.subtotal).toBe("買ったレース 1 / 賭け金 300円 / 払戻 0円 / 読み込み待ち 1");
     expect(off.days[0]!.subtotal).toBe(on.days[0]!.subtotal);
     expect(off.days[0]!.venues[0]!.subtotal).toBe(on.days[0]!.venues[0]!.subtotal);
   });
   it("「買ったレース」の判定は bets が 1 件以上(状態を問わない)", () => {
     const v = buildForwardView(ready({ races: { kind: "ok", data: [race({ race_id: "202605050801", state: "pending", bets: [1], stake: null, ret: null, hit: null, reason: "p" }), race({ race_id: "202605050802", state: "dropped", bets: [], stake: null, ret: null, hit: null, reason: "d" })] } }), SHOW_ALL_CLOSED);
-    expect(groupsOf(v).days[0]!.subtotal).toBe("買ったレース 1 / 賭け金 — / 払戻 — / 結果待ち 0");
+    expect(groupsOf(v).days[0]!.subtotal).toBe("買ったレース 1 / 賭け金 — / 払戻 — / 読み込み待ち 0");
   });
   it("見出しのキーが data-key に出る(createMounter は関数を比較しないため、処理の引数を木に出す)", () => {
     const nodes = forwardNodes(buildForwardView(multi, SHOW_ALL_CLOSED), noopActions);
@@ -670,7 +706,7 @@ describe("開閉・切り替えのボタン(VNode と操作)", () => {
   it("見出しの文字に日付と小計が出る", () => {
     const t = viewText(ready());
     expect(t).toContain("2026-11-29");
-    expect(t).toContain("買ったレース 2 / 賭け金 — / 払戻 — / 結果待ち 1");
+    expect(t).toContain("買ったレース 2 / 賭け金 — / 払戻 — / 読み込み待ち 1");
   });
 });
 
@@ -720,7 +756,7 @@ describe("実際の DOM の組み立てを通した、グループ・リンク�
     expect(() => mount(renderScreen(h.screen.model(), actions), true)).not.toThrow();
     const text = domTextOf(mounted);
     expect(text).toContain("名前つき");
-    expect(text).toContain("買ったレース 2 / 賭け金 — / 払戻 — / 結果待ち 1");
+    expect(text).toContain("買ったレース 2 / 賭け金 — / 払戻 — / 読み込み待ち 1");
     expect(text).toContain("全レースを表示(6 件)");
     expect(raceLinkCount(mounted)).toBe(2); // 開いている最新の日(11-29)の買い目のあるレース 2 件
     // 11-28 を開き、全レース表示にしても throw しない

@@ -17,7 +17,7 @@ import type { ForwardData, ForwardInterval, ForwardRace, ForwardRaceState, Forwa
 export type ForwardLoadState = { readonly kind: "loading" } | { readonly kind: "error"; readonly message: string } | { readonly kind: "ready"; readonly data: ForwardData };
 
 export const FORWARD_HEADING = "新モデルの前向きの記録";
-export const FORWARD_NOTE = "記述です。累計は新モデルの Worker が数えた値で、探索側の記録と食い違うときは探索側が正です。";
+export const FORWARD_NOTE = "この節の数は、新モデルの側で集計した記録をそのまま出したもので、成績の良し悪しを判定するものではありません。探索の側の記録と食い違うときは、探索の側の記録を正しい値とします。";
 
 /** 取得の失敗の固定の文言(サーバの文面は含めない)。 */
 export function forwardFailureMessage(_failure: ApiFailure): string {
@@ -148,8 +148,19 @@ function countRows(counts: Readonly<Record<string, number>>): ForwardRow[] {
 
 const dash = "—";
 
+/** 新モデルが結果待ち(awaiting_result)の理由で言い分ける 2 つの語(それ以外の理由・null は「結果待ち」)。 */
+const REASON_UNREAD = "結果の読み込み待ち";
+const REASON_NO_RESULT = "結果が無い";
+
+/** 状態の語。結果待ちだけ、新モデルの理由で「結果の読み込み待ち」「結果なし(数えない)」「結果待ち」に分ける。 */
+function stateLabel(r: ForwardRace): string {
+  if (r.state === "settled") return r.hit === true ? "的中" : "外れ";
+  if (r.state === "awaiting_result") return r.reason === REASON_UNREAD ? "結果の読み込み待ち" : r.reason === REASON_NO_RESULT ? "結果なし(数えない)" : STATE_LABELS.awaiting_result;
+  return STATE_LABELS[r.state];
+}
+
 function raceRow(r: ForwardRace): ForwardRaceRow {
-  const state = r.state === "settled" ? (r.hit === true ? "的中" : "外れ") : STATE_LABELS[r.state];
+  const state = stateLabel(r);
   const venue = r.venue_name ?? dash;
   const number = r.race_number === null ? dash : String(r.race_number);
   const fallback = r.venue_name !== null && r.race_number !== null ? `${r.venue_name} ${r.race_number}R` : r.venue_name ?? (r.race_number !== null ? `${r.race_number}R` : dash);
@@ -161,7 +172,7 @@ function raceRow(r: ForwardRace): ForwardRaceRow {
     label: r.race_name ?? fallback,
     start: r.start === "" ? dash : r.start,
     state,
-    // 結果待ちは、新モデル側の理由(結果の読み込み待ち)を出さない(利用者の指示。ほかの状態は理由を出す)。
+    // 結果待ちの理由は状態の語に反映し(`stateLabel`)、理由の欄は「—」にする(ほかの状態は理由を出す)。
     reason: r.state === "awaiting_result" ? dash : (r.reason ?? ""),
     bets: r.bets.length === 0 ? dash : r.bets.join(", "),
     stake: r.stake === null ? dash : yen(r.stake),
@@ -169,15 +180,15 @@ function raceRow(r: ForwardRace): ForwardRaceRow {
   };
 }
 
-/** 小計の文。買ったレース = bets が 1 件以上。賭け金・払戻は null を数えない(数えるものが無ければ「—」)。結果待ちは状態が awaiting_result の数。 */
+/** 小計の文。買ったレース = bets が 1 件以上。賭け金・払戻は null を数えない(数えるものが無ければ「—」)。読み込み待ちは、状態が awaiting_result のうち理由が「結果が無い」でないものの数。 */
 function subtotalText(races: readonly ForwardRace[]): string {
   const bought = races.filter((r) => r.bets.length >= 1).length;
   const sum = (pick: (r: ForwardRace) => number | null): string => {
     const vals = races.map(pick).filter((v): v is number => v !== null);
     return vals.length === 0 ? dash : yen(vals.reduce((a, b) => a + b, 0));
   };
-  const waiting = races.filter((r) => r.state === "awaiting_result").length;
-  return `買ったレース ${bought} / 賭け金 ${sum((r) => r.stake)} / 払戻 ${sum((r) => r.ret)} / 結果待ち ${waiting}`;
+  const waiting = races.filter((r) => r.state === "awaiting_result" && r.reason !== REASON_NO_RESULT).length;
+  return `買ったレース ${bought} / 賭け金 ${sum((r) => r.stake)} / 払戻 ${sum((r) => r.ret)} / 読み込み待ち ${waiting}`;
 }
 
 const venueCode = (raceId: string): string => raceId.slice(4, 6);
