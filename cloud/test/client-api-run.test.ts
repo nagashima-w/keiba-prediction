@@ -136,11 +136,13 @@ describe("classify・failureMessage の origin-mismatch", () => {
     expect(classify(403, { ok: false, error: { type: "x" } })).toEqual({ kind: "forbidden" });
     expect(classify(400, { ok: false, error: { type: "origin-mismatch" } })).toEqual({ kind: "bad-request" }); // 403 以外では見ない
   });
-  it("文言は forbidden(ログインの期限切れ)と異なり、Origin の不一致であることを示す", () => {
+  it("文言は forbidden(ログインの期限切れ)と異なり、送信元の確認の失敗であることを示す(Origin などの通信の用語は出さない)", () => {
     const origin = failureMessage({ kind: "origin-mismatch" });
-    expect(origin).toContain("Origin");
+    expect(origin).not.toContain("Origin");
+    expect(origin).toContain("操作の送信元を確認できませんでした");
     expect(origin).not.toBe(failureMessage({ kind: "forbidden" }));
-    expect(runFailureMessage({ kind: "origin-mismatch" })).toContain("Origin");
+    expect(runFailureMessage({ kind: "origin-mismatch" })).toContain("起動の操作の送信元を確認できませんでした");
+    expect(runFailureMessage({ kind: "origin-mismatch" })).not.toContain("Origin");
     expect(runFailureMessage({ kind: "forbidden" })).not.toContain("Origin");
   });
 });

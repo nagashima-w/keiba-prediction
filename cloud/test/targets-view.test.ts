@@ -217,17 +217,17 @@ describe("並びと要約", () => {
     expect(view.summary).toBe("まだ分析されたレースがありません");
   });
 
-  it("狙い目 2・分析済み 3(1 つは提案なし): 『分析済み 3 レース中、狙い目 2』", () => {
+  it("狙い目 2・分析済み 3(1 つは提案なし): 『分析済み 3 レース中、狙い目は 2 レース』", () => {
     const view = build([analysis("202605050801"), analysis("202605050802"), analysis("202605050803", { betCount: 0, totalStake: 0, maxEv: null })]);
     expect(view.races).toHaveLength(2);
-    expect(view.summary).toBe("分析済み 3 レース中、狙い目 2");
+    expect(view.summary).toBe("分析済み 3 レース中、狙い目は 2 レース");
   });
 
   it("見送りがあるときは、狙い目がある場合も件数を添える", () => {
     const a = analysis("202605050801");
     const b = analysis("202605050802");
     const view = build([a, b], [closeRound(b, 1, { betCount: 0, totalStake: 0, maxEv: null })]);
-    expect(view.summary).toBe("分析済み 2 レース中、狙い目 1(見送り 1)");
+    expect(view.summary).toBe("分析済み 2 レース中、狙い目は 1 レース(見送り 1)");
   });
 
   it("now_ms と kaisai_date を返す(クライアントの時計のずれの補正用)", () => {
@@ -312,10 +312,10 @@ describe("収支の途中経過の文言", () => {
     const view = withLedger(ids.map((id) => analysis(id)), ledgerOf(states));
     expect(view.races.map((r) => [r.result_state, r.result])).toEqual([
       ["pending", "結果待ち"],
-      ["pending_payout", "結果待ち(払戻)"],
+      ["pending_payout", "払戻待ち"],
       ["none", "結果なし"],
       ["excluded", "集計対象外(発走後の分析)"],
-      ["excluded", "集計対象外(発走前の分析か判定できません)"],
+      ["excluded", "集計対象外(発走前の分析かどうか判定できません)"],
       ["excluded", "集計対象外(発売前の推定)"],
       ["no_proposal", "分析時の提案なし"],
     ]);

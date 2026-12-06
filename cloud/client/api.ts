@@ -227,14 +227,14 @@ export function failureMessage(failure: ApiFailure): string {
     case "forbidden":
       return "アクセスできません。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "origin-mismatch":
-      return "リクエストの送信元の確認に失敗しました(Origin の不一致)。ページを再読み込みしてください。直らないときは、別のブラウザで開いてください。";
+      return "操作の送信元を確認できませんでした。ページを再読み込みしてください。直らないときは、別のブラウザで開いてください。";
     case "network":
       return "通信に失敗しました。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "bad-request":
-      return "リクエストが正しくありません(日付または区分を確認してください)。";
+      return "指定が正しくありません(日付または区分を確認してください)。";
     case "netkeiba-unavailable":
       if (failure.reason === "blocked") return "netkeiba への接続が一時的に止められています。しばらく待ってから「更新」してください。";
-      if (failure.reason === "busy") return "netkeiba への取得が混み合っています。少し待ってから「更新」してください。";
+      if (failure.reason === "busy") return "netkeiba からの取得が混み合っています。少し待ってから「更新」してください。";
       return "netkeiba からレース一覧を取得できませんでした。「更新」で再試行できます。";
     case "server-error":
       return "サーバでエラーが起きました。少し待ってから「更新」してください。";

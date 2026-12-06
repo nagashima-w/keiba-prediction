@@ -359,10 +359,10 @@ describe("409(A5・A6)", () => {
 describe("失敗の表示(A7・A9)", () => {
   const SERVER_MESSAGE = "サーバの文面<script>秘密</script>";
   const cases: readonly [string, () => Promise<Resp>, string][] = [
-    ["400", async () => resp(400, { ok: false, error: { type: "bad-request", message: SERVER_MESSAGE } }), "リクエストが正しくありません"],
-    ["413", async () => resp(413, { ok: false, error: { type: "payload-too-large", message: SERVER_MESSAGE } }), "リクエストが正しくありません"],
-    ["415", async () => resp(415, { ok: false, error: { type: "unsupported-media-type", message: SERVER_MESSAGE } }), "リクエストが正しくありません"],
-    ["403(origin-mismatch)", async () => resp(403, { ok: false, error: { type: "origin-mismatch", message: SERVER_MESSAGE } }), "Origin"],
+    ["400", async () => resp(400, { ok: false, error: { type: "bad-request", message: SERVER_MESSAGE } }), "起動の指定が正しくありません"],
+    ["413", async () => resp(413, { ok: false, error: { type: "payload-too-large", message: SERVER_MESSAGE } }), "起動の指定が正しくありません"],
+    ["415", async () => resp(415, { ok: false, error: { type: "unsupported-media-type", message: SERVER_MESSAGE } }), "起動の指定が正しくありません"],
+    ["403(origin-mismatch)", async () => resp(403, { ok: false, error: { type: "origin-mismatch", message: SERVER_MESSAGE } }), "起動の操作の送信元を確認できませんでした"],
     ["403(Access の拒否の平文)", async () => ({ status: 403, json: async () => Promise.reject(new Error("not json")) }), "ログインの期限切れ"],
     ["503", async () => resp(503, { ok: false, error: { type: "race-day-error", message: SERVER_MESSAGE } }), "サーバでエラー"],
     ["通信失敗", async () => Promise.reject(new Error("Failed to fetch")), "通信に失敗"],

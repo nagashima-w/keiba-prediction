@@ -530,13 +530,14 @@ describe("手動で分析するときの案内(guide。Issue #312)", () => {
     expect(guide).toContain("発走前");
     expect(guide).toContain("事前分析は不要");
     expect(guide).toContain("朝の時点の統計モデルの見立て");
-    expect(guide).toContain("キャッシュ");
+    expect(guide).toContain("取得したデータを先に保存");
+    expect(guide).not.toContain("キャッシュ");
     expect(guide!.length, "短く(スマホで数行)").toBeLessThan(150);
   });
 
   it("案内の全文(言い換えを素通りさせない。文言を変えるときはここも変える)", () => {
     expect(buildRaceModel(input()).guide).toBe(
-      "手動で分析するときは、下の「発走前」だけを実行すれば足ります(事前分析は不要)。事前分析は、朝の時点の統計モデルの見立てを見るためと、取得のキャッシュを温めて発走前を速くするためのものです。",
+      "手動で分析するときは、下の「発走前」だけを実行すれば足ります(事前分析は不要)。事前分析は、朝の時点の統計モデルの見立てを見るためと、取得したデータを先に保存しておいて発走前の分析を速くするためのものです。",
     );
   });
 

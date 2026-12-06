@@ -213,7 +213,8 @@ describe("settingsFailureMessage(固定の文言。サーバの文面・HTTP の
   });
 
   it("origin-mismatch は Origin の不一致であること・ページの再読み込みを案内する。unexpected は HTTP の状態を示す", () => {
-    expect(settingsFailureMessage({ kind: "origin-mismatch" }, "save")).toContain("Origin");
+    expect(settingsFailureMessage({ kind: "origin-mismatch" }, "save")).toContain("操作の送信元を確認できませんでした");
+    expect(settingsFailureMessage({ kind: "origin-mismatch" }, "save")).not.toContain("Origin");
     expect(settingsFailureMessage({ kind: "forbidden" }, "load")).toContain("ログインの期限切れ");
     expect(settingsFailureMessage({ kind: "unexpected", httpStatus: 418 }, "load")).toContain("HTTP 418");
   });

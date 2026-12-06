@@ -146,7 +146,7 @@ function netText(net: number): string {
   return rounded > 0 ? `+${formatYen(rounded)}` : rounded < 0 ? `\u2212${formatYen(-rounded)}` : "±0円";
 }
 
-const EXCLUDED_TEXT = { "lookahead-suspect": "集計対象外(発走後の分析)", "lookahead-unknown": "集計対象外(発走前の分析か判定できません)", estimated: "集計対象外(発売前の推定)" } as const;
+const EXCLUDED_TEXT = { "lookahead-suspect": "集計対象外(発走後の分析)", "lookahead-unknown": "集計対象外(発走前の分析かどうか判定できません)", estimated: "集計対象外(発売前の推定)" } as const;
 
 /** 確定した行の種別。文言の先頭の語とバッジの種別は、この 1 つの判定から作る(食い違わない)。 */
 function settledKindOf(l: LedgerRaceResult): "hit" | "miss" | "refund" {
@@ -178,7 +178,7 @@ function resultTextOf(l: LedgerRaceResult, viaClose: boolean): string {
     case "pending":
       return "結果待ち";
     case "pending_payout":
-      return "結果待ち(払戻)";
+      return "払戻待ち";
     case "none":
       return "結果なし";
     case "excluded":
@@ -260,6 +260,6 @@ export function buildTargetsView(input: TargetsViewInput): TargetsView {
       ? "まだ分析されたレースがありません"
       : targets === 0
         ? `分析済み ${analyzed} レースのうち、狙い目はありません${skippedNote}`
-        : `分析済み ${analyzed} レース中、狙い目 ${targets}${skippedNote}`;
+        : `分析済み ${analyzed} レース中、狙い目は ${targets} レース${skippedNote}`;
   return { kaisai_date: input.kaisaiDate, now_ms: input.nowMs, summary, ledger: input.ledger === undefined || input.ledger === null ? null : ledgerTextOf(input.ledger), races };
 }
