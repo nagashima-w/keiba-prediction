@@ -47,15 +47,15 @@ describe("closeSummaryLines: 状態と理由・動いた時刻(JST の時:分)�
     expect(closeSummaryLines({ ...base, status: "ok", reason: null })).toEqual(["再計算した", "14:55に実行"]);
   });
   it("failed・skipped: 状態の後ろに理由を括弧で添える", () => {
-    expect(closeSummaryLines({ ...base, status: "failed", reason: "fetch-failed" })).toEqual(["失敗(オッズを取り直せませんでした)", "14:55に実行"]);
+    expect(closeSummaryLines({ ...base, status: "failed", reason: "fetch-failed" })).toEqual(["失敗した(オッズを取り直せませんでした)", "14:55に実行"]);
     expect(closeSummaryLines({ ...base, status: "skipped", reason: "nar-unsupported" })).toEqual(["行わなかった(地方は対象外です)", "14:55に実行"]);
   });
   it("組合せは分析時のまま(Issue #379。地方で組合せ ON の部分的な取り直し): ok の回にだけ、時刻の後ろに 1 行を足す。failed・skipped・組合せも取り直した回には足さない", () => {
-    const note = "組合せのオッズは分析時のまま(単勝・複勝だけ取り直し)";
+    const note = "組合せのオッズは分析時のままです(単勝・複勝だけ取り直しました)。";
     expect(closeSummaryLines({ ...base, status: "ok", reason: null, comboBasis: "analysis" })).toEqual(["再計算した", "14:55に実行", note]);
     expect(closeSummaryLines({ ...base, status: "ok", reason: null, comboBasis: "refetched" })).toEqual(["再計算した", "14:55に実行"]);
     expect(closeSummaryLines({ ...base, status: "ok", reason: null })).toEqual(["再計算した", "14:55に実行"]);
-    expect(closeSummaryLines({ ...base, status: "failed", reason: "combo-missing", comboBasis: "analysis" })).toEqual(["失敗(分析時の組合せのオッズを読めませんでした)", "14:55に実行"]);
+    expect(closeSummaryLines({ ...base, status: "failed", reason: "combo-missing", comboBasis: "analysis" })).toEqual(["失敗した(分析時の組合せのオッズを読めませんでした)", "14:55に実行"]);
     expect(closeSummaryLines({ firedAt: "壊れた値", lateMs: 0, status: "ok", reason: null, comboBasis: "analysis" })).toEqual(["再計算した", note]);
   });
   it("遅れの境界: 59,999ms は出さず、60,000ms は「1分遅れ」。119,999ms は切り捨てて「1分遅れ」、120,000ms は「2分遅れ」", () => {

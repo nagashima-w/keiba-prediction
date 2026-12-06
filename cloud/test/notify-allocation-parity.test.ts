@@ -116,7 +116,7 @@ describe("買い目の行(券種・組合せ・金額)は、core の買い目行
     betRecord("place", "10", 1234567),
   ];
 
-  it("全 8 券種(複勝・単勝・ワイド・馬連・枠連・馬単・三連複・三連単)の券種ラベル・組合せラベル・金額が、並びを問わず一致する(多重集合として)", () => {
+  it("全 8 券種(複勝・単勝・ワイド・馬連・枠連・馬単・3連複・3連単)の券種ラベル・組合せラベル・金額が、並びを問わず一致する(多重集合として)", () => {
     expect(new Set(ALL_TYPES.map((b) => b.betType)).size, "前提: 8 券種すべて入っている").toBe(8);
     const coreView = buildAllocationProposalView(storedViewOf(allocationRecord({ route: "mixed" }, ALL_TYPES)));
     expect(coreView.kind).toBe("allocated");

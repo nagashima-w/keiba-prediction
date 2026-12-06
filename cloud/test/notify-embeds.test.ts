@@ -234,7 +234,7 @@ describe("buildAnalysisNotificationEmbed(AC-D1: 狙い目あり=緑・なし=灰
     expect(out.color).toBe(DISCORD_COLORS.ok);
     expect(out.title).toBe("中山 11R テストステークス"); // Issue #230: レース番号を入れる(失敗の通知と同じ形)
     expect(out.description).toContain("2026/09/27 / 中山 / 芝1600m");
-    expect(out.description).toContain("◎ 1番 アルファ AI補正後42.0% 複勝下限2.5 EV1.05");
+    expect(out.description).toContain("◎ 1番 アルファ LLM補正後42.0% 複勝下限2.5 EV1.05");
     expect(out.description).not.toContain("ブラボー"); // EV プラスでない馬は出さない
     expect(out.description).toContain("LLM補正: 実行");
   });
@@ -386,7 +386,7 @@ describe("buildAnalysisNotificationEmbed(AC-D1: 狙い目あり=緑・なし=灰
 
   it("馬名が無い馬は「N番」で代用する(狙い目の馬の行)", () => {
     const nameless = record({}, { race: { raceName: "R", courseType: "ダ", distance: 1200, oddsStatus: "result" }, horses: [{ umaban: 1, name: null }] });
-    expect(buildAnalysisNotificationEmbed(nameless, effective, label()).description).toContain("1番 1番 AI補正後");
+    expect(buildAnalysisNotificationEmbed(nameless, effective, label()).description).toContain("1番 1番 LLM補正後");
   });
 
   it("発売中(middle)・予想(yoso)のオッズは注記が付く(core の embed のまま)", () => {
@@ -486,7 +486,7 @@ describe("buildAnalysisNotificationEmbed(Issue #230: 印の付いた馬の field
 
   it("既存の description(EV プラスの馬の行・メタ・LLM 補正)は、そのまま残る(core の embed を変えない)", () => {
     const out = buildAnalysisNotificationEmbed(record(), effective, label());
-    expect(out.description).toContain("◎ 1番 アルファ AI補正後42.0% 複勝下限2.5 EV1.05");
+    expect(out.description).toContain("◎ 1番 アルファ LLM補正後42.0% 複勝下限2.5 EV1.05");
     expect(out.description).toContain("LLM補正: 実行");
   });
 });
@@ -511,10 +511,10 @@ describe("buildAnalysisNotificationEmbed(Issue #230: 買い目の field)", () =>
     ];
     const out = buildAnalysisNotificationEmbed(withAllocation(allocationRecord({}, bets)), effective, label());
     expect(betsField(out)?.name).toBe("買い目(5点・合計2,400円)");
-    expect(betsField(out)?.value.split("\n")).toEqual(["馬単 13→8 1,000円", "複勝 5番 500円", "複勝 3番 300円", "ワイド 3-7 300円", "三連複 1-3-5 300円"]);
+    expect(betsField(out)?.value.split("\n")).toEqual(["馬単 13→8 1,000円", "複勝 5番 500円", "複勝 3番 300円", "ワイド 3-7 300円", "3連複 1-3-5 300円"]);
   });
 
-  it("全8券種の表記: 複勝・単勝は「N番」、馬連・ワイド・三連複は「-」、馬単・三連単は「→」(着順を保つ)、枠連は「枠N-M」(同枠も)", () => {
+  it("全8券種の表記: 複勝・単勝は「N番」、馬連・ワイド・3連複は「-」、馬単・3連単は「→」(着順を保つ)、枠連は「枠N-M」(同枠も)", () => {
     const bets = [
       betRecord("place", "05", 800),
       betRecord("win", "05", 700),
@@ -527,7 +527,7 @@ describe("buildAnalysisNotificationEmbed(Issue #230: 買い目の field)", () =>
       betRecord("trifecta", "130801", 100),
     ];
     const rows = allocationBetRows(bets);
-    expect(rows.map((r) => `${r.betTypeLabel} ${r.comboLabel}`)).toEqual(["複勝 5番", "単勝 5番", "ワイド 3-7", "馬連 3-7", "枠連 枠4-7", "枠連 枠2-2", "馬単 8→13", "三連複 1-3-5", "三連単 13→8→1"]);
+    expect(rows.map((r) => `${r.betTypeLabel} ${r.comboLabel}`)).toEqual(["複勝 5番", "単勝 5番", "ワイド 3-7", "馬連 3-7", "枠連 枠4-7", "枠連 枠2-2", "馬単 8→13", "3連複 1-3-5", "3連単 13→8→1"]);
   });
 
   it("未知の券種・読めない comboKey は、そのまま出す(落とさない・投げない)", () => {
@@ -554,7 +554,7 @@ describe("buildAnalysisNotificationEmbed(Issue #230: 買い目の field)", () =>
     expect(lines.length - 1 + dropped).toBe(count);
     expect(field.value.length).toBeLessThanOrEqual(1024);
     expect(field.name).toBe(`買い目(${count}点・合計${(count * 1000 - (count - 1) * (count / 2)).toLocaleString("en-US")}円)`);
-    expect(lines[0]).toBe("三連単 1→9→18 1,000円"); // 先頭は最大の金額
+    expect(lines[0]).toBe("3連単 1→9→18 1,000円"); // 先頭は最大の金額
   });
 
   describe("配分が無い・買い目が無い状態: 固定文の field を出す(欄ごと消さない)", () => {

@@ -83,7 +83,7 @@ function betLines(before: AnalysisViewAllocation, after: AnalysisViewAllocation)
   if (!diff.hasChange) return [];
   const total = diff.totalStakeBefore === diff.totalStakeAfter ? "" : `(合計 ${formatYen(diff.totalStakeBefore)} → ${formatYen(diff.totalStakeAfter)})`;
   const rows = diffRows(diff);
-  const lines = [`買い目 追加 ${diff.added.length}点・削除 ${diff.removed.length}点・金額の変化 ${diff.changed.length}点${total}`];
+  const lines = [`買い目 追加 ${diff.added.length}点・削除 ${diff.removed.length}点・賭け金の変化 ${diff.changed.length}点${total}`];
   lines.push(...rows.slice(0, CLOSE_DIFF_ROW_LIMIT).map((r) => `　${r.text}`));
   if (rows.length > CLOSE_DIFF_ROW_LIMIT) lines.push(`　ほか ${rows.length - CLOSE_DIFF_ROW_LIMIT}点`);
   return lines;
@@ -102,7 +102,7 @@ export function buildPreviousDiff(current: DiffCurrent, previous: DiffPrevious):
   const onlyPrev = previous.horses.length - common.length;
   const onlyCur = current.horses.length - common.length;
   if (onlyPrev > 0 || onlyCur > 0) {
-    changes.push(`前にだけ ${onlyPrev}頭・今回にだけ ${onlyCur}頭(両方にいる馬だけ比べます)`);
+    changes.push(`前の分析にだけ ${onlyPrev}頭・今回の分析にだけ ${onlyCur}頭(両方にいる馬だけ比べます)`);
   }
 
   // 印
@@ -124,7 +124,7 @@ export function buildPreviousDiff(current: DiffCurrent, previous: DiffPrevious):
   const bothAi = usedAi(previous) && usedAi(current);
   if (!bothAi) {
     const who = [usedAi(previous) ? null : "前の分析", usedAi(current) ? null : "今回の分析"].filter((w) => w !== null).join("・");
-    notices.push(`AI を使っていない分析(${who})があるため、補正後の比較は省きます`);
+    notices.push(`LLM を使っていない分析(${who})があるため、補正後の比較は省きます`);
   }
   const moved = common
     .map(({ c, p }) => ({ c, p, key: points(bothAi ? p.adjustedProb : p.prior, bothAi ? c.adjustedProb : c.prior) }))

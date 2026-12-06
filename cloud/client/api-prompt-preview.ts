@@ -29,7 +29,7 @@ export interface PreviewRequest {
 export type PromptPreviewResult = { readonly ok: true; readonly preview: PromptPreview } | { readonly ok: false };
 
 /** 取得に失敗したとき、文面の場所に出す固定の文言(サーバの文面は含めない)。 */
-export const PREVIEW_FAILURE_TEXT = "プレビューを取得できませんでした。通信かログインの期限切れかもしれません。少し待ってから「入力中の内容を反映」を押してください。";
+export const PREVIEW_FAILURE_TEXT = "プレビューを取得できませんでした。通信の問題か、ログインの期限切れかもしれません。少し待ってから「入力中の内容を反映」を押してください。";
 
 /** 送る追加指示(先頭の 2,001 単位)。 */
 function sentInstruction(text: string): string {

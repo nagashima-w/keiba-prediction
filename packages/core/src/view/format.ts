@@ -16,9 +16,9 @@ import { PREDICTION_MARKS } from "../common/prediction-marks.js";
 export const LABEL_PRIOR = "3着内率";
 
 /**
- * LLM補正後確率の表示ラベル。「AI補正後」と表記して、AIが補正した値であることを明示する。
+ * LLM補正後確率の表示ラベル。「LLM補正後」と表記して、AIが補正した値であることを明示する。
  */
-export const LABEL_ADJUSTED_PROB = "AI補正後";
+export const LABEL_ADJUSTED_PROB = "LLM補正後";
 
 /** 0〜1の確率を小数第1位までのパーセント文字列にする(例: 0.423 → "42.3%")。 */
 export function formatPercent(value: number): string {

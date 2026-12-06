@@ -157,7 +157,7 @@ describe("Discord の印の field の複勝の想定・実際(Issue #253)", () =
     const base = record({ place: () => ({ min: 1.6, max: 2.3 }) });
     const horses = base.horses.map((h, i) => ({ ...h, isPositive: i === 0, ev: i === 0 ? 1.05 : 0.8 })) as AnalysisRecord["horses"];
     const out = buildAnalysisNotificationEmbed({ ...base, horses }, effective, label());
-    expect(out.description).toContain("◎ 1番 馬1 AI補正後55.0% 複勝下限2.0 EV1.05");
+    expect(out.description).toContain("◎ 1番 馬1 LLM補正後55.0% 複勝下限2.0 EV1.05");
     expect(out.description).not.toContain("想定");
     expect(out.description).not.toContain("実際");
   });

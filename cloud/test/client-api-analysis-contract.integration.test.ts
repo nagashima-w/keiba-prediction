@@ -223,7 +223,7 @@ describe("契約: GET /api/analyses・GET /api/analyses/{id} の本物の応答(
       [["追い切り好時計", "内枠有利"], ["距離延長"]],
       [[], ["外枠"]],
     ]);
-    expect(model.content!.llmUsage).toEqual({ summary: "LLM: 2回・3分41秒・入力 15,001・出力(思考を含む) 6,020 トークン", warnings: ["失敗した呼び出しが 1 回ありました"] });
+    expect(model.content!.llmUsage).toEqual({ summary: "LLM の呼び出し: 2回・3分41秒・入力 15,001・出力(思考を含む) 6,020 トークン", warnings: ["失敗した呼び出しが 1 回ありました"] });
 
     const old = await fetchAnalysis(fetch, legacy.id);
     expect(old.ok, "前提: 項目なし・記録なしの旧い分析も読める").toBe(true);

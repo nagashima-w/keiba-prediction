@@ -5,7 +5,7 @@
  * 表示の決定(Issue #184 のゲート・#185):
  *  - **印は `mark` が non-null のときだけ**。印が1頭でもあれば(Issue #211: 印の付いた馬の一覧が空でなければ)、core の凡例(`view/format.ts` の `MARK_LEGEND`)を1行出す(「印の付いた馬」の見出しの下)。
  *    **印の付いた馬の一覧**(Issue #211): 印・馬番・馬名だけ。印の順(◎〇▲△☆注)→ 馬番の昇順。印の無い馬は含めず、未知の印は既知の印の後ろ
- *  - **補正後の3着内率・根拠は、LLM が効いたとき(モデル ID があるとき)だけ**出す(Issue #195。旧 exe は LLM なしでも「3着内率」「AI補正後」を常に両方出していたが、cloud はスマホの縦カードで、
+ *  - **補正後の3着内率・根拠は、LLM が効いたとき(モデル ID があるとき)だけ**出す(Issue #195。旧 exe は LLM なしでも「3着内率」「LLM補正後」を常に両方出していたが、cloud はスマホの縦カードで、
  *    LLM なしでは補正後が 3着内率〈prior〉と同じ値になり同じ値が重なるだけなので省く。LLM を使うと EV は補正後の確率から計算されるので、効いたときは両方出して EV と噛み合わせる)。
  *    根拠が null・空の馬は、その行を出さない
  *  - **強調材料・懸念事項は、根拠と同じく LLM が効いたとき(モデル ID があるとき)だけ**出す(Issue #198)。空(項目なし・空文字だけ)なら、その塊ごと出さない
@@ -16,10 +16,10 @@
  *    (その関数の「記録なし」は「Issue #59より前の分析です」と言い、cloud では事実と違うため)
  *  - 配分が `unset` で**両方(総資金・1レース上限)が未設定**のときも、注記だけ cloud 専用にする(core の `BET_ALLOCATION_UNSET_NOTE`〈`view/bet-allocation-view.ts`〉は「設定画面で入力」と言うが、cloud に設定画面は無い)。
  *    片方だけ・判定不能の注記(設定画面に触れていない)は core の文言のまま。差し替えは、core から import した定数との一致で行う(文言を変えても追従する。core の判定の二重持ちを避ける)
- *  - **3着内率の上位5頭**(Issue #240。「印の付いた馬」の直後。印が無くても出す): 馬番・馬名・率・印。**LLM が効いたとき(モデル ID があるとき)は補正後の3着内率(`adjustedProb`)で並べ、見出しは「AI補正後の3着内率 上位5頭」、
+ *  - **3着内率の上位5頭**(Issue #240。「印の付いた馬」の直後。印が無くても出す): 馬番・馬名・率・印。**LLM が効いたとき(モデル ID があるとき)は補正後の3着内率(`adjustedProb`)で並べ、見出しは「LLM補正後の3着内率 上位5頭」、
  *    効いていないときは3着内率(`prior`)で並べ、見出しは「3着内率 上位5頭」**(率がどちらの値かを見出しで取り違えない)。並びは率(生の数値)の降順 → 同率は馬番の昇順。5頭未満なら全頭。率が非有限の馬は除き、全頭が欠けていれば出さない
  *  - **組合せの券種ごとの行**(Issue #296。`combos`): 「配分の提案」の節の最後(設定の行の後)。オッズの取得点数・EV プラスの点数・配分の点数。サーバが文章にしたものをそのまま出す(クライアントに文言を置かない)。無ければ何も出さない
- *  - **AI の展開予想**(Issue #315。`development`): 「3着内率の上位5頭」の後・想定隊列図(Issue #362)の前の節。LLM が材料から予想した展開の短文と想定ペース。どちらか一方だけのこともある。LLM を使わない・旧い分析・詳細なしは節ごと出さない。
+ *  - **LLM の展開予想**(Issue #315。`development`): 「3着内率の上位5頭」の後・想定隊列図(Issue #362)の前の節。LLM が材料から予想した展開の短文と想定ペース。どちらか一方だけのこともある。LLM を使わない・旧い分析・詳細なしは節ごと出さない。
  *  - **そのとき LLM が見た当日の馬場の値**(Issue #295。`baba`): 「3着内率の上位5頭」の後・「馬ごとの評価」の前の節。行はサーバがプロンプトと同じ整形にしたもの。地方・LLM を使わない分析・計測が無い日・詳細なし・古い分析は null(節ごと出さない)
  *  - **統計モデルからの変化量**(Issue #312。`HorseCard.adjustedShift`・`TopProbHorse.shift`): 補正後の3着内率の横に「(統計比 +2.0pt)」。補正後 − prior を百分率の差(pt)で、小数第1位。符号は検証画面の補正幅(`formatAdjustment`)と同じ ASCII の「+」「-」で、
  *    丸めて 0.0 になる差(絶対値 0.05pt 未満)は「±0.0pt」。補正後を出さない(LLM が効いていない)分析・prior か補正後が非有限の馬は null(出さない)。上位5頭の行も同じ値(並べる値は補正後)
@@ -58,21 +58,21 @@ export const NO_ALLOCATION_NOTE = "この分析には配分の記録がありま
  * 既定値は 0 なので cloud の分析はほぼ全件がこの状態になり、cloud の画面と違う場所・呼び名へ誘導してしまう。**両方が未設定のときの文**なので、片方だけ・判定不能には使わない。
  */
 export const UNSET_ALLOCATION_NOTE =
-  "配分の提案は出ていません。クラウド版の「馬券用の総資金」と「1レースの上限」が未設定です(トップの「設定」から入れられます)。";
+  "配分の提案は出ていません。「馬券用の総資金」と「1レースの上限」が未設定です(トップの「設定」で入力できます)。";
 /**
  * 閲覧者(Issue #238)向けの同じ注記。**設定への案内(括弧書き)を外した**固定文言。閲覧者は設定に入れない(設定は管理者だけ)ので、入れない場所へ誘導しない。
  * 総資金・1レース上限の値そのものは閲覧者にも見せてよい(利用者の判断)ので、直下の実効設定の行は役割で変えない。
  */
 export const UNSET_ALLOCATION_NOTE_VIEWER =
-  "配分の提案は出ていません。クラウド版の「馬券用の総資金」と「1レースの上限」が未設定です。";
+  "配分の提案は出ていません。「馬券用の総資金」と「1レースの上限」が未設定です。";
 /** 詳しい中身の「補正の差」の行の見出し(Issue #765。補正後の値は表にあるので、統計モデルからの変化量だけの行)。 */
 export const LABEL_ADJUSTED_DIFF = "補正の差";
 /** 変化量の基準の呼び名(Issue #312。「(統計比 +2.0pt)」)。基準は統計モデルの3着内率(prior)。 */
 export const LABEL_SHIFT_BASE = "統計比";
-/** 変化量を画面に添える形(Issue #312。例「(統計比 +2.0pt)」)。カードの「AI補正後」の行と上位5頭の行で共通。 */
+/** 変化量を画面に添える形(Issue #312。例「(統計比 +2.0pt)」)。カードの「LLM補正後」の行と上位5頭の行で共通。 */
 export const shiftNote = (shift: string): string => `(${LABEL_SHIFT_BASE} ${shift})`;
 export const MODEL_NONE_TEXT = "LLM 未使用(統計のみ)";
-export const DETAIL_MISSING_NOTE = "馬名などの詳細を取得できませんでした(取得の上限に達したか、保存された詳細が見つかりません)。";
+export const DETAIL_MISSING_NOTE = "馬名などの詳細を取得できませんでした(取得の上限に達したか、保存された詳細が見つかりませんでした)。";
 export const DETAIL_NONE_NOTE = "この分析には詳細が保存されていません(馬名は表示されません)。";
 
 /**
@@ -118,16 +118,16 @@ export interface CourseSection {
 }
 
 export const COURSE_HEADING = "コースの類似(参考)";
-export const COURSE_NOTE = "参考の情報。モデルの確率には使っていない";
+export const COURSE_NOTE = "参考の情報です。モデルの確率には使っていません。";
 
 function courseRecordText(r: AnalysisCourseRecord): string {
   if (r.runs === 0) return "0走";
-  return `${r.runs}走 ${r.wins}勝 3着内${r.top3}${r.best === null ? "" : `(最高${r.best}着)`}`;
+  return `${r.runs}走 ${r.wins}勝 3着内${r.top3}回${r.best === null ? "" : `(最高${r.best}着)`}`;
 }
 
 export function courseFitLinesOf(fit: AnalysisCourseFit | undefined): CourseFitLines | null {
   if (fit === undefined) return null;
-  return { same: `同じコース: ${courseRecordText(fit.same)}`, similar: `似たコース: ${courseRecordText(fit.similar)}`, ring: fit.unknownRing >= 1 ? `回りの決まらない過去走: ${fit.unknownRing}` : null };
+  return { same: `同じコース: ${courseRecordText(fit.same)}`, similar: `似たコース: ${courseRecordText(fit.similar)}`, ring: fit.unknownRing >= 1 ? `回りが分からない過去走: ${fit.unknownRing}走` : null };
 }
 
 export function courseSectionOf(course: AnalysisCourse | undefined): CourseSection | null {
@@ -283,17 +283,17 @@ export interface TopProbHorse {
 }
 
 /** 「そのとき LLM が見た当日の馬場の値」の節の見出し(Issue #295)。 */
-export const BABA_HEADING = "AI に渡した当日の馬場(朝の計測値)";
+export const BABA_HEADING = "LLM に渡した当日の馬場(朝の計測値)";
 
-/** 「AI の展開予想」の節の見出し(Issue #315)。 */
-export const DEVELOPMENT_HEADING = "AI の展開予想";
+/** 「LLM の展開予想」の節の見出し(Issue #315)。 */
+export const DEVELOPMENT_HEADING = "LLM の展開予想";
 
 /** 展開予想の節(Issue #315)。LLM が材料から予想した展開の短文と、決めた想定ペース。どちらか一方が無いこともある。 */
 export interface DevelopmentSection {
   readonly heading: string;
   /** 展開予想の短文。無ければ null。 */
   readonly text: string | null;
-  /** 想定ペースの行(「想定ペース(AI): ハイ」)。LLM が pace を出さなかった(全頭の脚質が不明など)ときは null。 */
+  /** 想定ペースの行(「想定ペース(LLM): ハイ」)。LLM が pace を出さなかった(全頭の脚質が不明など)ときは null。 */
   readonly paceLine: string | null;
 }
 
@@ -381,7 +381,7 @@ export interface ResultContent {
   readonly horseTable: HorseTable | null;
   /** 「コースの類似(参考)」の欄(Issue #802。馬ごとの評価の表の直後)。欄が無い応答(今の版)は null。 */
   readonly course: CourseSection | null;
-  /** 想定隊列図の節(Issue #362。AI の展開予想の後・「当日の馬場」の前)。脚質の分かる馬が 2 頭未満の分析は null(節ごと出さない)。 */
+  /** 想定隊列図の節(Issue #362。LLM の展開予想の後・「当日の馬場」の前)。脚質の分かる馬が 2 頭未満の分析は null(節ごと出さない)。 */
   readonly formation: FormationSection | null;
   readonly title: string;
   readonly analyzedAt: string;
@@ -402,7 +402,7 @@ export interface ResultContent {
   readonly topProbs: TopProbs | null;
   /** そのとき LLM が見た当日の馬場の値(Issue #295。「3着内率の上位5頭」の後・「馬ごとの評価」の前)。地方・値が無い・古い分析は null(節ごと出さない)。 */
   readonly baba: BabaSection | null;
-  /** AI の展開予想の節(Issue #315)。LLM を使わない・旧い分析・詳細なし・キー無しは null。 */
+  /** LLM の展開予想の節(Issue #315)。LLM を使わない・旧い分析・詳細なし・キー無しは null。 */
   readonly development: DevelopmentSection | null;
   readonly detailNote: string | null;
   /** 単勝の想定の説明文(Issue #247。「馬ごとの評価」の見出しの下に1回)。想定か実際が1頭でもあるときだけ(全頭が「-」なら null)。 */
@@ -511,7 +511,7 @@ export function buyCellOf(state: ModelBuyState | null): { readonly buy: string; 
 
 /** 別の Worker の確率の列の見出し(馬ごとの評価の表〈Issue #796・#800・#805〉と、レースの画面の「別の Worker の確率」の節〈Issue #806〉が共有する)。暫定(確定以外の段階)は「暫定」付き。 */
 export function modelColumnLabels(provisional: boolean): { readonly prob: string; readonly ev: string; readonly aux: string } {
-  return provisional ? { prob: "確率(暫定)", ev: "確率×単勝(暫定)", aux: "補助(暫定)" } : { prob: "確率(新モデル)", ev: "確率×5分前単勝", aux: "補助(新モデル)" };
+  return provisional ? { prob: "確率(暫定)", ev: "確率×単勝(暫定)", aux: "補助(暫定)" } : { prob: "確率(新モデル)", ev: "確率×発走5分前の単勝", aux: "補助(新モデル)" };
 }
 
 /** 騎手か調教師の 1 つのセル(Issue #643)。値と件数は対(片方だけは来ない。パーサが保証)。 */
@@ -598,7 +598,7 @@ function finiteOrNull(v: number | null): number | null {
 }
 
 /**
- * 馬ごとの評価の表(Issue #546-2)。列は 馬番・印・馬名・3着内率・(AI補正後)・EV・単勝(実際のラベル付き)・複勝下限。補正後の列は**全頭の補正後が null でないときだけ**(LLM が効いた分析だけ。全頭 null なら列ごと出さない)。
+ * 馬ごとの評価の表(Issue #546-2)。列は 馬番・印・馬名・3着内率・(LLM補正後)・EV・単勝(実際のラベル付き)・複勝下限。補正後の列は**全頭の補正後が null でないときだけ**(LLM が効いた分析だけ。全頭 null なら列ごと出さない)。
  * 行の並べ替えは、値の無い馬(null)を向きによらず末尾に置き、同点・値の無い馬どうしは馬番の昇順。数値は `HorseCard.sortValues`(整形済みの文字列から読み戻さない)。
  */
 function horseTableOf(horses: readonly HorseCard[], llmEffective: boolean, oddsStatus: string | null, requested: HorseSort | undefined, marketEdgeNote: string | null, modelNote: string | null, modelStage: string | null = null): HorseTable | null {
@@ -714,7 +714,7 @@ export function contentOf(a: AnalysisDetail, readOnly = false, notesOpen = false
     markLegend: markedHorses.length > 0 ? MARK_LEGEND : null,
     topProbs: topProbsOf(a.horses, llmEffective),
     baba: a.baba == null ? null : { heading: BABA_HEADING, lines: a.baba.lines },
-    development: a.development == null ? null : { heading: DEVELOPMENT_HEADING, text: a.development.text, paceLine: a.development.pace === null ? null : `想定ペース(AI): ${a.development.pace}` },
+    development: a.development == null ? null : { heading: DEVELOPMENT_HEADING, text: a.development.text, paceLine: a.development.pace === null ? null : `想定ペース(LLM): ${a.development.pace}` },
     detailNote: detailNoteOf(a.detail),
     winOddsNote: a.horses.some((h) => h.fairWinOdds !== null || h.winOdds !== null) ? WIN_ODDS_NOTE : null,
     placeOddsNote: a.race.placeBasis !== null && a.horses.some((h) => h.fairPlaceOdds !== null || h.actualPlaceOddsMin !== null) ? PLACE_ODDS_NOTE : null,

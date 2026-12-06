@@ -18,12 +18,12 @@ import {
 } from "../../src/view/format.js";
 import { PREDICTION_MARKS } from "../../src/analyzer/parse-response.js";
 
-describe("表示ラベル(prior→3着内率 / 補正後→AI補正後 の統一)", () => {
+describe("表示ラベル(prior→3着内率 / 補正後→LLM補正後 の統一)", () => {
   it("prior 列のラベルは「3着内率」", () => {
     expect(LABEL_PRIOR).toBe("3着内率");
   });
-  it("補正後 列のラベルは「AI補正後」", () => {
-    expect(LABEL_ADJUSTED_PROB).toBe("AI補正後");
+  it("補正後 列のラベルは「LLM補正後」", () => {
+    expect(LABEL_ADJUSTED_PROB).toBe("LLM補正後");
   });
 });
 
