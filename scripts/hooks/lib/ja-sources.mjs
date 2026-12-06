@@ -1,6 +1,6 @@
 // ja-lint-hook.mjs が lint にかける文章の取り出し(Issue #838)。厳密な構文解析ではなく、簡単な字句解析で足りる範囲だけ読む。
 // 読めないときは null か空配列を返し、呼び出し側は何もしない。
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 const JA = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
@@ -178,6 +178,24 @@ export function shellSegments(cmd) {
   return segments;
 }
 
+/** 本文のファイルを読む大きさの上限(Issue #846)。 */
+export const MAX_BODY_FILE_BYTES = 1024 * 1024;
+
+/**
+ * 本文のファイルを読む。通常のファイルでないもの(/dev/zero・ディレクトリなど)と、上限(1 MiB)を超えるものは読まず null(Issue #846)。
+ * 読み込みの前に大きさを見るので、終わらないファイルを開いて止まることがない。
+ */
+function readBodyFile(abs) {
+  let st;
+  try {
+    st = statSync(abs);
+  } catch {
+    return null;
+  }
+  if (!st.isFile() || st.size > MAX_BODY_FILE_BYTES) return null;
+  return readFileSync(abs, "utf8");
+}
+
 /**
  * `gh api` で送る本文(body)を取り出す。扱う形: -f/--raw-field の body=…(文字そのまま)、-F/--field の body=…
  * (@パスならファイル。@- は読まない)、--input パス(JSON の body が文字列のとき)。読めないものは飛ばす。
@@ -188,8 +206,7 @@ export function ghApiBodies(command, cwd) {
   if (segs === null) return [];
   const bodies = [];
   const readFile = (p) => {
-    const abs = path.resolve(cwd, p);
-    return existsSync(abs) ? readFileSync(abs, "utf8") : null;
+    return readBodyFile(path.resolve(cwd, p));
   };
   for (const w of segs) {
     if (w[0]?.text !== "gh" || w[1]?.text !== "api") continue;

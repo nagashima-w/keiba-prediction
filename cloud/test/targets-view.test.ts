@@ -185,17 +185,17 @@ describe("発走時刻・場・R(計画の行があれば優先。無ければ r
     expect(build([analysis(R11)], [], [planRow(R11, "15:40", null, null)]).races[0]!.place).toBe("東京11R");
   });
 
-  it("race_id が 12 桁でない: 場は『会場不明』、R は付けない(例外にしない)", () => {
-    expect(build([analysis("X-1")], []).races[0]!.place).toBe("会場不明");
+  it("race_id が 12 桁でない: 場は『競馬場不明』、R は付けない(例外にしない)", () => {
+    expect(build([analysis("X-1")], []).races[0]!.place).toBe("競馬場不明");
   });
 
-  it("12 桁だが場コードが未知(中央にも地方にも無い 99): 例外にせず『会場不明』に落とし、R は race_id の末尾から付ける(analysis-view と同じ扱い)", () => {
+  it("12 桁だが場コードが未知(中央にも地方にも無い 99): 例外にせず『競馬場不明』に落とし、R は race_id の末尾から付ける(analysis-view と同じ扱い)", () => {
     const unknown = "202699050811";
     // 前提: core の関数は、この場コードで実際に投げる(落とす処理が空振りでない)
     expect(() => venueNameFromRaceId(unknown)).toThrow();
     const view = build([analysis(unknown)], []);
     expect(view.races).toHaveLength(1);
-    expect(view.races[0]!.place).toBe("会場不明11R");
+    expect(view.races[0]!.place).toBe("競馬場不明11R");
   });
 
   it("計画の場名があれば、場コードが未知でも計画の場名を使う", () => {
@@ -298,7 +298,7 @@ describe("収支の途中経過の文言", () => {
     ]);
   });
 
-  it("各行: 結果待ち・結果待ち(払戻)・結果なし・集計対象外(理由別)・提案なし", () => {
+  it("各行: 結果待ち・払戻待ち・結果なし・集計対象外(理由別)・提案なし", () => {
     const ids = ["202605050801", "202605050802", "202605050803", "202605050804", "202605050805", "202605050806", "202605050807"];
     const states: LedgerRaceResult[] = [
       other(ids[0]!, "pending"),
