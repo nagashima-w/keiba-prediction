@@ -64,6 +64,7 @@
 - 変数名・関数名は英語(通常のTypeScript慣習)で良い
 - **外に出す文章(Issue・PR のコメントや説明)と、リポジトリの md ファイルを書いたり直したりするときは、`yomiyasu` スキルで推敲する**(ユーザー指定・2026-10-23。Issue #466)。チャットの返答・コードのコメント・コミットメッセージ・テスト名は対象外(呼び出すたびに数万トークンかかるため)。当時の記録として残している文書(`docs/versioning.md`・`docs/lessons-learned.md`・調査メモなど)は推敲しない。
   なお、Edit・Write・MultiEdit で md を書き換えると、フック(`scripts/hooks/md-lint-hook.mjs`)が書き換えた行だけに yomiyasu の lint を自動でかけ、候補があれば書き手に返す(Issue #607。推敲そのものの代わりではない。上の記録の文書と `.claude/skills/` は対象外)。
+  Issue #838 で範囲を広げた。フック(`scripts/hooks/ja-lint-hook.mjs`)が、画面の文言(`cloud/client/`・`cloud/src/` の `.ts` で足した行の、日本語を含む文字列リテラル)、`gh api` で送る本文(`body`)、Notion に書く本文(create-pages・update-page)にも lint をかけ、候補を返す。どれも書き込みや送信は止めない。チャットの返答・コードのコメント・コミットメッセージは、引き続き対象外。
 
 ## 開発手続き: テスト駆動開発(必須)
 すべての機能実装は以下の手順を厳守する。手順を飛ばしてはならない。

@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MD_HOOK = path.join(ROOT, "scripts/hooks/md-lint-hook.mjs");
+const JA_HOOK = path.join(ROOT, "scripts/hooks/ja-lint-hook.mjs");
 const VERIFY_HOOK = path.join(ROOT, "scripts/hooks/implementer-verify-hook.mjs");
 
 const tmpDirs: string[] = [];
@@ -471,5 +472,317 @@ describe("B: implementer-verify-hook(SubagentStop)", () => {
     expect(run(VERIFY_HOOK, { agent_type: "tdd-implementer" }, env(logDir)).code).toBe(0);
     expect(logOf(logDir)).toContain("流さない");
     expect(run(VERIFY_HOOK, "{壊れた", env(logDir)).code).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------- C(Issue #838)
+// scripts/hooks/ja-lint-hook.mjs: 画面の文言(PostToolUse)・GitHub の本文(PreToolUse Bash)・Notion の本文(PreToolUse)を yomiyasu の lint にかける。
+const OLD_F = "古い行です✨";
+const NEW_F = "新しい行です。いかがでしたか。";
+type HookOut = { hookSpecificOutput: { hookEventName: string; additionalContext: string; permissionDecision?: string } };
+function parsed(out: string): HookOut["hookSpecificOutput"] {
+  return (JSON.parse(out) as HookOut).hookSpecificOutput;
+}
+
+describe("C-A: ja-lint-hook 画面の文言(PostToolUse)", () => {
+  const rel = "cloud/client/view.ts";
+  function edit(dir: string, r: string, tool = "Edit") {
+    return { tool_name: tool, cwd: dir, tool_input: { file_path: path.join(dir, r) } };
+  }
+  const base = `export const a = 1;\nexport const old = "${OLD_F}";\nexport const b = 2;\n`;
+  function tracked(r = rel, after = `${base}export const msg = "${NEW_F}";\n`): string {
+    const dir = newRepo();
+    write(path.join(dir, r), base);
+    commitAll(dir);
+    write(path.join(dir, r), after);
+    return dir;
+  }
+
+  it("足した行(L4)の文字列リテラルだけを見る: 候補は元の行番号で返り、前からある行(L2)の候補は返らない", () => {
+    const dir = tracked();
+    const r = run(JA_HOOK, edit(dir, rel));
+    expect(r.code).toBe(0);
+    const o = parsed(r.stdout);
+    expect(o.hookEventName).toBe("PostToolUse");
+    expect(o.permissionDecision).toBeUndefined();
+    expect(o.additionalContext).toContain("meta_filler");
+    expect(o.additionalContext).toMatch(/^L4 \[/m);
+    expect(o.additionalContext).not.toMatch(/^L2 \[/m);
+    expect(o.additionalContext).not.toContain("emoji");
+    expect(o.additionalContext).toContain("画面の文言");
+    expect(o.additionalContext).toContain(rel);
+  });
+
+  it("前提: 古い行の絵文字は、全体を見れば候補になる(未追跡の新規ファイルは全体)", () => {
+    const dir = newRepo();
+    write(path.join(dir, "cloud/src/new.ts"), `${base}`);
+    const o = parsed(run(JA_HOOK, edit(dir, "cloud/src/new.ts", "Write")).stdout);
+    expect(o.additionalContext).toMatch(/^L2 \[/m);
+  });
+
+  it.each([
+    ["単引用符", `const m = '${NEW_F}';`],
+    ["テンプレート(置き換え付き)", "const m = `${n}件。" + NEW_F + "`;"],
+    ["行内コメントの前の文字列", `const m = "${NEW_F}"; // 補足`],
+    ["1 行に複数(2 つ目だけに候補)", `const m = ["きれいな文", "${NEW_F}"];`],
+  ])("リテラルの形: %s", (_n, line) => {
+    const dir = tracked(rel, `${base}${line}\n`);
+    const c = parsed(run(JA_HOOK, edit(dir, rel)).stdout).additionalContext;
+    expect(c).toMatch(/^L4 \[/m);
+  });
+
+  it.each([
+    ["行頭 //", `// "${NEW_F}"`],
+    ["JSDoc の行", ` * "${NEW_F}"`],
+    ["ブロックコメントの行頭", `/* "${NEW_F}" */`],
+    ["行内の /* */", `const x = 1; /* "${NEW_F}" */`],
+    ["行末の // の後", `const x = 1; // "${NEW_F}"`],
+    ["日本語を含まない文字列", `const m = "No japanese here ✨";`],
+    ["閉じない文字列(複数行リテラル)", "const m = `" + NEW_F],
+  ])("取らない: %s", (_n, line) => {
+    const dir = tracked(rel, `${base}${line}\n`);
+    const r = run(JA_HOOK, edit(dir, rel));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("");
+    // 空振りでないこと: 同じ場所に日本語のリテラルを置けば出る
+    write(path.join(dir, rel), `${base}const m = "${NEW_F}";\n`);
+    expect(run(JA_HOOK, edit(dir, rel)).stdout).not.toBe("");
+  });
+
+  it.each([
+    "cloud/src/client-bundle.generated.ts",
+    "cloud/src/view.test.ts",
+    "cloud/test/view.ts",
+    "cloud/other/view.ts",
+    "scripts/view.ts",
+    "cloud/client/view.tsx",
+    "cloud/client/view.md.ts.bak",
+  ])("対象外のパスは何も出さない: %s", (r) => {
+    const dir = newRepo();
+    write(path.join(dir, r), `export const m = "${NEW_F}";\n`);
+    expect(run(JA_HOOK, edit(dir, r)).stdout).toBe("");
+    write(path.join(dir, "cloud/src/ok.ts"), `export const m = "${NEW_F}";\n`);
+    expect(run(JA_HOOK, edit(dir, "cloud/src/ok.ts")).stdout).not.toBe(""); // 空振りでないこと
+  });
+
+  it("文字列を 1 つずつ別の段落にかける: 別々のリテラルの文末が重なっても「同一文末の連続」にならない", () => {
+    const lines = ["これはできます。", "それもできます。", "あれもできます。"].map((t, i) => `export const s${i} = "${t}";`).join("\n");
+    const dir = tracked(rel, `${base}${lines}\n`);
+    expect(run(JA_HOOK, edit(dir, rel)).stdout).toBe("");
+    // 空振りでないこと: 1 つのリテラルの中なら同じ文末の連続は候補になる
+    write(path.join(dir, rel), `${base}export const m = "これはできます。それもできます。あれもできます。";\n`);
+    expect(parsed(run(JA_HOOK, edit(dir, rel)).stdout).additionalContext).toContain("sentence_end_repetition");
+  });
+
+  // 実測(cloud/client・cloud/src の全 .ts の日本語リテラル 1979 個をまとめて lint にかけた結果)で、リテラルを並べた疑似文書にしたことによる誤候補と確かめた規則だけを落とす。
+  // 前提(落とさなければ出ること)は、同じ行をそのまま md として lint にかけて確かめる。
+  const lintMd = (lines: string[]) => {
+    const dir = realTmp();
+    write(path.join(dir, "n.md"), `${lines.join("\n")}\n`);
+    return spawnSync("python3", ["-I", "-B", path.join(ROOT, ".claude/skills/yomiyasu/scripts/yomiyasu_lint.py"), path.join(dir, "n.md")], {
+      encoding: "utf8",
+    }).stdout;
+  };
+  it.each([
+    [
+      "excess_list",
+      "文書全体の箇条書きの比率の規則。リテラルが「- 」で始まる行を並べた疑似文書では、比率が文書の性質を表さない",
+      ["## 規則", ...Array.from({ length: 30 }, (_, i) => `- 項目その${i + 1}の説明を書きます`), "## 出力形式", "次の JSON だけを返してください", "## 成績", "賭け金の説明です"],
+    ],
+    ["trailing_colon", "UI のラベル(「予想:」)の末尾のコロンは、値を別のリテラルでつなぐ書式で、文として書いたコロンではない", ["予想:", "オッズ:"]],
+    [
+      "metaphor_label",
+      "文書の 1 行目や短い単独の行を見出しの比喩のラベルと見る規則。UI の短い語(「会場不明」「中央 地方」)は見出しではない",
+      ["会場不明", "前の状態を表示しています。", "実行状態(バッジ)を取得できませんでした。", "DO の拠点: X(X/X に確認)", "中央 地方", "XX Xm・X頭"],
+    ],
+  ])("実測で誤候補と確かめた規則は落とす: %s(%s)", (rule, _why, literals) => {
+    expect(lintMd(literals)).toContain(rule); // 前提: 落とさなければ出る
+    const src = literals.map((t, i) => `export const k${i} = "${t}";`).join("\n");
+    const dir = newRepo();
+    write(path.join(dir, rel), `${src}\n`); // 未追跡 = ファイル全体を見る(1 行目の規則も出る形)
+    expect(run(JA_HOOK, edit(dir, rel, "Write")).stdout).not.toContain(rule);
+  });
+
+  it("落とした規則は md 側(md-lint-hook)では落とさない: 同じ文字列が lint で候補になる(前提)", () => {
+    const dir = newRepo();
+    write(path.join(dir, "n.md"), "予想:\n");
+    const out = spawnSync("python3", ["-I", "-B", path.join(ROOT, ".claude/skills/yomiyasu/scripts/yomiyasu_lint.py"), path.join(dir, "n.md")], {
+      encoding: "utf8",
+    }).stdout;
+    expect(out).toContain("trailing_colon");
+  });
+
+  it("Write と MultiEdit も対象。候補が無い・差が無い・壊れた入力は何も出さず終了コード 0", () => {
+    for (const tool of ["Write", "MultiEdit"]) {
+      expect(run(JA_HOOK, edit(tracked(), rel, tool)).stdout).not.toBe("");
+    }
+    const clean = tracked(rel, `${base}export const m = "きれいな文です。";\n`);
+    expect(run(JA_HOOK, edit(clean, rel)).stdout).toBe("");
+    const same = newRepo();
+    write(path.join(same, rel), base);
+    commitAll(same);
+    expect(run(JA_HOOK, edit(same, rel)).stdout).toBe("");
+    expect(run(JA_HOOK, "{壊れた").code).toBe(0);
+    expect(run(JA_HOOK, edit(same, "cloud/client/nothing.ts")).stdout).toBe("");
+  });
+
+  it("作業場所に __pycache__ と .yomiyasu/ を作らない", () => {
+    const dir = tracked();
+    expect(run(JA_HOOK, edit(dir, rel)).stdout).not.toBe("");
+    expect(existsSync(path.join(dir, ".yomiyasu"))).toBe(false);
+    expect(existsSync(path.join(dir, "__pycache__"))).toBe(false);
+    expect(existsSync(path.join(ROOT, ".claude/skills/yomiyasu/scripts/__pycache__"))).toBe(false);
+  });
+});
+
+describe("C-B: ja-lint-hook GitHub の本文(PreToolUse Bash)", () => {
+  const BODY = "本文です。いかがでしたか。";
+  function bash(command: string, cwd = ROOT) {
+    return { tool_name: "Bash", cwd, tool_input: { command } };
+  }
+  function ctx(command: string, cwd = ROOT): string {
+    const r = run(JA_HOOK, bash(command, cwd));
+    expect(r.code).toBe(0);
+    const o = parsed(r.stdout);
+    expect(o.hookEventName).toBe("PreToolUse");
+    expect(o.permissionDecision).toBeUndefined();
+    return o.additionalContext;
+  }
+
+  it.each([
+    ["-f 単引用符", `gh api repos/o/r/issues/1/comments -f body='${BODY}'`],
+    ["-f 二重引用符", `gh api repos/o/r/issues/1/comments -f body="${BODY}"`],
+    ["--raw-field", `gh api repos/o/r/issues/1/comments --raw-field body='${BODY}'`],
+    ["--raw-field=", `gh api repos/o/r/issues/1/comments --raw-field=body='${BODY}'`],
+    ["引用符なし+バックスラッシュ", `gh api repos/o/r/issues/1/comments -f body=本文です。いかがでしたか。`],
+    ["-X PATCH と他のフィールド", `gh api -X PATCH repos/o/r/issues/1 -f title=題 -f body='${BODY}' --jq .id`],
+    ["; の後ろの gh api", `cd /tmp && gh api repos/o/r/issues/1/comments -f body='${BODY}'`],
+  ])("本文を取り出して lint にかける: %s", (_n, cmd) => {
+    expect(ctx(cmd)).toContain("meta_filler");
+  });
+
+  it("本文の中のエスケープ(二重引用符内の バックスラッシュ+引用符 と 単引用符内の '\\'' )を解釈する", () => {
+    expect(ctx(`gh api x -f body="「引用」\\"です\\"。いかがでしたか。"`)).toContain("meta_filler");
+    expect(ctx(`gh api x -f body='it'\\''s。いかがでしたか。'`)).toContain("meta_filler");
+  });
+
+  it("-F / --field の @パス はファイルを読む(cwd から解決)。-f の @ は文字そのまま", () => {
+    const dir = realTmp();
+    write(path.join(dir, "b.md"), `${BODY}\n`);
+    expect(ctx("gh api x -F body=@b.md", dir)).toContain("meta_filler");
+    expect(ctx("gh api x --field body=@b.md", dir)).toContain("meta_filler");
+    expect(run(JA_HOOK, bash("gh api x -f body=@b.md", dir)).stdout).toBe("");
+    write(path.join(dir, "-"), `${BODY}\n`); // 標準入力を表す @- は、「-」というファイルがあっても読まない
+    expect(run(JA_HOOK, bash("gh api x -F body=@-", dir)).stdout).toBe("");
+    expect(run(JA_HOOK, bash("gh api x -F body=@missing.md", dir)).stdout).toBe("");
+  });
+
+  it("--input の JSON の body(文字列)を読む。文字列でない・壊れた JSON は何もしない", () => {
+    const dir = realTmp();
+    write(path.join(dir, "in.json"), JSON.stringify({ title: "t", body: BODY }));
+    write(path.join(dir, "num.json"), JSON.stringify({ body: [BODY] })); // 文字列に直すと本文になる配列でも、文字列でなければ読まない
+    write(path.join(dir, "bad.json"), "{");
+    expect(ctx("gh api x --input in.json", dir)).toContain("meta_filler");
+    expect(ctx("gh api x --input=in.json", dir)).toContain("meta_filler");
+    for (const f of ["num.json", "bad.json", "missing.json", "-"]) {
+      expect(run(JA_HOOK, bash(`gh api x --input ${f}`, dir)).stdout).toBe("");
+    }
+  });
+
+  it("引用符で囲んだ区切りのヒアドキュメントは中身を本文として読む(区切りは EOF に限らない・二重引用符の区切りも)", () => {
+    for (const [open, delim] of [["'EOF'", "EOF"], ["'BODY_END'", "BODY_END"], ['"EOF"', "EOF"]]) {
+      const cmd = `gh api x -f body="$(cat <<${open}\n見出し\n\n${BODY}\n$HOME は展開されない\n${delim}\n)"`;
+      const c = ctx(cmd);
+      expect(c).toContain("meta_filler");
+    }
+  });
+
+  it("引用符なしのヒアドキュメント・それ以外の $(…)・変数展開・バッククォートは何もしない", () => {
+    const cases = [
+      `gh api x -f body="$(cat <<EOF\n${BODY}\nEOF\n)"`,
+      `gh api x -f body="$(cat notes.md)"`,
+      `gh api x -f body="$(echo ${BODY})"`,
+      `gh api x -f body="$TEXT ${BODY}"`,
+      "gh api x -f body=`cat notes.md`",
+    ];
+    for (const cmd of cases) expect(run(JA_HOOK, bash(cmd)).stdout).toBe("");
+    // 空振りでないこと
+    expect(ctx(`gh api x -f body='${BODY}'`)).toContain("meta_filler");
+  });
+
+  it("対象外: gh api でない・body を送らない・本文がきれい・解析できない・壊れた入力", () => {
+    const none = [
+      `gh issue comment 1 --body '${BODY}'`,
+      `echo gh api -f body='${BODY}'`,
+      `gh api x -f title='${BODY}'`,
+      `gh api x --jq .body`,
+      `gh api x -f body='きれいな本文です。'`,
+      `gh api x -f body='${BODY}`, // 閉じていない
+      `gh api`,
+    ];
+    for (const cmd of none) {
+      const r = run(JA_HOOK, bash(cmd));
+      expect(r.code).toBe(0);
+      expect(r.stdout).toBe("");
+    }
+    expect(run(JA_HOOK, { tool_name: "Bash", cwd: ROOT, tool_input: {} }).code).toBe(0);
+    expect(run(JA_HOOK, { tool_name: "Bash", cwd: ROOT, tool_input: { command: 3 } }).stdout).toBe("");
+  });
+});
+
+describe("C-C: ja-lint-hook Notion の本文(PreToolUse)", () => {
+  const CREATE = "mcp__Notion__notion-create-pages";
+  const UPDATE = "mcp__Notion__notion-update-page";
+  function ctx(tool: string, input: unknown): string {
+    const r = run(JA_HOOK, { tool_name: tool, cwd: ROOT, tool_input: input });
+    expect(r.code).toBe(0);
+    const o = parsed(r.stdout);
+    expect(o.hookEventName).toBe("PreToolUse");
+    expect(o.permissionDecision).toBeUndefined();
+    return o.additionalContext;
+  }
+  const BAD = "本文です。いかがでしたか。";
+
+  it("create-pages: pages[].content と properties の文字列の値を見る", () => {
+    expect(ctx(CREATE, { pages: [{ content: BAD }] })).toContain("meta_filler");
+    expect(ctx(CREATE, { pages: [{ content: "きれいです。", properties: { Name: "題です✨" } }] })).toContain("emoji");
+    expect(ctx(CREATE, { pages: [{ content: "A" }, { content: BAD }] })).toContain("meta_filler");
+  });
+
+  it("update-page: content・new_str・content_updates[].new_str・properties を見る", () => {
+    expect(ctx(UPDATE, { page_id: "x", command: "replace_content", content: BAD })).toContain("meta_filler");
+    expect(ctx(UPDATE, { page_id: "x", new_str: BAD })).toContain("meta_filler");
+    expect(ctx(UPDATE, { page_id: "x", content_updates: [{ old_str: "a", new_str: BAD }] })).toContain("meta_filler");
+    expect(ctx(UPDATE, { page_id: "x", properties: { Name: "題です✨" } })).toContain("emoji");
+  });
+
+  it("old_str・page_id・キー名は見ない。きれいな本文・ほかのツール・壊れた入力は何も出さない", () => {
+    const quiet = (tool: string, input: unknown) => run(JA_HOOK, { tool_name: tool, cwd: ROOT, tool_input: input }).stdout;
+    expect(quiet(UPDATE, { page_id: "x", content_updates: [{ old_str: BAD, new_str: "きれいです。" }] })).toBe("");
+    expect(quiet(CREATE, { pages: [{ content: "きれいな本文です。", properties: { "✨": "値" } }] })).toBe("");
+    expect(quiet("mcp__Notion__notion-fetch", { id: BAD })).toBe("");
+    expect(quiet(CREATE, { pages: "x" })).toBe("");
+    expect(run(JA_HOOK, "{壊れた").code).toBe(0);
+  });
+});
+
+describe("C-D: .claude/settings.json の登録", () => {
+  it("PostToolUse(Edit|Write|MultiEdit)に md と ja の 2 本、PreToolUse に Bash と Notion 2 ツールの ja を登録している", () => {
+    const s = JSON.parse(readFileSync(path.join(ROOT, ".claude/settings.json"), "utf8")) as {
+      hooks: Record<string, { matcher?: string; hooks: { command: string; timeout?: number }[] }[]>;
+    };
+    const find = (ev: string, matcher: string) => s.hooks[ev]?.find((e) => e.matcher === matcher);
+    const post = find("PostToolUse", "Edit|Write|MultiEdit");
+    expect(post?.hooks.map((h) => h.command.match(/scripts\/hooks\/([\w-]+\.mjs)/)?.[1])).toEqual([
+      "md-lint-hook.mjs",
+      "ja-lint-hook.mjs",
+    ]);
+    for (const m of ["Bash", "mcp__Notion__notion-create-pages|mcp__Notion__notion-update-page"]) {
+      const e = find("PreToolUse", m);
+      expect(e?.hooks).toHaveLength(1);
+      expect(e?.hooks[0]?.command).toContain("scripts/hooks/ja-lint-hook.mjs");
+      expect(e?.hooks[0]?.timeout).toBe(30);
+    }
+    expect(s.hooks["PostToolUse"]?.[0]?.hooks.every((h) => h.timeout === 30)).toBe(true);
   });
 });
