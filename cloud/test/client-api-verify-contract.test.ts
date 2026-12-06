@@ -576,8 +576,8 @@ describe("Issue #384: breakdown(人気帯ごとの期待値と回収率の節)�
       description: "サーバが組み立てた説明文",
       note: "サーバが組み立てた注記",
       rows: [
-        { label: "1〜3番人気", cells: [{ name: "件数(レース)", value: "2点(1R)" }, { name: "実際の回収率", value: "162.5%(100.0〜200.0%)" }] },
-        { label: "4〜6番人気", cells: [{ name: "件数(レース)", value: "0点(0R)" }] },
+        { label: "1〜3番人気", cells: [{ name: "点数(レース数)", value: "2点(1R)" }, { name: "実際の回収率", value: "162.5%(100.0〜200.0%)" }] },
+        { label: "4〜6番人気", cells: [{ name: "点数(レース数)", value: "0点(0R)" }] },
       ],
     },
     { heading: "単勝人気と複勝順位のずれ", description: "説明", note: "注記", rows: [] },
@@ -738,7 +738,7 @@ describe("Issue #384: breakdown(人気帯ごとの期待値と回収率の節)�
       "条件ごとの的中率と回収率(頭数)",
     ]);
     // 空振り防止: 複勝の帯 1 に買い目が 1 点ある(件数の項目が "1点(1R)")
-    expect(sections[0]!.rows[0]!.cells[0]).toEqual({ name: "件数(レース)", value: "1点(1R)" });
+    expect(sections[0]!.rows[0]!.cells[0]).toEqual({ name: "点数(レース数)", value: "1点(1R)" });
     // 地方の区分には買い目が無いので内訳なし(null)
     const nar = await fetchVerify(s.fetch, "nar", false);
     if (!nar.ok || nar.outcome.kind !== "ready") throw new Error("ready のはず");

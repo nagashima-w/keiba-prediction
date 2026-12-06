@@ -62,7 +62,7 @@ describe("LLM の文章(総括・良かった点・改善点・来月に向け�
     const b = model({ detail: ready(detail({ narrative: null, narrativeRaw: "これは生の文章" })) }).body!;
     expect(b.raw).toBe("これは生の文章");
     expect(b.textNote).toBe(MONTHLY_RAW_NOTE);
-    expect(b.textNote).toBe("LLM の応答を構造として読めなかったため、生の文章を載せています。");
+    expect(b.textNote).toBe("LLM の応答を決まった形式で読み取れなかったため、応答の文章をそのまま載せています。");
     expect(b.summary).toBeNull();
     expect([b.good, b.improve, b.outlook]).toEqual([[], [], []]);
   });
@@ -178,7 +178,7 @@ describe("作成の進行の表示(月報が無い月)", () => {
   it("自動更新を止めたとき(pollStopped)は、待ちの案内を止めた旨に替える。待ち以外の案内は替えない", () => {
     expect(model({ detail: ready(null, { phase: "read", status: "running", attempts: 0 }), pollStopped: true }).notice).toStrictEqual({
       tone: "wait",
-      text: "作成の確認の自動更新を止めました。「更新」を押すと、もう一度確認します。",
+      text: "作成状況の自動確認を止めました。「更新」を押すと、もう一度確認します。",
     });
     expect(model({ detail: ready(null), run: { kind: "no-report" }, pollStopped: true }).notice?.tone).toBe("info");
   });
@@ -245,6 +245,6 @@ describe("「月報を作り直す」: 管理者だけ・終わった月で月�
 
   it("自動更新を止めたとき(pollStopped)は、作り直しの待ちの案内を止めた旨に替える", () => {
     const m = model({ regen: { kind: "requested", since: "x" }, pollStopped: true });
-    expect(m.notice).toStrictEqual({ tone: "wait", text: "作成の確認の自動更新を止めました。「更新」を押すと、もう一度確認します。" });
+    expect(m.notice).toStrictEqual({ tone: "wait", text: "作成状況の自動確認を止めました。「更新」を押すと、もう一度確認します。" });
   });
 });

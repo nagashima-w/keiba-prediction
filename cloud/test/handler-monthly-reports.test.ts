@@ -224,7 +224,7 @@ describe("GET /api/monthly-reports/{YYYYMM}: 補正の当たり具合の節(Issu
     const report = (await fitOf(rowWith({ adjustmentFit: { unavailable: "too-many" } }))) as { fit: Array<{ heading: string; note: string; rows: unknown[] }> };
     expect(report.fit).toHaveLength(1);
     expect(report.fit[0]!.rows).toEqual([]);
-    expect(report.fit[0]!.note).toContain("多すぎて");
+    expect(report.fit[0]!.note).toContain("分析の数が多く");
   });
 
   it("知らない理由の印(unavailable が未知の語)は、節なし(画面を壊さない。note が undefined の節を返さない)。Issue #511", async () => {

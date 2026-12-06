@@ -17,7 +17,7 @@
  * 帯は 4 つ: 1〜3 / 4〜6 / 7〜9 / 10 以下。券種のグループごとに表を分ける(複勝 / 単勝 / ワイド / 馬連・馬単・3連複・3連単)。
  *
  * ## 単複の人気のずれ
- * 「単勝は人気薄なのに複勝は売れている馬」を、モデルが当てられているかを見る内訳。買い目を、構成馬ごとの `確定の単勝人気 − 分析時の複勝順位` で分ける
+ * 「単勝は人気薄なのに複勝は売れている馬」を、モデルが当てられているかを見る内訳。買い目を構成馬ごとの `確定の単勝人気 − 分析時の複勝順位` で分ける
  * (区切りは {@link WIN_PLACE_GAP_MIN}。置き値)。1 頭でも差が {@link WIN_PLACE_GAP_MIN} 以上なら「単勝は人気薄」、差が −{@link WIN_PLACE_GAP_MIN} 以下なら「複勝は人気薄」、両方の向きの馬を含めば「両方」(画面の文言と同じ)。
  *
  * ## 判定は本体と同じ
@@ -31,15 +31,15 @@
  *
  * ## 条件ごとの的中率と回収率(Issue #385-A: 競馬場・頭数帯・開催区分)
  * どの条件で当たりにくいか・回収率が悪いかを見て、見送りの判断の材料にする(後の #386 が同じ集計を使う)。**単位はレース**(見送りがレース単位の判断なので): 配分ベースの買い目のあったレースごとに
- * {賭け金, 払戻, 1 点でも的中したか}(レース台帳 {@link buildRaceLedger})を作り、条件で分ける。的中レース率は Wilson 区間、回収率はレース単位のブートストラップ区間。条件の行には『全体との差』を付ける。
+ * {賭け金, 払戻, 1 点でも的中したか}(レース台帳 {@link buildRaceLedger})を作り、条件で分ける。的中レース率は Wilson 区間、回収率はレース単位のブートストラップ区間。条件の行には「全体との差」を付ける。
  *  - 競馬場: race_id の場コードから(D1・R2 の追加の読みなし)。コード順(中央 01〜10、地方 30〜)。{@link CONDITION_MERGE_MIN_RACES} レース未満の場は「その他の場」にまとめる(区間を出しても読めないため)。
  *  - 頭数帯(〜8 / 9〜12 / 13〜15 / 16〜): 分析時の出走頭数(`analysis_horses` の行数。すでに読んでいる)。馬の行が無い分析は「頭数不明」。
  *  - 開催区分(中央 / 地方): 全体の区分のタブにだけ出す。
  *
  * ## 距離帯・馬場・芝ダ(Issue #389〈#385-B の b〉)
  * 分析の行の条件の列(migration 0023。検証の DO が R2 のスナップショットから写した生の値)から、レースごとに 3 軸の行を決める(規則は `verify-race-conditions.ts`)。
- * 条件は**ledger が採用した分析**(最新の分析。先読みの疑いで除かれたものは使わない)のもの。条件の行が無いレース(`cond_read` が 0)は各軸の『不明』の行に入るので、各軸の行の和は全体と一致する。
- * **分類できたレースが 1 件もない軸(『不明』の行しかない軸)は節ごと出さない**。節の文言は既存の 3 節の長い説明を繰り返さず短くする。
+ * 条件は**ledger が採用した分析**(最新の分析。先読みの疑いで除かれたものは使わない)のもの。条件の行が無いレース(`cond_read` が 0)は各軸の「不明」の行に入るので、各軸の行の和は全体と一致する。
+ * **分類できたレースが 1 件もない軸(「不明」の行しかない軸)は節ごと出さない**。節の文言は既存の 3 節の長い説明を繰り返さず短くする。
  *
  * ## 画面への渡し方
  * 節の説明・注記・行の見出し・項目の名前と値は**サーバが文字列に組み立てて渡す**(日本語をクライアントの束に置かない。1 文字 6 バイト。#379 と同じ流儀)。
@@ -502,7 +502,7 @@ function buildBreakdownRacePart(
 
 /**
  * 判定済みの事象(区分では絞らない)から内訳の部分を作る(Issue #625)。`events` は**レースが欠けない**集合(同じレースの事象は全部渡す)。
- * `extras` は買い目の odds・ev(`buildBetExtras`)、`facts` は分析 ID → 条件(省略は全レースが各軸の『不明』)。
+ * `extras` は買い目の odds・ev(`buildBetExtras`)、`facts` は分析 ID → 条件(省略は全レースが各軸の「不明」)。
  */
 export function buildBreakdownParts(
   events: readonly ProposedBetEvent[],
@@ -605,10 +605,10 @@ const ratioRange = (r: RatioInterval): string => `${r.lower.toFixed(2)}〜${r.up
 /** 1 行の項目。買い目が無い行は件数だけ。 */
 function statCells(stat: BandStat): BreakdownCell[] {
   if (stat.bets === 0) {
-    return [{ name: "件数(レース)", value: "0点(0R)" }];
+    return [{ name: "点数(レース数)", value: "0点(0R)" }];
   }
   const cells: BreakdownCell[] = [
-    { name: "件数(レース)", value: `${stat.bets}点(${stat.races}R)` },
+    { name: "点数(レース数)", value: `${stat.bets}点(${stat.races}R)` },
     { name: "予想した期待値", value: stat.meanEv === null ? "-" : formatRecoveryPercent(stat.meanEv) },
     {
       name: "実際の回収率",
@@ -625,7 +625,7 @@ function statCells(stat: BandStat): BreakdownCell[] {
     },
   );
   if (stat.evMissing > 0) {
-    cells.push({ name: "期待値の欠損", value: `${stat.evMissing}点` });
+    cells.push({ name: "期待値が無い買い目", value: `${stat.evMissing}点` });
   }
   if (stat.races < BREAKDOWN_REFERENCE_MIN_RACES) {
     cells.push({ name: "注意", value: `参考(${BREAKDOWN_REFERENCE_MIN_RACES}レース未満)` });
@@ -633,30 +633,30 @@ function statCells(stat: BandStat): BreakdownCell[] {
   return cells;
 }
 
-const COMMON_NOTE = `95%区間は、レース単位の再標本(${BREAKDOWN_BOOTSTRAP_ITERATIONS}回)で求めた目安で、件数が少ないと実際より狭く出ます。区間は行ごとの 95% なので、行が多いと偶然外れる行が出ます。「参考」は ${BREAKDOWN_REFERENCE_MIN_RACES} レース未満の行です。予想した期待値は ev のある買い目、実際の回収率は全買い目が対象なので、母集団が違います。返還は期待値には入りますが、予想した的中数には入りません。`;
-const FINAL_BASIS_WARNING = "結果を振り返る集計で、購入時には分からない値です";
+const COMMON_NOTE = `95%区間は、レースを単位に抽出し直す方法(${BREAKDOWN_BOOTSTRAP_ITERATIONS}回)で求めた目安で、件数が少ないと実際より狭く出ます。区間は行ごとの 95% なので、行が多いと偶然外れる行が出ます。「参考」は ${BREAKDOWN_REFERENCE_MIN_RACES} レース未満の行です。予想した期待値は期待値のある買い目だけ、実際の回収率はすべての買い目が対象なので、対象の範囲が違います。返還は期待値には入りますが、予想した的中数には入りません。`;
+const FINAL_BASIS_WARNING = "確定時の人気は購入時には分からない値で、結果を振り返るための集計です";
 
 const SECTION_TEXT: Readonly<Record<PopularityGroupKey, { readonly heading: string; readonly description: string; readonly note: string; readonly labelPrefix: string }>> = {
   place: {
     heading: "人気帯ごとの期待値と回収率(複勝)",
     description:
-      "買い目の馬を、分析時の複勝オッズ下限の順位(人気)で分けています。分析時に知りえた値ですが、単勝の人気とは一致しないことがあります。" +
-      "帯ごとに、提案時の期待値(賭け金加重)と実際の回収率、予想した的中数(買い目ごとの 期待値÷オッズ の和)と実際の的中数を比べます。",
+      "買い目の馬を分析時の複勝オッズ下限の順位(人気)で分けています。分析時に知りえた値ですが、単勝の人気とは一致しないことがあります。" +
+      "帯ごとに、提案時の期待値(賭け金で重み付け)と実際の回収率、予想した的中数(買い目ごとの 期待値÷オッズ の和)と実際の的中数を比べます。",
     note: `複勝・ワイドの期待値は複勝オッズの下限で計算しているため、実際の払戻が上振れしやすく、回収率が期待値を上回りやすい傾向があります(人気とは関係のない差)。帯どうしの差と、的中数の比を併せて見てください。${COMMON_NOTE}`,
     labelPrefix: "",
   },
   win: {
     heading: "人気帯ごとの期待値と回収率(単勝)",
     description:
-      `買い目の馬を、確定時の単勝人気(結果の人気)で分けています。${FINAL_BASIS_WARNING}。` +
-      "帯ごとに、提案時の期待値(賭け金加重)と実際の回収率、予想した的中数(買い目ごとの 期待値÷オッズ の和)と実際の的中数を比べます。",
-    note: `確定時の人気は結果の取り込み後に付くため、取消・除外の馬や旧い記録は「人気不明」に入ります。${COMMON_NOTE}`,
+      `買い目の馬を確定時の単勝人気(結果の人気)で分けています。${FINAL_BASIS_WARNING}。` +
+      "帯ごとに、提案時の期待値(賭け金で重み付け)と実際の回収率、予想した的中数(買い目ごとの 期待値÷オッズ の和)と実際の的中数を比べます。",
+    note: `確定時の人気は結果の取り込み後に付くため、取消・除外の馬や古い記録は「人気不明」に入ります。${COMMON_NOTE}`,
     labelPrefix: "",
   },
   wide: {
     heading: "人気帯ごとの期待値と回収率(ワイド)",
     description:
-      "買い目を、分析時の複勝オッズ下限の順位で分けています。ワイドは構成馬のうち最も人気薄の馬の順位を使います(人気薄を 1 頭でも含むかを見るため)。" +
+      "買い目を分析時の複勝オッズ下限の順位で分けています。ワイドは構成馬のうち最も人気薄の馬の順位を使います(人気薄を 1 頭でも含むかを見るため)。" +
       "分析時に知りえた値ですが、単勝の人気とは一致しないことがあります。",
     note: `複勝・ワイドの期待値は複勝オッズの下限で計算しているため、実際の払戻が上振れしやすく、回収率が期待値を上回りやすい傾向があります(人気とは関係のない差)。帯どうしの差と、的中数の比を併せて見てください。${COMMON_NOTE}`,
     labelPrefix: "最低人気 ",
@@ -664,7 +664,7 @@ const SECTION_TEXT: Readonly<Record<PopularityGroupKey, { readonly heading: stri
   combo: {
     heading: "人気帯ごとの期待値と回収率(馬連・馬単・3連複・3連単)",
     description:
-      `買い目を、確定時の単勝人気(結果の人気)で分けています。構成馬のうち最も人気薄の馬の人気を使います(人気薄を 1 頭でも含むかを見るため)。${FINAL_BASIS_WARNING}。` +
+      `買い目を確定時の単勝人気(結果の人気)で分けています。構成馬のうち最も人気薄の馬の人気を使います(人気薄を 1 頭でも含むかを見るため)。${FINAL_BASIS_WARNING}。` +
       "枠連は枠番の組で、馬の人気に直せないため対象外です。",
     note: `3頭の券種ほど、最も人気薄の馬の人気が大きくなり、人気の低い帯に寄ります。${COMMON_NOTE}`,
     labelPrefix: "最低人気 ",
@@ -682,10 +682,10 @@ const GAP_LABELS: Readonly<Record<GapKey, string>> = {
 const GAP_SECTION = {
   heading: "単勝人気と複勝順位のずれ",
   description:
-    `買い目を、構成馬ごとの「確定時の単勝人気 − 分析時の複勝オッズ下限の順位」で分けています。差が ${WIN_PLACE_GAP_MIN} 以上の馬を含む買い目は「単勝は人気薄なのに複勝は売れている」、` +
-    `差が −${WIN_PLACE_GAP_MIN} 以下(複勝は人気薄・単勝は売れている)の馬を含む買い目は逆向き、両方の向きの馬を含めば「両方」です。モデルが、単複の人気がずれた馬を当てられているかを見ます。${FINAL_BASIS_WARNING}。` +
+    `買い目を構成馬ごとの「確定時の単勝人気 − 分析時の複勝オッズ下限の順位」で分けています。差が ${WIN_PLACE_GAP_MIN} 以上の馬を含む買い目は「単勝は人気薄なのに複勝は売れている」、` +
+    `差が −${WIN_PLACE_GAP_MIN} 以下(複勝は人気薄・単勝は売れている)の馬を含む買い目は逆向き、両方の向きの馬を含めば「両方」です。モデルが単複の人気のずれた馬を当てられているかを見ます。${FINAL_BASIS_WARNING}。` +
     "券種は混ぜて集計しています(枠連は除く)。",
-  note: `区切りの ${WIN_PLACE_GAP_MIN} は、根拠のない置き値です。券種を混ぜているので、回収率より的中数の比のほうが券種の違いに左右されません。${COMMON_NOTE}`,
+  note: `区切りの ${WIN_PLACE_GAP_MIN} は、仮に置いた値で根拠はありません。券種を混ぜているので、回収率より的中数の比のほうが券種の違いに左右されません。${COMMON_NOTE}`,
 };
 
 /** 集計を、画面に渡す節(複勝 → 単勝 → ワイド → 組合せ → 単複のずれ)に組み立てる。ずれの行が無ければその節は出さない。 */
@@ -697,7 +697,7 @@ export function renderPopularitySections(stats: PopularityStats): BreakdownSecti
       rows.push({ label: "人気不明", cells: statCells(group.unknown) });
     }
     if (group.excluded !== null && group.excluded.bets > 0) {
-      rows.push({ label: "枠連(馬の人気に直せないため対象外)", cells: [{ name: "件数(レース)", value: `${group.excluded.bets}点` }] });
+      rows.push({ label: "枠連(馬の人気に直せないため対象外)", cells: [{ name: "点数(レース数)", value: `${group.excluded.bets}点` }] });
     }
     return { heading: text.heading, description: text.description, note: text.note, rows };
   });
@@ -748,7 +748,7 @@ export const CONDITION_MERGE_MIN_RACES = 5;
 
 const FIELD_BAND_LABELS: readonly string[] = ["〜8頭", "9〜12頭", "13〜15頭", "16頭〜"];
 const FIELD_UNKNOWN_LABEL = "頭数不明";
-const OTHER_VENUES_LABEL = `その他の場(${CONDITION_MERGE_MIN_RACES}レース未満)`;
+const OTHER_VENUES_LABEL = `その他の競馬場(${CONDITION_MERGE_MIN_RACES}レース未満)`;
 
 /** 頭数帯の添字: 8 頭以下 → 0、9〜12 → 1、13〜15 → 2、16 以上 → 3。 */
 export function fieldSizeBandIndex(horses: number): number {
@@ -816,7 +816,7 @@ function venueLabelOf(raceId: string): string {
   try {
     return venueNameFromRaceId(raceId);
   } catch {
-    return "場不明";
+    return "競馬場不明";
   }
 }
 
@@ -868,7 +868,7 @@ function finalizeConditions(races: readonly BreakdownRacePart[]): ConditionStats
     fieldRows.push(row(FIELD_UNKNOWN_LABEL, fieldUnknown));
   }
   const kindRows = (["central", "nar"] as const).flatMap((k) => (kind[k].length > 0 ? [row(k === "central" ? "中央" : "地方", kind[k])] : []));
-  /** 軸の行: 見出しの並びの順で、レースのある行だけ(『不明』は並びの最後)。 */
+  /** 軸の行: 見出しの並びの順で、レースのある行だけ(「不明」は並びの最後)。 */
   const axisRows = (axis: AxisKey, order: readonly string[]): ConditionRow[] =>
     order.flatMap((label) => {
       const rs = axisRaces[axis].get(label);
@@ -905,10 +905,10 @@ export function buildConditionStats(
   return finalizeConditions(scopedRaces(buildBreakdownParts(events, new Map(), lookups, facts), "all"));
 }
 
-/** 条件の行の項目。`withDiff` が偽(全体の行)なら『全体との差』と『注意』は出さない。 */
+/** 条件の行の項目。`withDiff` が偽(全体の行)なら「全体との差」と「注意」は出さない。 */
 function conditionCells(r: Pick<ConditionRow, "races" | "bets" | "hitRaces" | "hitRate" | "hitInterval" | "recovery" | "recoveryInterval"> & { readonly diffFromAll?: number | null }, withDiff: boolean): BreakdownCell[] {
   const cells: BreakdownCell[] = [
-    { name: "レース数(点)", value: `${r.races}R(${r.bets}点)` },
+    { name: "レース数(点数)", value: `${r.races}R(${r.bets}点)` },
     { name: "的中レース率", value: r.hitRate === null ? "-" : `${(r.hitRate * 100).toFixed(1)}%${r.hitInterval === null ? "" : `(${percentRange(r.hitInterval)})`}` },
     { name: "回収率", value: r.recovery === null ? "-" : `${formatRecoveryPercent(r.recovery)}${r.recoveryInterval === null ? "" : `(${percentRange(r.recoveryInterval)})`}` },
   ];
@@ -923,10 +923,10 @@ function conditionCells(r: Pick<ConditionRow, "races" | "bets" | "hitRaces" | "h
 }
 
 const CONDITION_DESCRIPTION =
-  "配分ベースの買い目のあったレースを、条件ごとに分けて集計します。的中レースは、提案した買い目が 1点でも的中したレースです(返還は的中に数えません)。" +
+  "配分ベースの買い目のあったレースを条件ごとに分けて集計します。的中レースは、提案した買い目が 1点でも的中したレースです(返還は的中に数えません)。" +
   "回収率は、そのレースの確定払戻 ÷ 賭け金の合計です。どの条件で当たりにくいか・回収率が悪いかを見て、見送りの判断の材料にします。";
 const CONDITION_NOTE =
-  `的中レース率の区間は Wilson 区間(95%)で、レースが互いに独立であることを仮定した目安です。回収率の区間は、レース単位の再標本(${BREAKDOWN_BOOTSTRAP_ITERATIONS}回)で求めた目安で、件数が少ないと実際より狭く出ます。` +
+  `的中レース率の区間は Wilson 区間(95%)で、レースが互いに独立であることを仮定した目安です。回収率の区間は、レースを単位に抽出し直す方法(${BREAKDOWN_BOOTSTRAP_ITERATIONS}回)で求めた目安で、件数が少ないと実際より狭く出ます。` +
   `区間は行ごとの 95% なので、行が多いと偶然外れる行が出ます。「参考」は ${BREAKDOWN_REFERENCE_MIN_RACES} レース未満の行です。` +
   "悪い条件を探して、同じ記録で選ぶと、その条件で見送った効果は実際より良く見えます(選んだ条件は偶然悪かっただけかもしれません)。見送りを試算するときは、条件を選ぶ期間と効果を確かめる期間を分けてください。";
 
@@ -936,44 +936,44 @@ const CONDITION_HEADINGS: Readonly<Record<ConditionKey, string>> = {
   field: "条件ごとの的中率と回収率(頭数)",
   distance: "条件ごとの的中率と回収率(距離帯)",
   track: "条件ごとの的中率と回収率(馬場)",
-  surface: "条件ごとの的中率と回収率(芝ダ)",
+  surface: "条件ごとの的中率と回収率(芝・ダート)",
   class: "条件ごとの的中率と回収率(クラス)",
 };
 
 /**
  * 距離帯・馬場・芝ダ・クラスの節の文言(Issue #389)。上の既存 3 節の長い説明・注記を繰り返さず、軸ごとの定義と固有の注意だけを書く
- * (区間・『参考』の見方は『上の節と同じ』)。画面の重さを抑えるため短く保つ(試験が上限を固定している)。
+ * (区間・「参考」の見方は「上の節と同じ」)。画面の重さを抑えるため短く保つ(試験が上限を固定している)。
  */
 const AXIS_SECTION_TEXT: Readonly<Record<AxisKey, { readonly description: string; readonly note: string }>> = {
   distance: {
-    description: "距離(芝・ダート共通)で分けます。区切りは 1400m・1800m・2200m(置き値)。障害は距離でなく『障害』の行、読めなかったレースは『不明』です。",
-    note: "区間と『参考』の見方は上の節と同じです。",
+    description: "距離(芝・ダート共通)で分けます。区切りは 1400m・1800m・2200m(仮に置いた値)。障害レースは距離で分けず「障害」の行にまとめ、読み取れなかったレースは「不明」にします。",
+    note: "区間と「参考」の見方は上の節と同じです。",
   },
   track: {
-    description: "分析時点の馬場状態(良・稍重・重・不良)で分けます。未発表のレースと読めなかったレースは『未発表・不明』です。",
-    note: "分析時点の値で、その後の馬場の変化は反映しません。区間と『参考』の見方は上の節と同じです。",
+    description: "分析時点の馬場状態(良・稍重・重・不良)で分けます。未発表のレースと読めなかったレースは「未発表・不明」です。",
+    note: "分析時点の値で、その後の馬場の変化は反映しません。区間と「参考」の見方は上の節と同じです。",
   },
   surface: {
-    description: "芝・ダート・障害で分けます。読めなかったレースは『不明』です。",
-    note: "区間と『参考』の見方は上の節と同じです。",
+    description: "芝・ダート・障害で分けます。読めなかったレースは「不明」です。",
+    note: "区間と「参考」の見方は上の節と同じです。",
   },
   class: {
-    description: "出馬表・結果ページのクラスで分けます。地方は表記がばらばらなので『地方(対象外)』の 1 行にまとめました。",
-    note: "『オープン』は重賞・リステッドを含みます。『不明』はクラスを読めていないレース(補完中を含む)です。区間と『参考』は上の節と同じです。",
+    description: "出馬表・結果ページのクラスで分けます。地方は表記がばらばらなので「地方(対象外)」の 1 行にまとめました。",
+    note: "「オープン」は重賞・リステッドを含みます。「不明」はクラスを読み取れていないレース(後から補っている最中のものを含む)です。区間と「参考」は上の節と同じです。",
   },
 };
 
-/** 軸ごとの『不明』の行の見出し(分類できたレースがあるかの判定に使う)。 */
+/** 軸ごとの「不明」の行の見出し(分類できたレースがあるかの判定に使う)。 */
 const AXIS_UNKNOWN_LABEL: Readonly<Record<AxisKey, readonly string[]>> = { distance: ["不明"], track: ["未発表・不明"], surface: ["不明"], class: ["不明", "地方(対象外)"] };
 
 const isAxisKey = (key: ConditionKey): key is AxisKey => (AXIS_KEYS as readonly string[]).includes(key);
 
-/** 軸の行に、『不明』以外の行(分類できたレース)があるか。クラスは『地方(対象外)』も分類できたことに数えない(中央のレースが 1 つも分類できないときは節を出さない)。 */
+/** 軸の行に、「不明」以外の行(分類できたレース)があるか。クラスは「地方(対象外)」も分類できたことに数えない(中央のレースが 1 つも分類できないときは節を出さない)。 */
 const hasClassifiedRow = (axis: AxisKey, rows: readonly ConditionRow[]): boolean => rows.some((r) => !AXIS_UNKNOWN_LABEL[axis].includes(r.label));
 
 /**
  * 条件別の集計を、画面に渡す節に組み立てる。開催区分の節は全体の区分でだけ出す(中央のみ・地方のみでは行が 1 つになる)。条件の行が無い節は出さない。
- * 距離帯・馬場・芝ダ・クラスは、『不明』以外の行(分類できたレース)が 1 つも無い節も出さない(Issue #389。クラスは『地方(対象外)』も数えない=中央のレースが 1 つも分類できなければ出さない。地方のみの区分では出ない)。
+ * 距離帯・馬場・芝ダ・クラスは、「不明」以外の行(分類できたレース)が 1 つも無い節も出さない(Issue #389。クラスは「地方(対象外)」も数えない=中央のレースが 1 つも分類できなければ出さない。地方のみの区分では出ない)。
  */
 export function renderConditionSections(stats: ConditionStats, venue: VerifyVenueFilter): BreakdownSection[] {
   const overallRow: BreakdownRow = { label: "全体", cells: conditionCells(stats.overall, false) };
@@ -1038,7 +1038,7 @@ export function finalizeVerifyBreakdowns(part: BreakdownPart): Record<VerifyVenu
 
 /**
  * 人気帯の内訳を、区分(all・central・nar)ごとに作る。全分析を 1 つの部分にして確定する(部分の作り方・合わせ方は {@link buildVerifyBreakdownParts}・{@link mergeBreakdownParts}・{@link finalizeVerifyBreakdowns})。
- * 判定できた買い目が 1 つも無い区分は null。`betRows` は全件の読みの買い目の行(odds・ev を持つ)。`facts` は分析 id → 条件の索引(省略は全レースが各軸の『不明』〈クラスは地方が『地方(対象外)』〉= 距離帯・馬場・芝ダ・クラスの節は出ない)。
+ * 判定できた買い目が 1 つも無い区分は null。`betRows` は全件の読みの買い目の行(odds・ev を持つ)。`facts` は分析 id → 条件の索引(省略は全レースが各軸の「不明」〈クラスは地方が「地方(対象外)」〉= 距離帯・馬場・芝ダ・クラスの節は出ない)。
  */
 export function computeVerifyBreakdowns(
   source: VerifyDataSource,

@@ -88,22 +88,22 @@ describe("全体との差の表示(条件ごとの的中率と回収率)", () =>
     expect(diff).not.toBe(0);
     expect(conditionDiffCell(diff)).toBe(expected);
   });
-  it("差が無い(null)ときは『-』", () => {
+  it("差が無い(null)ときは「-」", () => {
     expect(conditionDiffCell(null)).toBe("-");
   });
 });
 
 describe("内訳の説明文(Issue #445 G-1)", () => {
   const gapSection = () => renderPopularitySections({ groups: [], gap: [{ key: "small", stat: bandWithGap(0.1) }] })[0]!;
-  it("ずれの節: 逆向きの馬は『差が −4 以下』と書く(『4 以下の負の馬』という読み違えやすい書き方をしない)", () => {
+  it("ずれの節: 逆向きの馬は「差が −4 以下」と書く(「4 以下の負の馬」という読み違えやすい書き方をしない)", () => {
     expect(WIN_PLACE_GAP_MIN).toBe(4);
     const d = gapSection().description;
     expect(d).toContain("差が −4 以下");
     expect(d).not.toContain("以下の負の馬");
   });
-  it("注記: 期待値は ev のある買い目・回収率は全買い目が母集団であることと、返還は期待値に入るが予想した的中数に入らないことを述べる", () => {
+  it("注記: 期待値は期待値のある買い目だけ・回収率はすべての買い目が対象で、対象の範囲が違うことと、返還は期待値に入るが予想した的中数に入らないことを述べる", () => {
     const n = gapSection().note;
-    expect(n).toContain("予想した期待値は ev のある買い目、実際の回収率は全買い目が対象");
+    expect(n).toContain("予想した期待値は期待値のある買い目だけ、実際の回収率はすべての買い目が対象なので、対象の範囲が違います");
     expect(n).toContain("返還は期待値には入りますが、予想した的中数には入りません");
   });
   it("注記は人気帯の節(複勝)にも付く", () => {
@@ -112,5 +112,25 @@ describe("内訳の説明文(Issue #445 G-1)", () => {
       gap: [],
     })[0]!;
     expect(place.note).toContain("返還は期待値には入りますが、予想した的中数には入りません");
+  });
+});
+
+describe("Issue #841: 内訳の文言(統計・内部の用語を出さない)", () => {
+  const gapSection = () => renderPopularitySections({ groups: [], gap: [{ key: "small", stat: bandWithGap(0.1) }] })[0]!;
+  it("注記に「再標本」「ev」「母集団」「賭け金加重」「置き値」を出さない。区間は「レースを単位に抽出し直す方法」", () => {
+    const n = gapSection().note;
+    expect(n).toContain("95%区間は、レースを単位に抽出し直す方法(");
+    for (const w of ["再標本", "母集団", "置き値"]) expect(n, w).not.toContain(w);
+    expect(n).not.toMatch(/(^|[^A-Za-z])ev([^A-Za-z]|$)/);
+    expect(n).toContain("区切りの 4 は、仮に置いた値で根拠はありません。");
+  });
+  it("説明に「賭け金加重」を出さず「賭け金で重み付け」と書く(賭け金の加重平均。Σ stake×ev ÷ Σ stake)", () => {
+    const place = renderPopularitySections({
+      groups: [{ key: "place", basis: "analysis", bands: [bandWithGap(0.1), bandWithGap(0.1), bandWithGap(0.1), bandWithGap(0.1)], unknown: bandWithGap(0.1), excluded: null }],
+      gap: [],
+    })[0]!;
+    expect(place.description).toContain("提案時の期待値(賭け金で重み付け)");
+    expect(place.description).not.toContain("賭け金加重");
+    expect(place.description).toContain("買い目の馬を分析時の複勝オッズ下限の順位(人気)で分けています。");
   });
 });

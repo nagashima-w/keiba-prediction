@@ -68,7 +68,7 @@ describe("日報がある日", () => {
     expect(none.summary).toBeNull();
     const raw = buildReportModel(input({ detail: { kind: "ready", report: report({ narrative: null, narrativeRaw: "生の文章です" }), job: null } })).body!;
     expect(raw.raw).toBe("生の文章です");
-    expect(raw.textNote).toContain("構造として読めなかった");
+    expect(raw.textNote).toContain("決まった形式で読み取れなかった");
   });
 
   it("券種別: 既知の券種は決まった順(単勝・複勝・ワイド…)、未知の券種はキーのまま末尾に出す。賭けの無い券種は出さない", () => {
@@ -136,7 +136,7 @@ describe("日報が無い日", () => {
   it("案内は事実に合う: 分析したレースが無い日は作られない旨を書き、『分析と結果が揃うと自動で作られる』と無条件には言わない(R1)", () => {
     const text = buildReportModel(input({ detail: { kind: "ready", report: null, job: null } })).notice!.text;
     expect(text).toContain("分析したレースが無い日は作られません");
-    expect(text).toContain("分析したレースがあれば");
+    expect(text).toContain("分析したレースがある日は");
     expect(text).not.toContain("その日の分析と結果が揃うと自動で作られます");
   });
 
@@ -204,7 +204,7 @@ describe("日報が無い日", () => {
     expect(idle.notice!.text).toContain("まだありません");
     expect(idle.create).not.toBeNull();
     // 作成中の自動更新を止めたあとは、止めた旨の案内が優先される
-    expect(buildReportModel(input({ detail: { kind: "ready", report: null, job: null, jobUnavailable: true }, run: { kind: "requested" }, pollStopped: true })).notice!.text).toContain("自動更新を止めました");
+    expect(buildReportModel(input({ detail: { kind: "ready", report: null, job: null, jobUnavailable: true }, run: { kind: "requested" }, pollStopped: true })).notice!.text).toContain("自動確認を止めました");
   });
 
   it("作成に失敗(job が failed)は失敗の案内と、もう一度作るボタン", () => {
@@ -224,7 +224,7 @@ describe("日報が無い日", () => {
 
   it("自動更新を止めたあとの『作成中』は、更新ボタンで確認できる旨に変える", () => {
     const m = buildReportModel(input({ detail: { kind: "ready", report: null, job: { phase: "gather", status: "running", attempts: 0 } }, pollStopped: true }));
-    expect(m.notice!.text).toContain("自動更新を止めました");
+    expect(m.notice!.text).toContain("自動確認を止めました");
   });
 });
 
@@ -362,14 +362,14 @@ describe("Issue #246 項目 6: watching(running を見て確認を続けてい�
     // 取れている(jobUnavailable でない)なら、watching でも『まだありません』の通常の案内(文言を固定する。『依頼しました』など別の案内に化けない)とボタン
     expect(ok.notice).toEqual({
       tone: "info",
-      text: "この日の日報はまだありません。その日に分析したレースがあれば、分析と結果が揃ったあとに自動で作られます(分析したレースが無い日は作られません)。すぐに作るときは、下のボタンで依頼できます。",
+      text: "この日の日報はまだありません。分析したレースがある日は、分析と結果がそろったあとに自動で作られます(分析したレースが無い日は作られません)。すぐに作るときは、下のボタンで依頼できます。",
     });
     expect(ok.create).toMatchObject({ label: "この日の日報を作る", disabled: false });
   });
 
   it("watching で止めたあとは、止めた旨の案内が優先される", () => {
     const m = buildReportModel(input({ detail: { kind: "ready", report: null, job: null, jobUnavailable: true }, watching: true, pollStopped: true }));
-    expect(m.notice!.text).toContain("自動更新を止めました");
+    expect(m.notice!.text).toContain("自動確認を止めました");
   });
 });
 

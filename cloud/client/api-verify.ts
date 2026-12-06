@@ -89,7 +89,7 @@ export interface VerifyReportView {
     readonly actualPayoutCount: number;
     readonly approximatePayoutCount: number;
   };
-  /** 推定確率帯ごとのキャリブレーション(補正後〈AI〉の確率で分けたもの。core の帯と同じ順)。 */
+  /** 推定確率帯ごとのキャリブレーション(補正後〈LLM〉の確率で分けたもの。core の帯と同じ順)。 */
   readonly calibration: readonly CalibrationBinView[];
   /** 補正前(統計モデルの事前確率 prior)で分けたキャリブレーション(Issue #254。`calibration` と同じ帯数・同じ順)。 */
   readonly priorCalibration: readonly CalibrationBinView[];
@@ -478,7 +478,7 @@ export function verifyFetchFailureMessage(failure: ApiFailure, canRefresh = true
       case "bad-request":
       case "not-found":
       case "unexpected":
-        return `検証の応答が想定外でした${failure.kind === "unexpected" ? `(HTTP ${failure.httpStatus})` : ""}。少し待ってから、ページを再読み込みしてください。`;
+        return `検証の取得で想定外の応答が返りました${failure.kind === "unexpected" ? `(HTTP ${failure.httpStatus})` : ""}。少し待ってから、ページを再読み込みしてください。`;
     }
   }
   switch (failure.kind) {
@@ -493,6 +493,6 @@ export function verifyFetchFailureMessage(failure: ApiFailure, canRefresh = true
     case "bad-request":
     case "not-found":
     case "unexpected":
-      return `検証の応答が想定外でした${failure.kind === "unexpected" ? `(HTTP ${failure.httpStatus})` : ""}。少し待ってから「更新」を押してください。`;
+      return `検証の取得で想定外の応答が返りました${failure.kind === "unexpected" ? `(HTTP ${failure.httpStatus})` : ""}。少し待ってから「更新」を押してください。`;
   }
 }

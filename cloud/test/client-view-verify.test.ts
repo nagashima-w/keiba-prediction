@@ -80,23 +80,23 @@ describe("検証画面の VNode", () => {
     expect(text).toContain("5,200円");
     expect(text).toContain("4,994円");
     expect(text).toContain("96.0%");
-    expect(text).toContain("払戻内訳: 実配当 20件 / 近似 1件");
+    expect(text).toContain("払戻の内訳: 実配当 20件 / 近似 1件");
     const rows = byClass(t, "verify-rows")[0]!;
     expect(findAll(rows, (n) => n.tag === "li")).toHaveLength(6);
     expect(textOf(rows)).toContain("リーク疑い(発走後に分析・先読み未遮断)のため除外");
     expect(text).toContain("該当レースを分析し直すと");
   });
 
-  it("配分ベース: 4 タイル・券種 8 行・判定不能 8 行・母集団 4 行・未知の券種の注記", () => {
+  it("配分ベース: 4 タイル・券種 8 行・判定不能 8 行・分析の内訳 4 行・未知の券種の注記", () => {
     const t = tree();
     const text = textOf(t);
     expect(text).toContain("配分ベースの回収率");
     expect(text).toContain("123,456円");
     const lists = byClass(t, "verify-rows");
-    // 累積の内訳 6 + 券種 8 + 判定不能 8 + 母集団 4
+    // 累積の内訳 6 + 券種 8 + 判定不能 8 + 分析の内訳 4
     expect(lists.map((l) => findAll(l, (n) => n.tag === "li").length)).toEqual([6, 8, 8, 4]);
     expect(text).toContain("判定不能(集計対象外)");
-    expect(text).toContain("母集団");
+    expect(text).toContain("分析の内訳");
     expect(text).toContain("未対応の券種コード(x)");
   });
 
@@ -114,14 +114,14 @@ describe("検証画面の VNode", () => {
     const withFlat: VerifyOutcome = { ...READY, report: { ...REPORT, proposedBet: { ...REPORT.proposedBet, overall: summary({ betCount: 300, totalStake: 123456, unjudgedCount: 4, flatStake: 30000, flatReturn: 29490, flatRecoveryRate: 0.983 }) } } };
     const t = tree({ load: { kind: "ready", outcome: withFlat } });
     // 説明文にも「同じ買い目に一律 100 円」の語があるので、行の文(「なら」以降の値まで)で確かめる
-    expect(textOf(t)).toContain("同じ買い目に一律 100 円なら 回収率 98.3%(投資額 30,000円 / 回収額 29,490円)");
+    expect(textOf(t)).toContain("同じ買い目に一律 100 円なら回収率 98.3%(賭け金 30,000円・払戻 29,490円)");
     expect(byClass(t, "verify-rows").map((l) => findAll(l, (n) => n.tag === "li").length)).toEqual([6, 8, 8, 4]);
   });
 
   it("補正方向×結果・キャリブレーション・印別的中率(Issue #220): 見出しと、行(ul)で組む。表は使わない", () => {
     const t = tree();
     const text = textOf(t);
-    for (const heading of ["補正方向×結果", "キャリブレーション(推定確率帯ごとの実複勝率・過信バイアス)", "印別的中率"]) {
+    for (const heading of ["補正方向×結果", "キャリブレーション(予測した確率の帯ごとの実複勝率と、過信の傾向)", "印別的中率"]) {
       expect(text).toContain(heading);
     }
     const lists = byClass(t, "verify-stats");
@@ -144,7 +144,7 @@ describe("検証画面の VNode", () => {
     expect(cards).toHaveLength(2);
     expect(textOf(t)).toContain("プロンプト版別比較");
     expect(textOf(t)).toContain("全体の集計です");
-    expect(textOf(t)).not.toContain("「版不明」は版記録導入前の旧データ"); // 版不明は過去の版のページ
+    expect(textOf(t)).not.toContain("「版不明」には、版を記録する前の古いデータ"); // 版不明は過去の版のページ
     expect(cards.map((c) => textOf(byClass(c, "verify-version-title")[0]!))).toEqual(["2026-10-09.2", "2026-10-09.2-clip015"]);
     expect(textOf(byClass(cards[0]!, "verify-version-instructions")[0]!)).toBe(`追加指示: ${LONG_INSTRUCTION.slice(0, 30)}… / なし`);
     for (const c of cards) {
@@ -159,7 +159,7 @@ describe("検証画面の VNode", () => {
     }
     // 版別の位置: 配分ベースの回収率の後、補正方向×結果の前(exe の並び)
     const text = textOf(t);
-    const order = ["累積回収率", "配分ベースの回収率", "プロンプト版別比較", "補正方向×結果", "キャリブレーション(推定確率帯", "印別的中率"].map((h) => text.indexOf(h));
+    const order = ["累積回収率", "配分ベースの回収率", "プロンプト版別比較", "補正方向×結果", "キャリブレーション(予測した確率の帯", "印別的中率"].map((h) => text.indexOf(h));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -182,12 +182,12 @@ describe("検証画面の VNode", () => {
   it("Issue #271: 閉じた版にも Brier の 1 行を出し(値が求まらない方は -)、開いた版は補正後・補正前の 2 つの表(それぞれ 20 帯)を見出し付きで続けて出す", () => {
     const closed = byClass(tree(), "verify-version");
     expect(closed.map((c) => textOf(byClass(c, "verify-version-quality")[0]!))).toEqual([
-      "Brier 補正前 0.1661 / 補正後 0.1655(395頭・80レース)",
-      "Brier 補正前 - / 補正後 -(0頭・40レース)",
+      "予測のずれ(Brier) 補正前 0.1661 / 補正後 0.1655(395頭・80レース)",
+      "予測のずれ(Brier) 補正前 - / 補正後 -(0頭・40レース)",
     ]);
     expect(closed.every((c) => byClass(c, "verify-version-table-label").length === 0)).toBe(true);
     const [first, second] = byClass(tree({ expandedVersions: ["v:2026-10-09.2"] }), "verify-version");
-    expect(byClass(first!, "verify-version-table-label").map(textOf)).toEqual(["補正後(AI)", "補正前(統計)"]);
+    expect(byClass(first!, "verify-version-table-label").map(textOf)).toEqual(["補正後(LLM)", "補正前(統計)"]);
     const tables = byClass(first!, "verify-stats");
     expect(tables).toHaveLength(2);
     for (const table of tables) {
@@ -229,14 +229,14 @@ describe("検証画面の VNode", () => {
     expect(byClass(t, "verify-stats")).toHaveLength(2); // 補正方向・印別。キャリブレーションの行は無い
   });
 
-  it("Issue #254: 対応表の見出しの下に 補正後(AI)・補正前(統計) の切替(ボタン 2 つ。今のほうが aria-pressed=true)。押すと対象とともにアクションが呼ばれる", () => {
+  it("Issue #254: 対応表の見出しの下に 補正後(LLM)・補正前(統計) の切替(ボタン 2 つ。今のほうが aria-pressed=true)。押すと対象とともにアクションが呼ばれる", () => {
     const calls: string[] = [];
     const actions: ViewActions = { ...noopActions, onVerifyCalibrationTarget: (target) => calls.push(target) };
     const t = tree({}, actions);
     const group = byClass(t, "verify-targets")[0]!;
     expect(group.attrs?.["role"]).toBe("group");
     const buttons = byClass(group, "verify-target");
-    expect(buttons.map(textOf)).toEqual(["補正後(AI)", "補正前(統計)"]);
+    expect(buttons.map(textOf)).toEqual(["補正後(LLM)", "補正前(統計)"]);
     expect(buttons.map((b) => b.attrs?.["aria-pressed"])).toEqual(["true", "false"]);
     expect(buttons.every((b) => b.tag === "button")).toBe(true);
     for (const b of buttons) b.on?.click?.();
@@ -248,7 +248,7 @@ describe("検証画面の VNode", () => {
     expect(byClass(t, "verify-targets")).toHaveLength(1);
     // 見出し → 説明 → 切替 → 行 の順
     const text = textOf(t);
-    expect(text.indexOf("キャリブレーション(推定確率帯ごとの実複勝率・過信バイアス)")).toBeLessThan(text.indexOf("補正後(AI)"));
+    expect(text.indexOf("キャリブレーション(予測した確率の帯ごとの実複勝率と、過信の傾向)")).toBeLessThan(text.indexOf("補正後(LLM)"));
     expect(() => mountAll(t)).not.toThrow();
     expect(() => mountAll(p)).not.toThrow();
   });
@@ -274,7 +274,7 @@ describe("検証画面の VNode", () => {
   it("集計時点・発走時刻の欠落の注記を出す。集計が出せない間は集計を出さず、理由だけを出す", () => {
     const text = textOf(tree());
     expect(text).toContain("集計時点: 2026-10-10 12:00(JST)");
-    expect(text).toContain("発走時刻を確認できなかった旧い分析が 5件");
+    expect(text).toContain("発走時刻を確認できなかった古い分析が 5件");
     const prep = tree({ load: { kind: "ready", outcome: { kind: "preparing", remaining: 321, blocked: null, resumeAt: null } } });
     expect(textOf(prep)).toContain("321件");
     expect(textOf(prep)).not.toContain("累積回収率");
@@ -350,7 +350,7 @@ describe("Issue #481: 版別比較の VNode(いまの版のページと過去の
     expect(back[0]!.attrs?.["href"]).toBe("#verify");
     expect(textOf(back[0]!)).toBe("検証へ戻る");
     expect(byClass(t, "verify-version").map((c) => textOf(byClass(c, "verify-version-title")[0]!))).toEqual(["版不明"]);
-    expect(textOf(t)).toContain("「版不明」は版記録導入前の旧データ");
+    expect(textOf(t)).toContain("「版不明」には、版を記録する前の古いデータ");
     expect(byClass(t, "verify-venue")).toHaveLength(0);
     expect(byClass(t, "verify-versions-link")).toHaveLength(0);
     expect(byClass(t, "verify-tiles")).toHaveLength(1); // 版不明のカードのタイルだけ(全体の累積・配分のタイルは出ない)
@@ -455,7 +455,7 @@ describe("Issue #352: 締切直前の再計算との比較の VNode", () => {
       expect(findAll(t, (n) => n.tag === "table")).toHaveLength(0);
       const section = byClass(t, "verify-close-stats")[0]!;
       const rows = byClass(section, "verify-stat");
-      expect(rows.map((r) => textOf(byClass(r, "verify-stat-label")[0]!))).toEqual(["5分前", "直前(発走2分前・暫定)"]);
+      expect(rows.map((r) => textOf(byClass(r, "verify-stat-label")[0]!))).toEqual(["発走5分前", "直前(発走2分前・暫定)"]);
       expect(textOf(rows[0]!)).toContain("12/15件");
       expect(textOf(rows[0]!)).toContain("参考(件数が少ない)");
       expect(textOf(rows[1]!)).not.toContain("参考");
@@ -499,5 +499,13 @@ describe("Issue #384: 人気帯ごとの期待値と回収率の VNode", () => {
 
   it("許可リスト(dom.ts)の範囲で組める", () => {
     mountAll(withBreakdown());
+  });
+});
+
+describe("Issue #841: 検証画面の操作部品の名前(スクリーンリーダーが読む語)", () => {
+  it("区分の絞り込みは「検証の中央・地方の絞り込み」、キャリブレーションの対象は「キャリブレーションの対象(補正前・補正後)」", () => {
+    const t = tree();
+    expect(byClass(t, "verify-venues")[0]!.attrs?.["aria-label"]).toBe("検証の中央・地方の絞り込み");
+    expect(byClass(t, "verify-targets")[0]!.attrs?.["aria-label"]).toBe("キャリブレーションの対象(補正前・補正後)");
   });
 });
