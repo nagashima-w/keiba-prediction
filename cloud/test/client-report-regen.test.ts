@@ -367,7 +367,7 @@ describe("モデル(buildReportModel): 作り直しの文言と、作成のボ�
     const m = buildReportModel(await base({ regen: { kind: "requested", since: FIRST_AT }, pollStopped: true }));
     expect(m.notice!.tone).toBe("wait");
     expect(m.notice!.text).not.toBe(REGEN_REQUESTED_NOTICE);
-    expect(m.notice!.text).toContain("自動更新を止めました");
+    expect(m.notice!.text).toContain("自動確認を止めました");
   });
 
   it("日報が無い日の失敗した通常のジョブは、作り直しの失敗の文言にならない(従来どおり)", async () => {

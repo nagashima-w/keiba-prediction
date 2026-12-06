@@ -1204,7 +1204,7 @@ describe("Issue #384: 人気帯ごとの期待値と回収率(breakdown)", () =>
     const labelsOf = (heading: string): string[] => res.breakdown!.find((s) => s.heading === heading)!.rows.map((r) => r.label);
     expect(labelsOf("条件ごとの的中率と回収率(距離帯)")).toEqual(["全体", "1401〜1800m"]);
     expect(labelsOf("条件ごとの的中率と回収率(馬場)")).toEqual(["全体", "稍重"]);
-    expect(labelsOf("条件ごとの的中率と回収率(芝ダ)")).toEqual(["全体", "芝"]);
+    expect(labelsOf("条件ごとの的中率と回収率(芝・ダート)")).toEqual(["全体", "芝"]);
     expect(res.breakdown).toHaveLength(10); // 中央のみ: 人気帯 5 + 競馬場・頭数 2 + 新 3
     const b = setup();
     b.store.state.rows = withBets(); // 条件の列を持たない行

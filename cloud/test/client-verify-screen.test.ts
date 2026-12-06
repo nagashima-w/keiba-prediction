@@ -363,7 +363,7 @@ describe("版別キャリブレーションの開閉(Issue #220)", () => {
   });
 });
 
-describe("対応表の対象の切替(補正後〈AI〉/補正前〈統計〉。Issue #254)", () => {
+describe("対応表の対象の切替(補正後〈LLM〉/補正前〈統計〉。Issue #254)", () => {
   const current = (h: Harness) => h.screen.model().calibration?.targets.find((t) => t.current)?.target;
   const counts = (h: Harness) => h.screen.model().calibration?.rows.map((r) => r.cells[0]?.value);
 

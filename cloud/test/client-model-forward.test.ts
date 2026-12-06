@@ -168,7 +168,7 @@ describe("節の表示(buildForwardView・forwardNodes)", () => {
 
   it("ci が null で開催日数が足りないとき、区間が無いことと、あと何日かの条件(10 日・いま 12→例では 4 日)を文で言う", () => {
     const t = viewText(ready({ summary: sum({ days: 4, R: { value: 1.2, ci: null, level: 0.95 }, dLL5: { value: 0.01, n: 3, ci: null, level: 0.95 } }) }));
-    expect(t).toContain("信頼系列は開催日が 10 日に届いてから出ます(いま 4 日)");
+    expect(t).toContain("信頼系列は、開催日数が 10 日に届いてから出ます(いま 4 日)");
     expect(t).toContain("120.0%");
     expect(t).not.toContain("[");
   });
@@ -180,7 +180,7 @@ describe("節の表示(buildForwardView・forwardNodes)", () => {
   });
 
   it("unread > 0 の文。0 なら出さない", () => {
-    expect(viewText(ready({ summary: sum({ unread: 7 }) }))).toContain("結果の読み込みが途中です(7 レース)。開き直すと進みます");
+    expect(viewText(ready({ summary: sum({ unread: 7 }) }))).toContain("結果の読み込みが途中です(7 レース)。画面を開き直すと続きを読み込みます。");
     expect(viewText(ready())).not.toContain("読み込みが途中");
   });
 
@@ -203,20 +203,20 @@ describe("節の表示(buildForwardView・forwardNodes)", () => {
     expect(viewText(ready())).toContain(FORWARD_NOTE);
   });
 
-  it("races が読めないとき一覧は「読めません」と言い、summary の節は残る。races が空なら「まだありません」", () => {
+  it("races が読めないとき一覧は「取得できませんでした」と言い、summary の節は残る。races が空なら「まだありません」", () => {
     const t = viewText(ready({ races: { kind: "unavailable", reason: "timeout" } }));
-    expect(t).toContain("レースの一覧は読めませんでした");
+    expect(t).toContain("レースの一覧を取得できませんでした");
     expect(t).toContain("385.5%");
     expect(viewText(ready({ races: { kind: "ok", data: [] } }))).toContain("まだレースはありません");
   });
 
   it("summary が読めないときは全体を「読めません」にする(固定の文。種類名で言い分ける)", () => {
     const t = viewText(ready({ summary: { kind: "unavailable", reason: "no_binding" } }));
-    expect(t).toContain("読めません");
+    expect(t).toContain("新モデルの記録を取得できませんでした");
     expect(t).not.toContain("385.5%");
     expect(t).not.toContain("東京"); // 累計が無いのに一覧だけは出さない
     for (const reason of ["no_binding", "timeout", "http", "bad_shape", "error"] as const) {
-      expect(viewText(ready({ summary: { kind: "unavailable", reason } }))).toContain("読めません");
+      expect(viewText(ready({ summary: { kind: "unavailable", reason } }))).toContain("新モデルの記録を取得できませんでした");
     }
   });
 
@@ -559,7 +559,7 @@ describe("A: 買い目のあるレースだけを先に出す", () => {
     const off = groupsOf(buildForwardView(ready(), DEFAULT_FORWARD_UI));
     const on = groupsOf(buildForwardView(ready(), SHOW_ALL));
     expect([off.showAll, on.showAll]).toEqual([false, true]);
-    expect(off.toggleLabel).toBe("全レースを表示(6 件)");
+    expect(off.toggleLabel).toBe("全レースを表示(6 レース)");
     expect(on.toggleLabel).toBe("買い目のあるレースだけ表示");
   });
   it("該当が 0 件のとき: その旨を 1 行で出し、切り替えのボタンは残る。全レース表示に切り替えれば出る", () => {
@@ -568,10 +568,10 @@ describe("A: 買い目のあるレースだけを先に出す", () => {
     const g = groupsOf(v);
     expect(g.days).toEqual([]);
     expect(g.emptyNote).toBe("買い目のあるレースはまだありません。");
-    expect(g.toggleLabel).toBe("全レースを表示(1 件)");
+    expect(g.toggleLabel).toBe("全レースを表示(1 レース)");
     const t = textAll(forwardNodes(v, noopActions));
     expect(t).toContain("買い目のあるレースはまだありません。");
-    expect(t).toContain("全レースを表示(1 件)");
+    expect(t).toContain("全レースを表示(1 レース)");
     expect(groupsOf(buildForwardView(none, { showAll: true, toggled: new Set() })).emptyNote).toBeNull();
   });
   it("レースが 1 件も無いときは今までどおり「まだレースはありません」(グループにしない)", () => {
@@ -757,7 +757,7 @@ describe("実際の DOM の組み立てを通した、グループ・リンク�
     const text = domTextOf(mounted);
     expect(text).toContain("名前つき");
     expect(text).toContain("買ったレース 2 / 賭け金 — / 払戻 — / 読み込み待ち 1");
-    expect(text).toContain("全レースを表示(6 件)");
+    expect(text).toContain("全レースを表示(6 レース)");
     expect(raceLinkCount(mounted)).toBe(2); // 開いている最新の日(11-29)の買い目のあるレース 2 件
     // 11-28 を開き、全レース表示にしても throw しない
     h.screen.onForwardGroupToggle("d:2026-11-28");
@@ -765,5 +765,33 @@ describe("実際の DOM の組み立てを通した、グループ・リンク�
     h.screen.onForwardShowAll();
     expect(() => mount(renderScreen(h.screen.model(), actions), true)).not.toThrow();
     expect(raceLinkCount(mounted)).toBe(6);
+  });
+});
+
+describe("Issue #841: 新モデルの節の文言", () => {
+  it("取得できない理由の文言(Worker・相手・形などの内部の語を出さない)", () => {
+    const reasons = {
+      no_binding: "この環境では、新モデルの記録の取得先につながっていません",
+      timeout: "応答が時間内に返りませんでした",
+      http: "新モデル側が正常な応答を返しませんでした",
+      bad_shape: "応答の形式が想定と違いました",
+      error: "通信に失敗しました",
+    } as const;
+    for (const [reason, label] of Object.entries(reasons)) {
+      const t = viewText(ready({ summary: { kind: "unavailable", reason } }));
+      expect(t).toContain(`新モデルの記録を取得できませんでした(${label})。`);
+      expect(t).not.toMatch(/Worker|相手|構成/);
+      const races = viewText(ready({ races: { kind: "unavailable", reason } }));
+      expect(races).toContain(`レースの一覧を取得できませんでした(${label})。`);
+    }
+  });
+
+  it("内訳の見出しと状態の列は「集計から除いた」(何から除いたかを書く)。数えなかったはそのまま", () => {
+    const t = viewText(ready({ summary: sum({ excluded: { 対象外の条件: 4 } }) }));
+    expect(t).toContain("集計から除いた");
+    expect(t).toContain("対象外の条件");
+    const all = viewText(ready(), SHOW_ALL);
+    expect(all).toContain("集計から除いた");
+    expect(all).toContain("対象外の条件");
   });
 });

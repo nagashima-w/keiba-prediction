@@ -140,9 +140,17 @@ describe("buildConditionStats(競馬場・頭数帯・開催区分)", () => {
     expect(stats.overall.recovery).toBeCloseTo(750 / 1800, 12);
   });
 
-  it("競馬場: コード順(中央 01〜10、地方 30〜)に並べ、5 レース未満の場は『その他の場』にまとめる(境界: 5 レースは別の行、4 レースは『その他』)", () => {
+  it("Issue #841: 競馬場のコードが分からないレースは「競馬場不明」の行(5 レース以上あるとき別の行になる)", () => {
+    const unknown: RaceSpec[] = Array.from({ length: 5 }, (_, i) => ({ raceId: raceId("99", i + 1), horses: 10, hit: false }));
+    const venue = dimension(statsOf(rowsOf([...sample(), ...unknown])).stats, "venue");
+    expect(labels(venue.rows)).toContain("競馬場不明");
+    expect(venue.rows.find((r) => r.label === "競馬場不明")!.races).toBe(5);
+    expect(labels(venue.rows).join("")).not.toMatch(/会場不明|(?<!競馬)場不明/);
+  });
+
+  it("競馬場: コード順(中央 01〜10、地方 30〜)に並べ、5 レース未満の場は「その他の場」にまとめる(境界: 5 レースは別の行、4 レースは「その他」)", () => {
     const venue = dimension(statsOf(rowsOf(sample())).stats, "venue");
-    expect(labels(venue.rows)).toEqual(["東京", "中山", "その他の場(5レース未満)"]);
+    expect(labels(venue.rows)).toEqual(["東京", "中山", "その他の競馬場(5レース未満)"]);
     expect(CONDITION_MERGE_MIN_RACES).toBe(5);
     // 阪神 4 + 小倉 1 + 大井 2 = 7 レース
     expect(venue.rows.map((r) => r.races)).toEqual([6, 5, 7]);
@@ -194,7 +202,7 @@ describe("buildConditionStats(競馬場・頭数帯・開催区分)", () => {
     expect(field.rows.map((r) => r.races)).toEqual([1, 9, 2, 6]);
   });
 
-  it("頭数が分からない(分析の馬の行が無い)レースは『頭数不明』の行に入る。無ければ行を出さない", () => {
+  it("頭数が分からない(分析の馬の行が無い)レースは「頭数不明」の行に入る。無ければ行を出さない", () => {
     const rows = rowsOf(sample());
     const noHorses: VerifyReadRows = { ...rows, horses: rows.horses.filter((h) => h.analysisId !== 1) };
     const field = dimension(statsOf(noHorses).stats, "field");
@@ -209,7 +217,7 @@ describe("buildConditionStats(競馬場・頭数帯・開催区分)", () => {
     expect(kind.rows.map((r) => r.races)).toEqual([16, 2]);
   });
 
-  it("地方の場コードは名前に直す(大井・園田)。実測にないコードは『地方(コードNN)』になる", () => {
+  it("地方の場コードは名前に直す(大井・園田)。実測にないコードは「地方(コードNN)」になる", () => {
     const specs = [...Array.from({ length: 5 }, (_, i) => ({ raceId: raceId(OOI, i + 1), horses: 10, hit: true })), ...Array.from({ length: 5 }, (_, i) => ({ raceId: raceId(SONODA, i + 1), horses: 10, hit: false })), ...Array.from({ length: 5 }, (_, i) => ({ raceId: raceId("62", i + 1), horses: 10, hit: false }))];
     const venue = dimension(statsOf(rowsOf(specs)).stats, "venue");
     expect(labels(venue.rows)).toEqual(["大井", "園田", "地方(コード62)"]);
@@ -248,17 +256,17 @@ describe("renderConditionSections(サーバが組み立てる表示用の節)", 
     expect(s.note).toContain("参考");
   });
 
-  it("行の先頭に『全体』(区分のタブの合計)を出し、続けて条件の行。全体の行には『全体との差』が無い", () => {
+  it("行の先頭に「全体」(区分のタブの合計)を出し、続けて条件の行。全体の行には「全体との差」が無い", () => {
     const venue = sections()[1]!;
     expect(venue.rows.map((r) => r.label)).toEqual(["全体", "東京", "大井"]);
-    expect(venue.rows[0]!.cells.map((c) => c.name)).toEqual(["レース数(点)", "的中レース率", "回収率"]);
-    expect(venue.rows[1]!.cells.map((c) => c.name)).toEqual(["レース数(点)", "的中レース率", "回収率", "全体との差", "注意"]);
+    expect(venue.rows[0]!.cells.map((c) => c.name)).toEqual(["レース数(点数)", "的中レース率", "回収率"]);
+    expect(venue.rows[1]!.cells.map((c) => c.name)).toEqual(["レース数(点数)", "的中レース率", "回収率", "全体との差", "注意"]);
   });
 
-  it("項目の値: 東京 6 レース(的中 2・賭け金 600・払戻 300)は『6R(6点)』『33.3%(9.7〜70.0%)』、回収率 50.0%、全体との差は文字列", () => {
+  it("項目の値: 東京 6 レース(的中 2・賭け金 600・払戻 300)は「6R(6点)」「33.3%(9.7〜70.0%)」、回収率 50.0%、全体との差は文字列", () => {
     const tokyo = sections()[1]!.rows[1]!;
     const value = (name: string) => tokyo.cells.find((c) => c.name === name)!.value;
-    expect(value("レース数(点)")).toBe("6R(6点)");
+    expect(value("レース数(点数)")).toBe("6R(6点)");
     expect(value("的中レース率")).toBe("33.3%(9.7〜70.0%)");
     expect(value("回収率")).toMatch(/^50\.0%\(\d+\.\d〜\d+\.\d%\)$/);
     expect(value("全体との差")).toMatch(/^[+-]\d+\.\dpt$/);

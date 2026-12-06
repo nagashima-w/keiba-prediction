@@ -66,7 +66,7 @@ export interface ViewActions {
   readonly onVerifyVenue: (venue: VerifyVenue) => void;
   /** 検証画面の版別キャリブレーションの開閉(Issue #220)。`key` は版のキー、`open` は押したあとの状態。 */
   readonly onVerifyVersionToggle: (key: string, open: boolean) => void;
-  /** 検証画面: 対応表の対象の切替(補正後〈AI〉/補正前〈統計〉。Issue #254)。 */
+  /** 検証画面: 対応表の対象の切替(補正後〈LLM〉/補正前〈統計〉。Issue #254)。 */
   readonly onVerifyCalibrationTarget: (target: CalibrationTarget) => void;
   /** 新モデルの一覧(Issue #831): 全レース表示の切り替えと、日・場の開閉(鍵は `d:<日付>`・`v:<日付>:<場コード>`)。 */
   readonly onForwardShowAll: () => void;
@@ -942,7 +942,7 @@ function versionCardNode(card: VersionCard, actions: ViewActions): VNode {
     if (card.calibrationEmpty !== null) {
       opened.push(h("p", { class: "empty" }, [card.calibrationEmpty]));
     } else {
-      // 補正後(AI)の表に続けて、補正前(統計モデル)の表(Issue #271)
+      // 補正後(LLM)の表に続けて、補正前(統計モデル)の表(Issue #271)
       for (const [label, rows] of [[card.calibrationLabel, card.calibrationRows], [card.priorCalibrationLabel, card.priorCalibrationRows]] as const) {
         opened.push(h("p", { class: "meta verify-version-table-label" }, [label ?? ""]), statRowsNode(rows));
       }
@@ -979,7 +979,7 @@ function verifyScreen(model: VerifyModel, actions: ViewActions): VNode {
   ]);
   const venues = h(
     "div",
-    { class: "verify-venues", role: "group", "aria-label": "検証の地域フィルタ" },
+    { class: "verify-venues", role: "group", "aria-label": "検証の中央・地方の絞り込み" },
     model.venueTabs.map((t) => h("button", { class: "verify-venue", "aria-pressed": t.current ? "true" : "false" }, [t.label], { click: () => actions.onVerifyVenue(t.venue) })),
   );
   // 過去の版のページ(Issue #481)は区分の切替を持たない(版別は全体の集計)
@@ -1050,7 +1050,7 @@ function verifyScreen(model: VerifyModel, actions: ViewActions): VNode {
     body.push(
       h(
         "div",
-        { class: "verify-targets", role: "group", "aria-label": "対応表の対象" },
+        { class: "verify-targets", role: "group", "aria-label": "キャリブレーションの対象(補正前・補正後)" },
         c.targets.map((t) => h("button", { class: "verify-target", "aria-pressed": t.current ? "true" : "false" }, [t.label], { click: () => actions.onVerifyCalibrationTarget(t.target) })),
       ),
     );

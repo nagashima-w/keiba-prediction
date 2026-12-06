@@ -18,7 +18,7 @@ export interface RaceGroup {
   readonly races: readonly RaceRow[];
 }
 
-const UNKNOWN_VENUE = "会場不明";
+const UNKNOWN_VENUE = "競馬場不明";
 
 /** race_id の昇順(場 → R)に並べ、同じ会場名が続く行を 1 組にまとめる(名前だけで離れた行を合流させない)。 */
 export function groupRaces(rows: readonly RaceRow[]): RaceGroup[] {

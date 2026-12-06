@@ -16,7 +16,7 @@ const CLOSE_COMPARISON = {
 };
 
 /** 人気帯ごとの期待値と回収率の節(Issue #384)。API の応答にそのまま載る(Worker は加工しない)。 */
-const BREAKDOWN = [{ heading: "人気帯ごとの期待値と回収率(複勝)", description: "説明", note: "注記", rows: [{ label: "1〜3番人気", cells: [{ name: "件数(レース)", value: "1点(1R)" }] }] }];
+const BREAKDOWN = [{ heading: "人気帯ごとの期待値と回収率(複勝)", description: "説明", note: "注記", rows: [{ label: "1〜3番人気", cells: [{ name: "点数(レース数)", value: "1点(1R)" }] }] }];
 
 const READY: VerifyResponse = {
   status: "ready",

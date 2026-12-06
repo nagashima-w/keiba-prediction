@@ -93,7 +93,7 @@ describe("月報画面の VNode", () => {
 
   it("本文の節の順: 見出し・メタ・成績のタイル・注記・文章が無い旨・開催日ごと・券種別・印別・もしも・版ごと", () => {
     const t = tree();
-    expect(headings(t)).toEqual(["2026年10月の月報", "開催日ごと(日付から日報を開けます)", "券種別の成績", "印別の成績(結果のあるレース。頭数 / 1着 / 3着内)", "もしも(印の定型の買い方。各100円)", "プロンプトの版ごと"]);
+    expect(headings(t)).toEqual(["2026年10月の月報", "開催日ごと(日付から日報を開けます)", "券種別の成績", "印別の成績(結果のあるレース。頭数 / 1着 / 3着内)", "もしも印の定型で買っていたら(各100円)", "プロンプトの版ごと"]);
     expect(byClass(t, "verify-tile")).toHaveLength(4); // 賭け金・払戻・回収率・的中(見込みは確率のあるデータが無いので出ない)
     expect(textOf(byClass(t, "verify-tile")[2]!)).toContain("266.7%");
   });
@@ -126,7 +126,7 @@ describe("月報画面の VNode", () => {
   it("版が 1 つだけの月は、版ごとの節を出さない。もしもが無い月は、もしもの節を出さない", () => {
     const t = tree({ detail: { kind: "ready", report: detail({}, { byVersion: [], whatIf: null }) } });
     expect(headings(t)).not.toContain("プロンプトの版ごと");
-    expect(headings(t)).not.toContain("もしも(印の定型の買い方。各100円)");
+    expect(headings(t)).not.toContain("もしも印の定型で買っていたら(各100円)");
   });
 
   it("月報が無い月: 本文なしで、案内(notice)だけを出す。読み込み中は『読み込み中…』", () => {
@@ -150,7 +150,7 @@ describe("LLM の文章と管理者の操作(Issue #280)", () => {
 
   it("文章がある月報: 総括・良かった点・改善点・来月に向けての節を、注記のあと・開催日ごとの前に出す。文章が無い旨の注記は出さない", () => {
     const t = tree(withText());
-    expect(headings(t)).toEqual(["2026年10月の月報", "総括", "良かった点", "改善点", "来月に向けて", "開催日ごと(日付から日報を開けます)", "券種別の成績", "印別の成績(結果のあるレース。頭数 / 1着 / 3着内)", "もしも(印の定型の買い方。各100円)", "プロンプトの版ごと"]);
+    expect(headings(t)).toEqual(["2026年10月の月報", "総括", "良かった点", "改善点", "来月に向けて", "開催日ごと(日付から日報を開けます)", "券種別の成績", "印別の成績(結果のあるレース。頭数 / 1着 / 3着内)", "もしも印の定型で買っていたら(各100円)", "プロンプトの版ごと"]);
     expect(textOf(byClass(t, "report-summary")[0]!)).toBe("10 月は 3 レースを分析した。");
     const lists = findAll(t, (n) => n.tag === "ul" && !classesOf(n).includes("report-days") && !classesOf(n).includes("verify-rows"));
     expect(lists.map((l) => kids(l).map(textOf))).toEqual([["良い点 1", "良い点 2"], ["改善点 1"], ["来月に見ておく数字"]]);
@@ -167,7 +167,7 @@ describe("LLM の文章と管理者の操作(Issue #280)", () => {
 
   it("読めなかった応答(生の文章): 構造として読めなかった旨の注記と、生の文章(report-raw)を出す。節の見出しは出さない", () => {
     const t = tree(withText({ narrative: null, narrativeRaw: "これは生の文章 <b>タグ</b>" }));
-    expect(textOf(t)).toContain("LLM の応答を構造として読めなかったため、生の文章を載せています。");
+    expect(textOf(t)).toContain("LLM の応答を決まった形式で読み取れなかったため、応答の文章をそのまま載せています。");
     expect(byClass(t, "report-raw").map(textOf)).toEqual(["これは生の文章 <b>タグ</b>"]); // テキストノードのまま(HTML として解釈しない)
     expect(headings(t)).not.toContain("総括");
     mountAll(t);
@@ -240,7 +240,7 @@ describe("日報画面に足した『日 / 月』のタブ", () => {
 
 describe("補正の当たり具合の節(Issue #509)", () => {
   const SECTIONS = [
-    { heading: "補正の当たり具合(月全体・80 レース・1000 頭)", note: "母集団の説明の文", rows: [{ label: "3 着内の Brier", value: "統計モデル 0.1234・補正後 0.1210" }, { label: "最適な倍率 k", value: "1.45" }] },
+    { heading: "補正の当たり具合(月全体・80 レース・1000 頭)", note: "母集団の説明の文", rows: [{ label: "3 着内のずれ(Brier、小さいほど良い)", value: "統計モデル 0.1234・補正後 0.1210" }, { label: "最もよく当たった補正の倍率(k)", value: "1.45" }] },
     { heading: "補正の向き別(月全体)", note: null, rows: [{ label: "大きく上げた(+5pt 超)", value: "412 頭・統計モデル 27.8%" }] },
   ];
   const withFit = (fit: MonthlyDetail["fit"]) => tree({ detail: { kind: "ready", report: detail({ fit }) } });
@@ -249,7 +249,7 @@ describe("補正の当たり具合の節(Issue #509)", () => {
     const t = withFit(SECTIONS);
     expect(headings(t).slice(-2)).toEqual(["補正の当たり具合(月全体・80 レース・1000 頭)", "補正の向き別(月全体)"]);
     expect(headings(t).indexOf("プロンプトの版ごと")).toBeLessThan(headings(t).indexOf("補正の当たり具合(月全体・80 レース・1000 頭)"));
-    expect(byClass(t, "report-days").slice(-2).map((ul) => kids(ul).map(textOf))).toEqual([["3 着内の Brier 統計モデル 0.1234・補正後 0.1210", "最適な倍率 k 1.45"], ["大きく上げた(+5pt 超) 412 頭・統計モデル 27.8%"]]);
+    expect(byClass(t, "report-days").slice(-2).map((ul) => kids(ul).map(textOf))).toEqual([["3 着内のずれ(Brier、小さいほど良い) 統計モデル 0.1234・補正後 0.1210", "最もよく当たった補正の倍率(k) 1.45"], ["大きく上げた(+5pt 超) 412 頭・統計モデル 27.8%"]]);
     expect(findAll(t, (n) => n.tag === "p" && textOf(n) === "母集団の説明の文")).toHaveLength(1);
   });
 

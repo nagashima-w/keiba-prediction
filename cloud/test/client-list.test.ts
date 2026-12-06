@@ -33,10 +33,10 @@ describe("groupRaces(場ごと・R 順)", () => {
     expect(groups.map((g) => g.races.map((r) => r.raceId))).toEqual([["202602010109"], ["202603020211", "202603020212"], ["202610020301"]]);
   });
 
-  it("会場名が null のレースは「会場不明」の組にする", () => {
+  it("会場名が null のレースは「競馬場不明」の組にする", () => {
     const groups = groupRaces([race("202654071210", { venueName: null }), race("202654071211", { venueName: null })]);
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.name).toBe("会場不明");
+    expect(groups[0]!.name).toBe("競馬場不明");
     expect(groups[0]!.races).toHaveLength(2);
   });
 
@@ -443,9 +443,9 @@ describe("Issue #559: 一覧の先頭の「次に発走するレース」(ListMo
       expect(n.href).toBe(`#date=${DATE}&venue=central&race=${n.raceId}`);
     });
 
-    it("会場名が無いレースは「会場不明」(一覧の見出しと同じ)", () => {
+    it("会場名が無いレースは「競馬場不明」(一覧の見出しと同じ)", () => {
       const m = buildListModel(ready([f(1, "10:00", { venueName: null })], at("09:00")));
-      expect(m.next[0]!.label).toBe("会場不明 1R");
+      expect(m.next[0]!.label).toBe("競馬場不明 1R");
     });
 
     it.each([

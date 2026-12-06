@@ -499,7 +499,7 @@ export function reportFetchFailureMessage(failure: ApiFailure): string {
     case "forbidden":
       return "日報を読み込めませんでした。アクセスできません。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "origin-mismatch":
-      return "日報を読み込めませんでした(送信元の確認に失敗)。ページを再読み込みしてください。";
+      return "日報を読み込めませんでした(リクエストの送信元を確認できませんでした)。ページを再読み込みしてください。";
     case "network":
       return "日報の通信に失敗しました。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "bad-request":
@@ -510,7 +510,7 @@ export function reportFetchFailureMessage(failure: ApiFailure): string {
     case "netkeiba-unavailable":
       return "日報を読み込めませんでした。サーバでエラーが起きました。少し待ってから、もう一度開いてください。";
     case "unexpected":
-      return `日報の応答が想定外でした(HTTP ${failure.httpStatus})。少し待ってから、もう一度開いてください。`;
+      return `日報の読み込みで想定外の応答が返りました(HTTP ${failure.httpStatus})。少し待ってから、もう一度開いてください。`;
   }
 }
 
@@ -522,14 +522,14 @@ export function reportRunFailureMessage(failure: ApiFailure): string {
     case "forbidden":
       return "日報を作れませんでした。アクセスできません。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "network":
-      return "日報の作成の通信に失敗しました。ページを再読み込みしてください。もう一度押して再試行することもできます。";
+      return "日報の作成を依頼する通信に失敗しました。ページを再読み込みしてください。もう一度押して再試行することもできます。";
     case "bad-request":
-      return "日報の作成のリクエストが正しくありません(日付を確認してください)。";
+      return "日報の作成の依頼が正しくありません(日付を確認してください)。";
     case "server-error":
     case "netkeiba-unavailable":
     case "not-found":
       return "日報を作れませんでした。サーバでエラーが起きました。少し待ってから、もう一度押してください。";
     case "unexpected":
-      return `日報の作成の応答が想定外でした(HTTP ${failure.httpStatus})。少し待ってから、もう一度押してください。`;
+      return `日報の作成の依頼で想定外の応答が返りました(HTTP ${failure.httpStatus})。少し待ってから、もう一度押してください。`;
   }
 }

@@ -441,7 +441,7 @@ describe("確認の止め方", () => {
     await timers.flush();
     await timers.advance(REPORT_POLL_MS * (REPORT_MAX_POLLS + 2));
     expect(timers.pending()).toBe(0);
-    expect(screen.model().notice!.text).toBe("作成の確認の自動更新を止めました。「更新」を押すと、もう一度確認します。");
+    expect(screen.model().notice!.text).toBe("作成状況の自動確認を止めました。「更新」を押すと、もう一度確認します。");
     // 本文の取得 = 開いたときの 1 回 + 確認の REPORT_MAX_POLLS 回(依頼の直後の確認も、この回数に数える)。上限を超えて取り続けない。
     expect(n.calls.filter((c) => c === `GET /api/monthly-reports/${MONTH}`).length).toBe(1 + REPORT_MAX_POLLS);
     // 「更新」で再開できる(自動更新を止めた状態を解く)

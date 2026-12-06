@@ -457,7 +457,7 @@ describe("renderPopularitySections(サーバが組み立てる表示用の節)",
     const s = sections();
     for (const i of [1, 3, 4]) {
       expect(s[i]!.description).toContain("確定時の単勝人気");
-      expect(s[i]!.description).toContain("結果を振り返る集計で、購入時には分からない値");
+      expect(s[i]!.description).toContain("確定時の人気は購入時には分からない値で、結果を振り返るための集計です");
     }
     expect(s[3]!.description).toContain("最も人気薄");
   });
@@ -466,7 +466,7 @@ describe("renderPopularitySections(サーバが組み立てる表示用の節)",
     const place = sections()[0]!;
     expect(place.rows.map((r) => r.label)).toEqual(["1〜3番人気", "4〜6番人気", "7〜9番人気", "10番人気以下", "人気不明"]);
     expect(place.rows[0]!.cells).toEqual([
-      { name: "件数(レース)", value: "2点(1R)" },
+      { name: "点数(レース数)", value: "2点(1R)" },
       { name: "予想した期待値", value: "115.0%" },
       { name: "実際の回収率", value: "162.5%" },
       { name: "差(実績−予想)", value: "+47.5pt" },
@@ -478,10 +478,10 @@ describe("renderPopularitySections(サーバが組み立てる表示用の節)",
 
   it("買い目のない帯は件数だけを出す。人気不明の行は買い目があるときだけ出す。組合せは構成馬の最低人気で分け、枠連は対象外の行に件数だけを出す", () => {
     const s = sections();
-    expect(s[0]!.rows[2]!.cells).toEqual([{ name: "件数(レース)", value: "0点(0R)" }]);
+    expect(s[0]!.rows[2]!.cells).toEqual([{ name: "点数(レース数)", value: "0点(0R)" }]);
     expect(s[1]!.rows.map((r) => r.label)).toEqual(["1〜3番人気", "4〜6番人気", "7〜9番人気", "10番人気以下"]);
     expect(s[3]!.rows.map((r) => r.label)).toEqual(["最低人気 1〜3番人気", "最低人気 4〜6番人気", "最低人気 7〜9番人気", "最低人気 10番人気以下", "枠連(馬の人気に直せないため対象外)"]);
-    expect(s[3]!.rows[4]!.cells).toEqual([{ name: "件数(レース)", value: "1点" }]);
+    expect(s[3]!.rows[4]!.cells).toEqual([{ name: "点数(レース数)", value: "1点" }]);
   });
 
   it("枠連が無い組合せの節には、対象外の行を出さない", () => {

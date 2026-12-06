@@ -37,7 +37,7 @@ export type VerifyLoadState =
   | { readonly kind: "error"; readonly message: string }
   | { readonly kind: "ready"; readonly outcome: VerifyOutcome };
 
-/** 対応表(キャリブレーション)の対象。`adjusted`: 補正後〈AI〉の確率で分けた表。`prior`: 補正前〈統計モデル〉の確率で分けた表(Issue #254)。 */
+/** 対応表(キャリブレーション)の対象。`adjusted`: 補正後〈LLM〉の確率で分けた表。`prior`: 補正前〈統計モデル〉の確率で分けた表(Issue #254)。 */
 export type CalibrationTarget = "adjusted" | "prior";
 
 /** 検証画面のページ(Issue #481)。`current`: 検証画面の本体(版別比較はいまの版だけ)。`past`: 過去の版のページ(`#verify-versions`。版別比較の過去の版だけ)。 */
@@ -154,7 +154,7 @@ export interface CalibrationTargetTab {
 /** キャリブレーションの節。帯が 0 本のときは `empty` に文を入れる。 */
 export interface CalibrationSection extends StatSection {
   readonly empty: string | null;
-  /** 補正後(AI)・補正前(統計)の切替(Issue #254)。 */
+  /** 補正後(LLM)・補正前(統計)の切替(Issue #254)。 */
   readonly targets: readonly CalibrationTargetTab[];
 }
 
@@ -279,8 +279,8 @@ function recoveryText(rate: number | null): string {
 function tiles(betCount: number, totalStake: number, totalReturn: number, recoveryRate: number | null): readonly Tile[] {
   return [
     { label: "賭け数", value: `${betCount}点`, strong: false },
-    { label: "投資額", value: formatYen(totalStake), strong: false },
-    { label: "回収額", value: formatYen(totalReturn), strong: false },
+    { label: "賭け金", value: formatYen(totalStake), strong: false },
+    { label: "払戻", value: formatYen(totalReturn), strong: false },
     { label: "回収率", value: recoveryText(recoveryRate), strong: true },
   ];
 }
@@ -292,7 +292,7 @@ function betSection(report: VerifyReportView): BetSection {
     description: "EVプラスの馬の複勝を、一律 100 円ずつ買ったとした場合。取消・除外・中止など着順が出ていない馬は集計に入れません。",
     empty: report.includedAnalysisCount === 0 ? "集計対象がありません。" : null,
     tiles: tiles(report.bet.betCount, report.bet.totalStake, report.bet.totalReturn, report.bet.recoveryRate),
-    payoutLine: `払戻内訳: ${formatPayoutBreakdown(report.bet)}(実配当が無い点は複勝下限で近似)`,
+    payoutLine: `払戻の内訳: ${formatPayoutBreakdown(report.bet)}(実際の配当が無い買い目は、複勝下限で近似)`,
     exclusionHeading: "集計の内訳",
     exclusions: exclusionRows(report),
     exclusionNote: suspicious ? "該当レースを分析し直すと、集計に戻ります。" : null,
@@ -313,17 +313,17 @@ function proposedSection(report: VerifyReportView): ProposedSection {
     typeHeading: "券種別(点数・回収率)",
     types: PROPOSED_BET_LABELS.map(({ type, label }) => rateRow(label, p.byType[type])),
     refund: p.overall.refundedCount > 0 ? `うち返還 ${p.overall.refundedCount}点(${formatYen(p.overall.refundedStake)})` : null,
-    flat: p.overall.flatStake > 0 ? `同じ買い目に一律 100 円なら 回収率 ${recoveryText(p.overall.flatRecoveryRate)}(投資額 ${formatYen(p.overall.flatStake)} / 回収額 ${formatYen(p.overall.flatReturn)})` : null,
+    flat: p.overall.flatStake > 0 ? `同じ買い目に一律 100 円なら回収率 ${recoveryText(p.overall.flatRecoveryRate)}(賭け金 ${formatYen(p.overall.flatStake)}・払戻 ${formatYen(p.overall.flatReturn)})` : null,
     unjudged:
       p.overall.unjudgedCount > 0
         ? { heading: "判定不能(集計対象外)", rows: PROPOSED_BET_LABELS.map(({ type, label }) => ({ label, value: `${p.byType[type].unjudgedCount}点` })) }
         : null,
     unknownNotice: formatUnknownBetTypeNotice(p.unknownBetType),
-    populationHeading: "母集団",
+    populationHeading: "分析の内訳",
     population: [
       { label: "配分あり", value: `${p.population.allocated}件` },
       { label: "見送り", value: `${p.population.skipped}件` },
-      { label: "未到達", value: `${p.population.unreached}件` },
+      { label: "配分計算に未到達", value: `${p.population.unreached}件` },
       { label: "記録なし", value: `${p.population.noRecord}件` },
     ],
   };
@@ -397,7 +397,7 @@ export function versionKey(promptVersion: string | null): string {
   return promptVersion === null ? "unknown" : `v:${promptVersion}`;
 }
 
-const UNKNOWN_VERSION_NOTE = "「版不明」は版記録導入前の旧データと、APIキー未設定で実行したLLM未使用の分析の両方を含みます(区別できません)。";
+const UNKNOWN_VERSION_NOTE = "「版不明」には、版を記録する前の古いデータと、API キー未設定で LLM を使わずに実行した分析の両方が含まれます(区別できません)。";
 
 /**
  * 閲覧者向けの追加指示の要約(Issue #263)。**全文は出さない**(設定の値。分析の詳細の API も閲覧者には返さない)。非 null は『あり』(複数の種類があれば『あり(N種類)』)、null は『なし』。
@@ -416,7 +416,7 @@ const formatBrier = (value: number | null): string => (value === null ? "-" : va
  * 少ないレース数で値が偶然に大きく動く問題(Issue #271)は、Issue #481 から**カードを出す条件**({@link VERSION_CARD_MIN_COUNT}=30 件以上)が受け持つ=ここへ来る版は常に 30 件以上。
  */
 function qualityText(v: PromptVersionView): string {
-  return `Brier 補正前 ${formatBrier(v.quality.priorBrier)} / 補正後 ${formatBrier(v.quality.adjustedBrier)}(${v.quality.evaluatedCount}頭・${v.includedAnalysisCount}レース)`;
+  return `予測のずれ(Brier) 補正前 ${formatBrier(v.quality.priorBrier)} / 補正後 ${formatBrier(v.quality.adjustedBrier)}(${v.quality.evaluatedCount}頭・${v.includedAnalysisCount}レース)`;
 }
 
 function versionCard(v: PromptVersionView, expandedKeys: ReadonlySet<string>, admin: boolean): VersionCard {
@@ -465,7 +465,7 @@ function versionsSection(versions: readonly PromptVersionView[], current: readon
       }));
   return {
     heading: "プロンプト版別比較", // ページの見出し(h1)と重ねない: 過去の版のページの h1 は「過去の版」
-    description: "プロンプトの版ごとの累積回収率・キャリブレーション・Brier。版別は、中央・地方の区分によらず全体の集計です。同じ版でも追加指示が違えば別条件です。Brier は予測と結果のずれの平均で、小さいほど良い。版ごとにレースが違うので、差は目安です。",
+    description: "プロンプトの版ごとに、累積回収率・キャリブレーション・Brier を並べています。版別の表は、中央・地方の区分によらず全体の集計です。同じ版でも追加指示が違えば別条件です。Brier は予測と結果のずれの平均で、小さいほど良い値です。版ごとにレースが違うので、差は目安です。",
     unknownNote: cards.some((v) => v.promptVersion === null) ? UNKNOWN_VERSION_NOTE : null,
     empty: cards.length === 0 && collecting.length === 0 && omittedCount === 0 ? (past ? "過去の版はありません。" : "集計対象がありません。") : null,
     cards: cards.map((v) => versionCard(v, expandedKeys, admin)),
@@ -482,7 +482,7 @@ function versionsSection(versions: readonly PromptVersionView[], current: readon
 export const CLOSE_REFERENCE_MIN_COUNT = 30;
 
 function closeRoundLabel(r: CloseRoundView): string {
-  const lead = r.round === 1 ? `${r.leadMinutes}分前` : r.round === 2 ? `直前(発走${r.leadMinutes}分前・暫定)` : `回${r.round}(発走${r.leadMinutes}分前)`;
+  const lead = r.round === 1 ? `発走${r.leadMinutes}分前` : r.round === 2 ? `直前(発走${r.leadMinutes}分前・暫定)` : `第${r.round}回(発走${r.leadMinutes}分前)`;
   return r.basisLabel === null ? lead : `${lead}・${r.basisLabel}`;
 }
 
@@ -498,7 +498,7 @@ function closeSection(close: CloseComparisonView): CloseSection {
         { name: "件数(再計算できた/対象)", value: `${r.okCount}/${r.targetCount}件` },
         { name: "回収率(分析時)", value: recoveryText(r.base.recoveryRate) },
         { name: "回収率(再計算)", value: recoveryText(r.recalc.recoveryRate) },
-        { name: "投資額(分析時→再計算)", value: `${formatYen(r.base.totalStake)}→${formatYen(r.recalc.totalStake)}` },
+        { name: "賭け金(分析時→再計算)", value: `${formatYen(r.base.totalStake)}→${formatYen(r.recalc.totalStake)}` },
         ...(r.okCount < CLOSE_REFERENCE_MIN_COUNT ? [{ name: "注意", value: "参考(件数が少ない)" }] : []),
       ],
     })),
@@ -512,7 +512,7 @@ function breakdownSections(breakdown: readonly BreakdownSectionView[] | null): B
 function directionSection(report: VerifyReportView): StatSection {
   return {
     heading: "補正方向×結果",
-    description: "AI が確率を上げた馬・下げた馬・据え置いた馬が、実際に複勝圏に来たか。",
+    description: "LLM が確率を上げた馬・下げた馬・据え置いた馬が、実際に複勝圏に来たかを見ます。",
     rows: report.trend.directionGroups.map((g) => ({
       label: directionLabel(g.direction),
       bar: null,
@@ -525,22 +525,22 @@ function directionSection(report: VerifyReportView): StatSection {
   };
 }
 
-const CALIBRATION_NOTE = `95%区間は、その帯の件数から求めた実際の複勝率の幅(Wilson 区間)で、狭いほど件数が十分です。判定は、帯内の予測の平均が区間に入るかを見ます(${MIN_COUNT_FOR_JUDGMENT}件未満は判定しません)。同じレースの馬は互いに独立でないので区間は目安で、20 帯のうち 1 帯程度は偶然に区間を外れます。`;
+const CALIBRATION_NOTE = `95%区間は、その帯の件数から求めた実際の複勝率の幅です(Wilson 区間という計算方法を使っています)。狭いほど件数が十分です。判定は、帯内の予測の平均が区間に入るかを見ます(${MIN_COUNT_FOR_JUDGMENT}件未満は判定しません)。同じレースの馬は互いに独立でないので、区間は目安です。20 帯のうち 1 帯程度は、偶然に区間を外れます。`;
 
 const CALIBRATION_TARGET_NOTES: Readonly<Record<CalibrationTarget, string>> = {
-  adjusted: "補正後(AI が補正した確率)で分けています。",
-  prior: "補正前(統計モデルの確率)で分けています。AI を使わなかった分析は補正後と同じです。",
+  adjusted: "補正後(LLM が補正した確率)で分けています。",
+  prior: "補正前(統計モデルの確率)で分けています。LLM を使わなかった分析は補正後と同じです。",
 };
 
 const CALIBRATION_TARGET_LABELS: Readonly<Record<CalibrationTarget, string>> = {
-  adjusted: "補正後(AI)",
+  adjusted: "補正後(LLM)",
   prior: "補正前(統計)",
 };
 
 function calibrationSection(report: VerifyReportView, target: CalibrationTarget): CalibrationSection {
   const bins = target === "prior" ? report.priorCalibration : report.calibration;
   return {
-    heading: "キャリブレーション(推定確率帯ごとの実複勝率・過信バイアス)",
+    heading: "キャリブレーション(予測した確率の帯ごとの実複勝率と、過信の傾向)",
     description: `予測−実績(帯内の予測の平均 − 実複勝率)が正なら過信、負なら過小評価。${CALIBRATION_TARGET_NOTES[target]}${CALIBRATION_NOTE}`,
     empty: bins.length === 0 ? "データがありません。" : null,
     targets: (["adjusted", "prior"] as const).map((t) => ({ target: t, label: CALIBRATION_TARGET_LABELS[t], current: t === target })),
@@ -551,7 +551,7 @@ function calibrationSection(report: VerifyReportView, target: CalibrationTarget)
 function marksSection(report: VerifyReportView): StatSection {
   return {
     heading: "印別的中率",
-    description: "印付けが機能しているか(複勝率は 3 着以内、勝率は 1 着)。",
+    description: "印を付けた馬が実際に好走しているかを見ます(複勝率は 3 着以内、勝率は 1 着)。",
     rows: report.trend.markStats.map((m) => ({
       label: markLabel(m.mark),
       bar: null,
@@ -586,11 +586,11 @@ function gapNotice(gaps: { readonly lost: number; readonly affecting: number }):
   if (gaps.affecting > 0) {
     return {
       tone: "wait",
-      text: `発走時刻を確認できなかった旧い分析が ${gaps.lost}件あります(分析の詳細を読めませんでした。詳細が無い・壊れている・まだ書き込み中などの理由があります)。うち ${gaps.affecting}件は、先読みの判定が発走時刻に依るため、exe とは判定が違う可能性があります。`,
+      text: `発走時刻を確認できなかった古い分析が ${gaps.lost}件あります(分析の詳細を読めませんでした。詳細が無い・読み取れない状態になっている・まだ書き込み中などの理由があります)。うち ${gaps.affecting}件は、先読み(結果が出たあとの情報が混ざること)の判定が発走時刻によって決まるため、判定が実際と違う可能性があります。`,
     };
   }
   if (gaps.lost > 0) {
-    return { tone: "info", text: `発走時刻を確認できなかった分析が ${gaps.lost}件ありますが、先読みの判定には影響しません。` };
+    return { tone: "info", text: `発走時刻を確認できなかった分析が ${gaps.lost}件ありますが、先読み(結果が出たあとの情報が混ざること)の判定には影響しません。` };
   }
   return null;
 }
@@ -607,7 +607,7 @@ function unavailableNotice(outcome: Exclude<VerifyOutcome, { kind: "ready" }>): 
     return { tone: "wait", text: `1 日の集計の上限に達していて、表示できる集計がありません。${jst(outcome.nextAt)}以降にもう一度開いてください。` };
   }
   if (outcome.blocked === "r2-fence") {
-    return { tone: "wait", text: `保存先(R2)の読み出し回数の上限に達したため、発走時刻の確認を止めています。${outcome.resumeAt === null ? "翌月" : jst(outcome.resumeAt)}ごろに自動で再開します(残り ${outcome.remaining}件)。` };
+    return { tone: "wait", text: `データの保存先の読み出し回数が上限に達したため、発走時刻の確認を止めています。${outcome.resumeAt === null ? "翌月" : jst(outcome.resumeAt)}ごろに自動で再開します(残り ${outcome.remaining}件)。` };
   }
   if (outcome.blocked === "error") {
     return { tone: "error", text: `発走時刻の確認でエラーが続き、止まっています(残り ${outcome.remaining}件)。少し待ってから「更新」を押してください。` };

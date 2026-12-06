@@ -122,12 +122,12 @@ export const MONTHLY_DISCREPANCY_NOTE =
 export const MONTHLY_LAST_DAY_PENDING_NOTE =
   "最終日の結果または日報がそろう前に作ったため、最終日の分は一部が反映されていない場合があります。";
 export const MONTHLY_NO_TEXT_NOTE = "LLM の振り返りの文章はありません(統計だけの月報です)。";
-export const MONTHLY_RAW_NOTE = "LLM の応答を構造として読めなかったため、生の文章を載せています。";
+export const MONTHLY_RAW_NOTE = "LLM の応答を決まった形式で読み取れなかったため、応答の文章をそのまま載せています。";
 /** 手動の作成の注意(固定文言)。費用・Discord に送らないこと・作ったあとの作り直し・回数の上限。 */
 export const MONTHLY_CREATE_CAUTION = "押した時点の分析と結果で月報を作ります(LLM を呼ぶため API の費用がかかります)。Discord には送りません。作ったあとも「月報を作り直す」で作り直せます(1 日の回数に上限があります)。";
 /** 作り直しの確認の文面(固定文言)。費用・置き換え(元に戻せない)・回数の上限(日報とは別の枠)・Discord に送らないこと。 */
 export const MONTHLY_REGEN_CONFIRM_TEXT =
-  "いまの分析と結果でこの月の月報を作り直し、いまの月報を置き換えます(元に戻せません)。LLM を呼ぶため API の費用がかかり、1 日の回数に上限があります(月報の枠で、日報の作り直しとは別です)。Discord には送りません。";
+  "いまの分析と結果でこの月の月報を作り直し、いまの月報を置き換えます(元に戻せません)。LLM を呼ぶため API の費用がかかり、1 日の回数に上限があります(月報の回数は、日報の作り直しとは別に数えます)。Discord には送りません。";
 export const MONTHLY_REGEN_REQUESTED_NOTICE = "月報の作り直しを依頼しました。しばらくすると新しい月報に替わります(この画面は自動で更新します)。";
 export const MONTHLY_REGEN_DONE_NOTICE = "月報を作り直しました。";
 /** 作り直しが失敗したとき(LLM が使えず、文章のある前の月報を残した場合を含む)。 */
@@ -136,7 +136,7 @@ export const MONTHLY_CREATING_NOTICE = "月報を作成中です。しばらく�
 export const MONTHLY_CREATE_REQUESTED_NOTICE = "月報の作成を依頼しました。しばらくすると表示されます(この画面は自動で更新します)。";
 export const MONTHLY_NO_REPORT_NOTICE = "この月は分析したレースが無いため、月報は作られませんでした。";
 export const MONTHLY_CREATE_FAILED_NOTICE = "月報の作成に失敗しました。もう一度作成を依頼できます。";
-const POLL_STOPPED_NOTICE = "作成の確認の自動更新を止めました。「更新」を押すと、もう一度確認します。";
+const POLL_STOPPED_NOTICE = "作成状況の自動確認を止めました。「更新」を押すと、もう一度確認します。";
 export const MONTHLY_VERSION_NOTE = "版ごとの件数は少なく、回収率の差は偶然の範囲のことが多いです。版の優劣を決める材料にはしないでください。";
 
 /** 日ごと・版ごとに共通の「回収率・的中・賭け金・払戻」の文。 */

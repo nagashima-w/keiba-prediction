@@ -101,7 +101,7 @@ function statsOf(rows: VerifyReadRows): { stats: ConditionStats; source: ReturnT
   return { source, stats: buildConditionStats(source, events, createPopularityLookups(source), buildConditionFactsIndex(rows.analyses)) };
 }
 
-const AXES: readonly ConditionKey[] = ["distance", "track", "surface"]; // クラスは後半の別の describe で見る(分類できない中央の行が『不明』でなく『地方(対象外)』を持つため)
+const AXES: readonly ConditionKey[] = ["distance", "track", "surface"]; // クラスは後半の別の describe で見る(分類できない中央の行が「不明」でなく「地方(対象外)」を持つため)
 const dimension = (stats: ConditionStats, key: ConditionKey): readonly ConditionRow[] => stats.dimensions.find((d) => d.key === key)!.rows;
 const byLabel = (rows: readonly ConditionRow[]): Record<string, { races: number; hitRaces: number }> =>
   Object.fromEntries(rows.map((r) => [r.label, { races: r.races, hitRaces: r.hitRaces }]));
@@ -130,7 +130,7 @@ describe("buildConditionStats: 距離帯・馬場・芝ダ", () => {
     });
   });
 
-  it("馬場: 正規化(稍 → 稍重)。『−』・null・条件を読めなかったレースは『未発表・不明』", () => {
+  it("馬場: 正規化(稍 → 稍重)。「−」・null・条件を読めなかったレースは「未発表・不明」", () => {
     const rows = dimension(statsOf(rowsOf(SAMPLE)).stats, "track");
     expect(labelsOf(rows)).toEqual(["良", "稍重", "重", "不良", "未発表・不明"]);
     expect(byLabel(rows)).toEqual({
@@ -177,7 +177,7 @@ describe("buildConditionStats: 距離帯・馬場・芝ダ", () => {
     expect(row.recoveryInterval).not.toBeNull(); // 2 レース以上は区間あり
   });
 
-  it("★b6 不明が 0 件なら『不明』の行を出さない(全レースの条件が読めた)", () => {
+  it("★b6 不明が 0 件なら「不明」の行を出さない(全レースの条件が読めた)", () => {
     const known = SAMPLE.filter((s) => s.conditions.condRead === 1 && s.conditions.trackCondition !== "−" && s.conditions.trackCondition !== null);
     expect(known.length).toBeGreaterThan(5); // 前提
     const { stats } = statsOf(rowsOf(known));
@@ -228,7 +228,7 @@ describe("buildConditionStats: 距離帯・馬場・芝ダ", () => {
 const NEW_HEADINGS = [
   "条件ごとの的中率と回収率(距離帯)",
   "条件ごとの的中率と回収率(馬場)",
-  "条件ごとの的中率と回収率(芝ダ)",
+  "条件ごとの的中率と回収率(芝・ダート)",
 ];
 const sectionOf = (sections: readonly BreakdownSection[], heading: string): BreakdownSection => sections.find((s) => s.heading === heading)!;
 
@@ -250,12 +250,12 @@ describe("computeVerifyBreakdowns: 3 つの節が条件別の節の最後に付�
     ]);
   });
 
-  it("各節は先頭に『全体』の行(全体との差は無い)と、条件の行。『不明』の行は最後。行の値は文字列で組み立て済み", () => {
+  it("各節は先頭に「全体」の行(全体との差は無い)と、条件の行。「不明」の行は最後。行の値は文字列で組み立て済み", () => {
     const section = sectionOf(out.all!.sections, NEW_HEADINGS[0]!);
     expect(section.rows.map((r) => r.label)).toEqual(["全体", "〜1400m", "1401〜1800m", "1801〜2200m", "2201m〜", "障害", "不明"]);
-    expect(section.rows[0]!.cells.map((c) => c.name)).toEqual(["レース数(点)", "的中レース率", "回収率"]);
-    expect(section.rows[0]!.cells[0]).toEqual({ name: "レース数(点)", value: "11R(11点)" });
-    expect(section.rows[2]!.cells[0]).toEqual({ name: "レース数(点)", value: "2R(2点)" });
+    expect(section.rows[0]!.cells.map((c) => c.name)).toEqual(["レース数(点数)", "的中レース率", "回収率"]);
+    expect(section.rows[0]!.cells[0]).toEqual({ name: "レース数(点数)", value: "11R(11点)" });
+    expect(section.rows[2]!.cells[0]).toEqual({ name: "レース数(点数)", value: "2R(2点)" });
     expect(section.rows[2]!.cells.map((c) => c.name)).toContain("全体との差");
     expect(section.rows[2]!.cells.map((c) => c.name)).toContain("注意"); // 2 レースは参考
   });
@@ -268,7 +268,7 @@ describe("computeVerifyBreakdowns: 3 つの節が条件別の節の最後に付�
   });
 
   it("★D2 分類できたレースが 0 件の軸は節ごと省く(芝ダだけ分かる入力は、人気帯 5 + 既存 3 + 芝ダ 1 = 9 節)", () => {
-    // 障害のレースは距離帯の軸でも『障害』の行に分類できてしまうので、除く(分類できたレースが 0 件の軸を作るため)
+    // 障害のレースは距離帯の軸でも「障害」の行に分類できてしまうので、除く(分類できたレースが 0 件の軸を作るため)
     const specs: AnalysisSpec[] = SAMPLE.filter((s) => s.conditions.courseType !== "障").map((s) => ({
       ...s,
       conditions: { courseType: s.conditions.courseType, distance: null, trackCondition: null, grade: null, raceName: null, condRead: 1 },
@@ -296,13 +296,13 @@ describe("computeVerifyBreakdowns: 3 つの節が条件別の節の最後に付�
     }
   });
 
-  it("★b10 注記: 馬場は分析時点の値、距離帯は区切りが置き値であること", () => {
+  it("★b10 注記: 馬場は分析時点の値、距離帯は区切りが仮に置いた値であること", () => {
     const track = sectionOf(out.all!.sections, NEW_HEADINGS[1]!);
     expect(track.description + track.note).toContain("分析時点");
     expect(track.description + track.note).toContain("未発表・不明");
     const distance = sectionOf(out.all!.sections, NEW_HEADINGS[0]!);
     expect(distance.description).toContain("1400");
-    expect(distance.description).toContain("置き値");
+    expect(distance.description).toContain("仮に置いた値");
   });
 
   it("★b10 文言は短い: 既存の 3 節の長い説明・注記を繰り返さない(説明 100 字以内・注記 120 字以内)", () => {
@@ -364,7 +364,7 @@ describe("buildConditionStats: クラス(#389-c)", () => {
     expect(CLASSED.filter((s) => s.raceId.startsWith("202644")).map((s) => s.conditions.raceClass)).toEqual(["C3", "B1", null, "3歳"]);
   });
 
-  it("行の振り分け: 並びは固定の順(3勝クラスのように無い行は出ない)。cond_read=0 のレース(2勝クラス)も race_class で数える。地方 4 レースは『地方(対象外)』に 1 行でまとまる", () => {
+  it("行の振り分け: 並びは固定の順(3勝クラスのように無い行は出ない)。cond_read=0 のレース(2勝クラス)も race_class で数える。地方 4 レースは「地方(対象外)」に 1 行でまとまる", () => {
     const rows = dimension(statsOf(rowsOf(CLASSED)).stats, "class");
     expect(labelsOf(rows)).toEqual(["新馬", "未勝利", "1勝クラス", "2勝クラス", "オープン", "地方(対象外)", "不明"]);
     expect(byLabel(rows)).toEqual({
@@ -391,7 +391,7 @@ describe("buildConditionStats: クラス(#389-c)", () => {
     expect(sum((r) => r.hitRaces)).toBe(stats.overall.hitRaces);
   });
 
-  it("行の値: 『未勝利』は 2 レース・的中 0・賭け金 200・払戻 0・回収率 0 で、全体との差は負、区間が付く", () => {
+  it("行の値: 「未勝利」は 2 レース・的中 0・賭け金 200・払戻 0・回収率 0 で、全体との差は負、区間が付く", () => {
     const row = dimension(statsOf(rowsOf(CLASSED)).stats, "class").find((r) => r.label === "未勝利")!;
     expect(row).toMatchObject({ races: 2, bets: 2, hitRaces: 0, hitRate: 0, stake: 200, payout: 0, recovery: 0 });
     expect(row.diffFromAll).toBeCloseTo(0 - 450 / 1100, 12);
@@ -399,7 +399,7 @@ describe("buildConditionStats: クラス(#389-c)", () => {
     expect(row.recoveryInterval).not.toBeNull();
   });
 
-  it("★c1 語彙に無い値・地方の区分が中央のレースに入っていても『不明』(中央の行に推測で入れない)", () => {
+  it("★c1 語彙に無い値・地方の区分が中央のレースに入っていても「不明」(中央の行に推測で入れない)", () => {
     const rows = rowsOf([
       { raceId: raceId(TOKYO, 1), hit: true, conditions: cond("芝", 1600, "良", null, null) },
       { raceId: raceId(TOKYO, 2), hit: false, conditions: { ...cond("芝", 1600, "良", null, null), raceClass: "C2" } },
@@ -420,7 +420,7 @@ describe("buildConditionStats: クラス(#389-c)", () => {
     expect(byLabel(dimension(stats, "class"))).toEqual({ "1勝クラス": { races: 1, hitRaces: 1 } });
   });
 
-  it("条件の索引を渡さない呼び出し(従来の呼び方)は、中央が不明・地方が『地方(対象外)』に入る(クラスの節は出ない)", () => {
+  it("条件の索引を渡さない呼び出し(従来の呼び方)は、中央が不明・地方が「地方(対象外)」に入る(クラスの節は出ない)", () => {
     const rows = rowsOf(CLASSED);
     const source = buildVerifySource(rows);
     const stats = buildConditionStats(source, collectProposedBetEvents(source, PRODUCTION_VERIFY_CONFIG));
@@ -449,7 +449,7 @@ describe("computeVerifyBreakdowns: クラスの節", () => {
     expect(out.nar!.sections.map((s) => s.heading)).not.toContain(CLASS_HEADING);
   });
 
-  it("★c4 全体のタブは『地方(対象外)』の行を含む。中央のみのタブには地方の行が出ない(中央のレース数 7 = 行の和)", () => {
+  it("★c4 全体のタブは「地方(対象外)」の行を含む。中央のみのタブには地方の行が出ない(中央のレース数 7 = 行の和)", () => {
     const labels = (v: "all" | "central"): string[] => sectionOf(out[v]!.sections, CLASS_HEADING).rows.map((r) => r.label);
     expect(labels("all")).toEqual(["全体", "新馬", "未勝利", "1勝クラス", "2勝クラス", "オープン", "地方(対象外)", "不明"]);
     expect(labels("central")).toEqual(["全体", "新馬", "未勝利", "1勝クラス", "2勝クラス", "オープン", "不明"]);
@@ -466,7 +466,7 @@ describe("computeVerifyBreakdowns: クラスの節", () => {
     expect(labels[labels.length - 1]).toBe("不明");
   });
 
-  it("★c5 『不明』と『地方(対象外)』しか無い入力(全レースの race_class が NULL)は、節ごと出さない", () => {
+  it("★c5 「不明」と「地方(対象外)」しか無い入力(全レースの race_class が NULL)は、節ごと出さない", () => {
     const unread = rowsOf(CLASSED.map((s) => ({ ...s, conditions: { ...s.conditions, raceClass: null } })));
     const result = computeVerifyBreakdowns(buildVerifySource(unread), unread.bets, buildConditionFactsIndex(unread.analyses));
     expect(Object.values(result).every((v) => v !== null)).toBe(true); // 前提
@@ -476,19 +476,19 @@ describe("computeVerifyBreakdowns: クラスの節", () => {
     expect(result.all!.sections).toHaveLength(11);
   });
 
-  it("★c6 不明が 0 件なら『不明』の行を出さない(中央のレースがすべて分類できた)", () => {
+  it("★c6 不明が 0 件なら「不明」の行を出さない(中央のレースがすべて分類できた)", () => {
     const known = rowsOf(CLASSED.filter((s) => s.raceId.startsWith("202605") && s.conditions.raceClass !== null && s.conditions.raceClass !== undefined));
     expect(known.analyses.length).toBeGreaterThan(3); // 前提
     const result = computeVerifyBreakdowns(buildVerifySource(known), known.bets, buildConditionFactsIndex(known.analyses)).central!;
     expect(sectionOf(result.sections, CLASS_HEADING).rows.map((r) => r.label)).not.toContain("不明");
   });
 
-  it("★c7 注記: 説明に『地方』の扱い、注記に『オープン』の内訳を含むこと・『不明』が補完中を含むことを書く。文言は短い(説明 100 字以内・注記 120 字以内)", () => {
+  it("★c7 注記: 説明に「地方」の扱い、注記に「オープン」の内訳を含むこと・「不明」が補っている最中のものを含むことを書く。文言は短い(説明 100 字以内・注記 120 字以内)", () => {
     const section = sectionOf(out.all!.sections, CLASS_HEADING);
     expect(section.description).toContain("地方(対象外)");
     expect(section.note).toContain("オープン");
     expect(section.note).toContain("重賞");
-    expect(section.note).toContain("補完中");
+    expect(section.note).toContain("後から補っている最中");
     expect(section.description.length).toBeLessThanOrEqual(100);
     expect(section.note.length).toBeLessThanOrEqual(120);
     const existing = sectionOf(out.all!.sections, "条件ごとの的中率と回収率(競馬場)");
