@@ -194,7 +194,7 @@ describe("GET /api/targets(Issue #336)", () => {
     expect(body["ok"]).toBe(true);
     expect(body["kaisai_date"]).toBe(DATE);
     expect(body["now_ms"]).toBe(NOW.getTime());
-    expect(body["summary"]).toBe("分析済み 2 レース中、狙い目 1(見送り 1)");
+    expect(body["summary"]).toBe("分析済み 2 レース中、狙い目は 1 レース(見送り 1)");
     const races = body["races"] as Record<string, unknown>[];
     expect(races.map((r) => r["race_id"])).toEqual([R11, R12]);
     expect(races[0]).toMatchObject({ analysis_id: 11, place: "東京11R", pick: "◎7", start_time: "15:40", start_ms: Date.parse("2026-10-17T06:40:00Z"), source: "analysis", round: null, bet_count: 5, total_stake: 1200, max_ev: 1.42, skipped: false, detail: "5点 1,200円 EV 1.42・分析時" });

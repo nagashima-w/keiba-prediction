@@ -518,7 +518,7 @@ export function reportFetchFailureMessage(failure: ApiFailure): string {
 export function reportRunFailureMessage(failure: ApiFailure): string {
   switch (failure.kind) {
     case "origin-mismatch":
-      return "日報の作成の依頼の送信元の確認に失敗しました(Origin の不一致)。ページを再読み込みしてください。";
+      return "日報の作成の操作の送信元を確認できませんでした。ページを再読み込みしてください。";
     case "forbidden":
       return "日報を作れませんでした。アクセスできません。ログインの期限切れかもしれません。ページを再読み込みしてください。";
     case "network":

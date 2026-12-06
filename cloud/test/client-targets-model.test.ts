@@ -127,7 +127,7 @@ describe("buildTargetsModel: 収支の途中経過(Issue #361)", () => {
   });
 
   it("発走時刻が不明な行は、確定・結果なし・集計対象外のときだけ出す(待ち・提案なしは、発走前かもしれないので出さない)", () => {
-    const states: [string, string, string][] = [["settled", "的中 +100円", "的中 +100円"], ["none", "結果なし", "結果なし"], ["excluded", "集計対象外", "集計対象外"], ["pending", "結果待ち", ""], ["pending_payout", "結果待ち(払戻)", ""], ["no_proposal", "分析時の提案なし", ""]];
+    const states: [string, string, string][] = [["settled", "的中 +100円", "的中 +100円"], ["none", "結果なし", "結果なし"], ["excluded", "集計対象外", "集計対象外"], ["pending", "結果待ち", ""], ["pending_payout", "払戻待ち", ""], ["no_proposal", "分析時の提案なし", ""]];
     for (const [state, text, shown] of states) {
       expect(build(data([race(R(5), null, { resultState: state, result: text })])).upcoming[0]!.result, state).toBe(shown);
     }

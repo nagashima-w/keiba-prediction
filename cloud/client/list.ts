@@ -204,7 +204,7 @@ export interface ListModel {
   readonly listLoading: boolean;
   /** 「最終更新 09:48」(Issue #572)。一覧が取れていて `updatedAt` があるときだけ。出さないとき null。 */
   readonly updatedLabel: string | null;
-  /** 「DO の拠点: NRT 成田(11/28 に確認)」(Issue #812)。管理者の応答に colo があるときだけ。出さないとき null。 */
+  /** 「処理の拠点: NRT 成田(11/28 に確認)」(Issue #812)。管理者の応答に colo があるときだけ。出さないとき null。 */
   readonly coloLine: string | null;
   readonly error: string | null;
   /** 板だけが失敗したときの注記(何の失敗かを示す前置きつき)。 */
@@ -277,14 +277,14 @@ function nextRacesOf(input: ListModelInput, races: readonly RaceRow[], today: bo
   });
 }
 
-/** 「DO の拠点」の 1 行(Issue #812)。表記は DO の拠点で、JRA の取得元とは書かない。 */
+/** 「処理の拠点」の 1 行(Issue #812)。表記は処理の拠点で、JRA の取得元とは書かない。 */
 function coloLineOf(colo: ColoView | null | undefined, board: BoardSource): string | null {
   if (colo === undefined) return null;
   if (colo === null) {
     // DO に何も無い日(過去の日など。板が空・未取得)で拠点も無いときは、「未確認」を出さない。
-    return board.kind === "ready" && board.rows.length > 0 ? "DO の拠点: 未確認" : null;
+    return board.kind === "ready" && board.rows.length > 0 ? "処理の拠点: 未確認" : null;
   }
-  return `DO の拠点: ${coloLabel(colo.colo)}(${Number(colo.day.slice(4, 6))}/${Number(colo.day.slice(6, 8))} に確認)`;
+  return `処理の拠点: ${coloLabel(colo.colo)}(${Number(colo.day.slice(4, 6))}/${Number(colo.day.slice(6, 8))} に確認)`;
 }
 
 export function buildListModel(input: ListModelInput): ListModel {

@@ -143,8 +143,8 @@ function confirmPanel(groupName: string, ui: Extract<BulkUi, { kind: "confirm" }
     lines.push("取得は 1 レースずつ順に進みます(1 レースあたり 1 分弱が目安です。頭数によります)。");
   } else {
     lines.push(`LLM の呼び出し: 通常 ${n} 回(失敗したときは 1 回だけ再試行するため、最大 ${n * 2} 回)。API キーが登録されているときだけ LLM を呼び、未登録なら統計のみで保存します。`);
-    notes.push("自動の分析(発走の N 分前)は別に走ります。ここで分析したレースも、自動の分析が走ると二重に課金されることがあります。");
-    notes.push("一括で積むと、レースは 1 つずつ順に処理されます。その間、自動の分析の開始が遅れることがあります。");
+    notes.push("自動の分析(設定した発走前の時刻)は別に走ります。ここで分析したレースも、自動の分析が走ると二重に課金されることがあります。");
+    notes.push("一括で予約すると、レースは 1 つずつ順に処理されます。その間、自動の分析の開始が遅れることがあります。");
   }
   const excluded = excludedLine(ui.excluded);
   if (excluded !== null) lines.push(excluded);
@@ -169,7 +169,7 @@ export function buildBulkModel(input: BuildBulkInput): BulkModel {
   const sending = input.ui?.kind === "sending";
   const buttons = MODES.map((mode): BulkButton => {
     const count = selectBulkTargets({ mode, races: input.races, board: input.board ?? [], date: input.date, now: input.now }).raceIds.length;
-    return { mode, label: `${MODE_LABELS[mode]}を一括実行(対象 ${count} 件)`, count, disabled: past || noBoard || sending || count === 0 };
+    return { mode, label: `${MODE_LABELS[mode]}を一括実行(対象 ${count} レース)`, count, disabled: past || noBoard || sending || count === 0 };
   });
   let panel: BulkPanel | null = null;
   const ui = input.ui;
@@ -192,5 +192,5 @@ export function bulkAcceptedText(results: readonly BulkEntry[]): string {
 
 /** 1 日の上限を超えて、何も予約しなかったときの文言。 */
 export function bulkDayCapText(cap: { readonly limit: number; readonly used: number; readonly needed: number }): string {
-  return `この開催日に受け付けられる上限(${cap.limit})を超えるため、何も予約していません(現在 ${cap.used}・追加で必要 ${cap.needed})。`;
+  return `この開催日に受け付けられる上限(${cap.limit} 件)を超えるため、何も予約していません(現在 ${cap.used} 件・追加で必要 ${cap.needed} 件)。`;
 }
