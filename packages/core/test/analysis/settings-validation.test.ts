@@ -92,8 +92,8 @@ describe("設定画面の共有定数(ラベル・キー)", () => {
       expect(INCLUDE_COMBO_ODDS_LABELS.help).toContain("馬単");
     });
 
-    it("補助文の費用説明が馬単も1レースあたり1リクエスト追加であることに言及すること(Issue #122)", () => {
-      expect(INCLUDE_COMBO_ODDS_LABELS.help).toMatch(/馬単[^。]*1レースあたり[^。]*1リクエスト追加/);
+    it("補助文の費用説明が馬単も1レースあたりの取得が1回増えることに言及すること(Issue #122)", () => {
+      expect(INCLUDE_COMBO_ODDS_LABELS.help).toMatch(/馬単[^。]*1レースあたりの取得が常に1回増えます/);
     });
 
     // 【Issue #125(#24-E3b)で改訂】旧版(#122時点)は「配分に使うかどうかは下記の設定に従う」
@@ -132,8 +132,8 @@ describe("設定画面の共有定数(ラベル・キー)", () => {
       expect(INCLUDE_COMBO_ODDS_LABELS.help).toContain("3連単");
     });
 
-    it("補助文の費用説明が3連単も1レースあたり1リクエスト追加であることに言及すること(Issue #137)", () => {
-      expect(INCLUDE_COMBO_ODDS_LABELS.help).toMatch(/3連単[^。]*1レースあたり[^。]*1リクエスト追加/);
+    it("補助文の費用説明が3連単も1レースあたりの取得が1回増えることに言及すること(Issue #137)", () => {
+      expect(INCLUDE_COMBO_ODDS_LABELS.help).toMatch(/3連単は中央競馬で、1レースあたりの取得が常に1回増えます/);
     });
 
     // 【Issue #283で改訂】旧版は、ユーザー判断(2026-09-27)「地方は当面取らない」を必ず明示していた
@@ -150,7 +150,11 @@ describe("設定画面の共有定数(ラベル・キー)", () => {
     });
 
     it("補助文が『地方競馬の3連複・3連単は頭数ぶん(最大18)のリクエスト』と書き、中央の3連単は1レースあたり1リクエストであること(Issue #283)", () => {
-      expect(INCLUDE_COMBO_ODDS_LABELS.help).toContain("地方競馬の3連複・3連単は頭数ぶん(最大18)のリクエスト");
+      expect(INCLUDE_COMBO_ODDS_LABELS.help).toContain("地方競馬の3連複・3連単は、1レースあたりの取得が頭数ぶん(最大18回)増えます");
+    });
+
+    it("補助文に通信の用語「リクエスト」を出さない(Issue #846。#839 の方針: 画面には「取得が N 回増える」と書く)", () => {
+      expect(INCLUDE_COMBO_ODDS_LABELS.help).not.toContain("リクエスト");
     });
 
     it("補助文に所要時間の数値(約24秒・+約5分・最大16リクエスト)が残っていないこと(Issue #283: 導出の前提が cloud と食い違う)", () => {
@@ -202,8 +206,8 @@ describe("設定画面の共有定数(ラベル・キー)", () => {
       expect(INCLUDE_COMBO_ODDS_LABELS.help).toContain("枠連");
     });
 
-    it("補助文の費用説明が枠連も1レースあたり常に1リクエスト追加であることに言及すること(Issue #148)", () => {
-      expect(INCLUDE_COMBO_ODDS_LABELS.help).toMatch(/枠連[^。]*1レースあたり[^。]*1リクエスト追加/);
+    it("補助文の費用説明が枠連も1レースあたりの取得が常に1回増えることに言及すること(Issue #148)", () => {
+      expect(INCLUDE_COMBO_ODDS_LABELS.help).toMatch(/枠連は中央・地方とも、1レースあたりの取得が常に1回増えます/);
     });
 
     // 3連単と異なり枠連は中央・地方とも取得する。「地方では取得しません」が枠連に対して

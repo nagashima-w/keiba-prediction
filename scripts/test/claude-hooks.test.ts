@@ -677,6 +677,23 @@ describe("C-B: ja-lint-hook GitHub の本文(PreToolUse Bash)", () => {
     expect(run(JA_HOOK, bash("gh api x -F body=@missing.md", dir)).stdout).toBe("");
   });
 
+  it("@パス が通常のファイルでない(/dev/zero・ディレクトリ)・上限(1 MiB)を超える大きさのときは読まず、何も出さずに終了コード 0 で終わる(Issue #846)", () => {
+    const dir = realTmp();
+    mkdirSync(path.join(dir, "sub"));
+    const limit = 1024 * 1024;
+    write(path.join(dir, "under.md"), `${BODY}\n`);
+    write(path.join(dir, "at.md"), Buffer.concat([Buffer.from(`${BODY}\n`), Buffer.alloc(limit - Buffer.byteLength(`${BODY}\n`), "a")]).toString()); // ちょうど上限(1 MiB)
+    write(path.join(dir, "over.md"), `${BODY}\n` + "a".repeat(limit + 1));
+    write(path.join(dir, "over.json"), JSON.stringify({ body: BODY, pad: "a".repeat(limit + 1) }));
+    expect(ctx("gh api x -F body=@under.md", dir)).toContain("meta_filler");
+    expect(ctx("gh api x -F body=@at.md", dir)).toContain("meta_filler"); // 上限ちょうどは読む
+    for (const cmd of ["gh api x -F body=@/dev/zero", "gh api x -F body=@sub", "gh api x -F body=@over.md", "gh api x --input over.json", "gh api x --input /dev/zero"]) {
+      const r = run(JA_HOOK, bash(cmd, dir));
+      expect(r.code, cmd).toBe(0);
+      expect(r.stdout, cmd).toBe("");
+    }
+  });
+
   it("--input の JSON の body(文字列)を読む。文字列でない・壊れた JSON は何もしない", () => {
     const dir = realTmp();
     write(path.join(dir, "in.json"), JSON.stringify({ title: "t", body: BODY }));

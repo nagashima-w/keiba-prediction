@@ -110,7 +110,7 @@ export interface TargetsView {
   readonly races: readonly TargetsRace[];
 }
 
-const UNKNOWN_VENUE = "会場不明";
+const UNKNOWN_VENUE = "競馬場不明";
 
 function leadMinutesOf(round: number): number | null {
   const found = CLOSE_ROUNDS.find((r) => r.round === round);
