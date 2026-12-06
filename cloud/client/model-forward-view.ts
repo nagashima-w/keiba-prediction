@@ -15,7 +15,7 @@ export interface ForwardActions {
   readonly onForwardGroupToggle: (key: string) => void;
 }
 
-const HEAD = ["発走", "競馬場", "R", "レース", "状態", "理由", "買い目(馬番)", "賭け金", "払戻"];
+const HEAD = ["発走", "競馬場", "R", "レース", "状態", "理由", "単勝の買い目", "賭け金", "払戻"];
 
 function racesTable(rows: readonly ForwardRaceRow[]): VNode {
   return h("div", { class: "horse-table-wrap", role: "region", "aria-label": "新モデルのレースの一覧" }, [
