@@ -288,7 +288,7 @@ export function buildAnalysisEmbed(
           const markPrefix = h.mark !== null ? `${h.mark} ` : "";
           // 推定EV(Task#25): 発売前の概算EVである旨を末尾に「(推定)」で明示する(印の前置と共存)。
           const estimatedSuffix = h.evEstimated === true ? "(推定)" : "";
-          return `${markPrefix}${h.umaban}番 ${name} AI補正後${formatPercent(h.adjustedProb)} 複勝下限${formatOdds(h.placeOddsMin)} EV${formatEv(h.ev)}${estimatedSuffix}`;
+          return `${markPrefix}${h.umaban}番 ${name} LLM補正後${formatPercent(h.adjustedProb)} 複勝下限${formatOdds(h.placeOddsMin)} EV${formatEv(h.ev)}${estimatedSuffix}`;
         })
       : ["EVプラスの馬はありません(該当なし)"];
 

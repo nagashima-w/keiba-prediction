@@ -85,12 +85,12 @@ describe("buildPreviousDiff: 印", () => {
 });
 
 describe("buildPreviousDiff: 買い目と金額", () => {
-  it("追加・削除・金額の変化の点数と、主な行を出す", () => {
+  it("追加・削除・賭け金の変化の点数と、主な行を出す", () => {
     const p = prev({ allocation: alloc([bet("place", "01", 500), bet("place", "02", 300), bet("win", "03", 200)]) });
     const c = cur({ allocation: alloc([bet("place", "01", 800), bet("win", "03", 200), bet("place", "04", 100)]) });
     const lines = buildPreviousDiff(c, p).lines;
     // 前提: 3 種の変化がそれぞれ 1 点ずつあること
-    expect(lines[0]).toContain("追加 1点・削除 1点・金額の変化 1点");
+    expect(lines[0]).toContain("追加 1点・削除 1点・賭け金の変化 1点");
     expect(lines.filter((l) => l.startsWith("　")).length).toBe(3);
     expect(lines.some((l) => l.includes("追加") && l.includes("100円"))).toBe(true);
     expect(lines.some((l) => l.includes("削除") && l.includes("300円"))).toBe(true);
@@ -196,7 +196,7 @@ describe("buildPreviousDiff: 3着内率", () => {
     const lines = buildPreviousDiff(c, p).lines;
     expect(lines).toContain("3着内率 1番 馬1: 統計 30.0% → 35.0%(+5.0)");
     expect(lines.some((l) => l.includes("補正後 "))).toBe(false);
-    expect(lines).toContain("AI を使っていない分析(今回の分析)があるため、補正後の比較は省きます");
+    expect(lines).toContain("LLM を使っていない分析(今回の分析)があるため、補正後の比較は省きます");
   });
 
   it("AI なしの比較では、統計モデルの動きで馬を選ぶ(補正後だけが動いた馬は出さず、統計モデルが動いた馬は出す)", () => {
@@ -209,8 +209,8 @@ describe("buildPreviousDiff: 3着内率", () => {
 
   it("前の分析が AI なし(llmNote あり)でも同様。両方なら両方を名指しする", () => {
     const p = prev({ model: "claude-x", llmNote: "キー未登録", horses: [horse(1)] });
-    expect(buildPreviousDiff(cur({ ...NOAI }), p).lines).toContain("AI を使っていない分析(前の分析・今回の分析)があるため、補正後の比較は省きます");
-    expect(buildPreviousDiff(cur(), p).lines).toContain("AI を使っていない分析(前の分析)があるため、補正後の比較は省きます");
+    expect(buildPreviousDiff(cur({ ...NOAI }), p).lines).toContain("LLM を使っていない分析(前の分析・今回の分析)があるため、補正後の比較は省きます");
+    expect(buildPreviousDiff(cur(), p).lines).toContain("LLM を使っていない分析(前の分析)があるため、補正後の比較は省きます");
   });
 });
 
@@ -219,7 +219,7 @@ describe("buildPreviousDiff: 馬の集合が違うとき", () => {
     const c = cur({ horses: [horse(1, { mark: "◎" }), horse(2), horse(9, { mark: "▲", adjustedProb: 0.9 })] });
     const p = prev({ horses: [horse(1, { mark: "○" }), horse(2), horse(3, { mark: "◎" }), horse(4)] });
     const lines = buildPreviousDiff(c, p).lines;
-    expect(lines).toContain("前にだけ 2頭・今回にだけ 1頭(両方にいる馬だけ比べます)");
+    expect(lines).toContain("前の分析にだけ 2頭・今回の分析にだけ 1頭(両方にいる馬だけ比べます)");
     // 片方にだけいる馬(3・4・9)は印・確率の行に出ない
     expect(lines.filter((l) => /^(印|3着内率)/.test(l))).toEqual(["印 1番 馬1: ○ → ◎"]);
   });

@@ -3735,7 +3735,7 @@ describe("runAnalysis(騎手の成績を prior に渡す。Issue #226)", () => {
   it("ライブ(分析日=今日): 前年+当年の合計を、騎手IDで突合した馬の buildPriorInput に渡す。成績の無い馬・騎手IDなしの馬は undefined", async () => {
     const race = raceWithJockeys(RACE_ID, { J0001: RECORDS });
     await runAnalysis(parseRaceId(RACE_ID), parseKaisaiDate(KAISAI), deps(race));
-    // 2026 + 2025 = 騎乗1000・3着内320(2024 以前は入らない)。
+    // 2026 + 2025 = 騎乗1000・3着内320回(2024 以前は入らない)。
     expect(statsArgs()).toEqual([{ starts: 1000, placed: 320 }, undefined, undefined]);
   });
 

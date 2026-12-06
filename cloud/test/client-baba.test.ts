@@ -94,10 +94,10 @@ describe("クライアントの解析(api-analysis.ts)", () => {
 });
 
 describe("表示用データ(result.ts)", () => {
-  it("baba があれば見出し(AI に渡した当日の馬場)と行。無ければ null", () => {
+  it("baba があれば見出し(LLM に渡した当日の馬場)と行。無ければ null", () => {
     const withBaba = buildResultModel({ route: ROUTE, source: { kind: "ready", analysis: parsedWith(SNAP) } }).content!;
     expect(withBaba.baba).toEqual({ heading: BABA_HEADING, lines: dayBabaLines(BABA) });
-    expect(BABA_HEADING).toContain("AI に渡した");
+    expect(BABA_HEADING).toContain("LLM に渡した");
     const without = buildResultModel({ route: ROUTE, source: { kind: "ready", analysis: parsedWith({ ...SNAP, baba: undefined }) } }).content!;
     expect(without.baba).toBeNull();
   });

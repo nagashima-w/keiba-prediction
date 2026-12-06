@@ -27,7 +27,7 @@ export const FORMATION_SLOTS = 10;
 
 export const FORMATION_HEADING = "想定隊列図";
 /** 注記の共通の尾(材料の頭の文言は {@link FORMATION_NOTE} と {@link FORMATION_NOTE_NO_LATE} で違う)。 */
-const NOTE_TAIL = "(実際の隊列とは異なることがあります)。馬の実力・勝率は反映していません。縦の並びは重なりを避けるためで、内外を表しません。位置の計算に使う係数は経験則です。";
+const NOTE_TAIL = "(実際の隊列とは異なることがあります)。馬の実力・勝率は反映していません。縦の並びは重なりを避けるためで、内外を表しません。位置の計算に使う係数は、経験則で決めたものです。";
 /** 注記(1 頭でも `latePos` がある分析。4コーナーに近走の通過順位を使う)。 */
 export const FORMATION_NOTE = `道中は馬の脚質と近走の序盤の位置から、4コーナーは近走の4コーナーの通過順位から(無い馬は脚質と想定ペースから)の想定です${NOTE_TAIL}`;
 /** 注記(全馬の `latePos` が無い分析〈Issue #363 より前〉。4コーナーも脚質と想定ペースだけで決めるので、#362 のときの文言に戻す。Issue #375)。 */
@@ -188,7 +188,7 @@ function legendRow(h: AnalysisHorse): FormationLegendRow {
 function paceLineOf(a: AnalysisDetail, pace: PaceEstimate): string {
   if (pace === "不明") return "想定ペース: 不明(平均として描きます)";
   // 出どころ: LLM の展開予想に pace があればそれ(サーバが `race.pace` に優先して入れる)。無ければ逃げ馬の頭数からの規則の値。
-  return `想定ペース: ${pace}(${a.development?.pace != null ? "AI の展開予想" : "逃げ馬の頭数からの規則"})`;
+  return `想定ペース: ${pace}(${a.development?.pace != null ? "LLM の展開予想" : "逃げ馬の頭数からの規則"})`;
 }
 
 /**

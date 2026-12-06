@@ -194,7 +194,7 @@ describe("settingsFailureMessage(固定の文言。サーバの文面・HTTP の
     expect(settingsFailureMessage({ kind: "network" }, "load")).toContain("再読込");
     expect(settingsFailureMessage({ kind: "server-error" }, "load")).toContain("再読込");
     for (const failure of [{ kind: "network" }, { kind: "server-error" }, { kind: "unexpected", httpStatus: 500 }, { kind: "bad-request" }] as const) {
-      expect(settingsFailureMessage(failure, "save"), failure.kind).toContain("入力した内容は残っています");
+      expect(settingsFailureMessage(failure, "save"), failure.kind).toMatch(/入力した内容は残っ(ています|ているので)/);
     }
   });
 
@@ -202,12 +202,12 @@ describe("settingsFailureMessage(固定の文言。サーバの文面・HTTP の
     const stale = settingsFailureMessage({ kind: "bad-request", staleScreen: true }, "save");
     const plain = settingsFailureMessage({ kind: "bad-request" }, "save");
     expect(stale).toContain("保存できませんでした");
-    expect(stale).toContain("項目が更新されています");
+    expect(stale).toContain("保存しようとした項目が、すでに更新されています");
     expect(stale).toContain("控えてから");
     expect(stale).toContain("再読み込み");
     expect(stale).not.toContain("範囲外");
     expect(stale).not.toBe(plain);
-    expect(plain).toBe("設定を保存できませんでした。サーバが入力を受け付けませんでした(範囲外の値かもしれません)。入力した内容は残っています。内容を確認してください。");
+    expect(plain).toBe("設定を保存できませんでした。入力が受け付けられませんでした(範囲外の値かもしれません)。入力した内容は残っているので、内容を確認してください。");
     // 取得の文言は変わらない
     expect(settingsFailureMessage({ kind: "bad-request", staleScreen: true }, "load")).toBe(settingsFailureMessage({ kind: "bad-request" }, "load"));
   });

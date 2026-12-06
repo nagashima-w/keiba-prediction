@@ -104,7 +104,7 @@ describe("固定の文言", () => {
     expect(WIN_ODDS_NOTE).toContain("80%");
     expect(WIN_ODDS_NOTE).toContain("地方");
     expect(WIN_ODDS_NOTE).toContain("仮定");
-    expect(WIN_ODDS_NOTE).toContain("AIが勝率を直接判断した値ではありません");
+    expect(WIN_ODDS_NOTE).toContain("LLMが勝率を直接判断した値ではありません");
     expect(WIN_ODDS_NOTE).toContain("EV");
     expect(WIN_ODDS_NOTE).not.toMatch(/妙味|お得/);
     expect(WIN_ODDS_NOTE).not.toMatch(/https?:|@/);

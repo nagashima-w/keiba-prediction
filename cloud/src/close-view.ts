@@ -30,7 +30,7 @@ const REASON_TEXT: Readonly<Record<CloseReason, string>> = {
 };
 
 /** 組合せは分析時のオッズのまま(地方で組合せ ON の部分的な取り直し。Issue #379)であることを伝える 1 行。検証画面の説明文(`verify-close.ts`)とは別の文。 */
-export const CLOSE_COMBO_ANALYSIS_NOTE = "組合せのオッズは分析時のまま(単勝・複勝だけ取り直し)";
+export const CLOSE_COMBO_ANALYSIS_NOTE = "組合せのオッズは分析時のままです(単勝・複勝だけ取り直しました)。";
 
 export function closeReasonText(reason: CloseReason): string {
   return REASON_TEXT[reason];
@@ -61,7 +61,7 @@ export function closeSummaryLines(r: {
   readonly comboBasis?: CloseComboBasis;
 }): string[] {
   const reason = r.reason === null ? "" : `(${closeReasonText(r.reason)})`;
-  const head = r.status === "ok" ? "再計算した" : r.status === "failed" ? `失敗${reason}` : `行わなかった${reason}`;
+  const head = r.status === "ok" ? "再計算した" : r.status === "failed" ? `失敗した${reason}` : `行わなかった${reason}`;
   const hm = jstHm(r.firedAt);
   const lateMin = Math.floor(r.lateMs / 60_000);
   const lines = hm === null ? [head] : [head, `${hm}に実行${lateMin >= 1 ? `(${lateMin}分遅れ)` : ""}`];

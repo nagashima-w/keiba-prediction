@@ -166,7 +166,7 @@ describe("設定画面の VNode", () => {
     const failed = tree({ save: { kind: "error", message: "保存できませんでした(固定)" } });
     expect(findAll(failed, (n) => n.attrs?.["role"] === "alert").map(textOf)).toEqual(["保存できませんでした(固定)"]);
     expect(textOf(tree({ load: { kind: "ready", source: "default" } }))).toContain("まだ保存されていません");
-    expect(textOf(tree())).toContain("変更は、毎晩 21:00(日本時間)に行う翌日分の事前分析の計画から反映されます。その時刻より前に保存した変更は、翌日の分から効きます。すでに計画した日の分は変わりません。");
+    expect(textOf(tree())).toContain("変更は、毎晩 21:00(日本時間)に行う翌日分の事前分析の計画から反映されます。その時刻より前に保存した変更は、翌日の分から反映されます。すでに計画した日の分は変わりません。");
     expect(textOf(tree())).not.toContain("効きません");
   });
 

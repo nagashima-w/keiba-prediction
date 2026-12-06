@@ -11,7 +11,7 @@ import { noopActions } from "./client-fakes";
 
 /**
  * Issue #362(想定隊列図): 結果画面・発走前のカードの結果の VNode。
- * 節の位置(AI の展開予想のあと・「馬ごとの評価」の前)、出す条件、図の構造(列は data-slot)、凡例、許可リストで組み立てられること(canvas・style は使わない)。
+ * 節の位置(LLM の展開予想のあと・「馬ごとの評価」の前)、出す条件、図の構造(列は data-slot)、凡例、許可リストで組み立てられること(canvas・style は使わない)。
  */
 
 function horse(umaban: number, over: Partial<AnalysisHorse> = {}): AnalysisHorse {
@@ -53,7 +53,7 @@ const view = (a: AnalysisDetail): VNode => renderScreen(buildResultModel({ route
 const viewOpen = (a: AnalysisDetail): VNode => renderScreen(buildResultModel({ route: ROUTE, source: { kind: "ready", analysis: a }, notesOpen: true }), noopActions);
 
 describe("結果画面の想定隊列図の節(VNode)", () => {
-  it("節は 1 つ。見出し・注記・想定ペースの行・局面ごとの見出しと軸と図。順は『3着内率の上位5頭』のあと・『馬ごとの評価』の前、AI の展開予想のあと", () => {
+  it("節は 1 つ。見出し・注記・想定ペースの行・局面ごとの見出しと軸と図。順は『3着内率の上位5頭』のあと・『馬ごとの評価』の前、LLM の展開予想のあと", () => {
     const tree = viewOpen(analysis(four(), { text: "前が競る", pace: "ハイ" }));
     const sections = byClass(tree, "formation");
     expect(sections.length).toBe(1);

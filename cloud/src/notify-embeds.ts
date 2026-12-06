@@ -391,8 +391,8 @@ const BET_TYPE_LABELS: Readonly<Record<string, string>> = {
   quinella: "馬連",
   bracketQuinella: "枠連",
   exacta: "馬単",
-  trio: "三連複",
-  trifecta: "三連単",
+  trio: "3連複",
+  trifecta: "3連単",
 };
 
 /** 券種の表示順(同額のときの並び。core の `BET_TYPE_ORDER`〈`view/allocation-proposal-view.ts`〉と同じ。未知は末尾)。 */

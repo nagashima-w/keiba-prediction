@@ -53,18 +53,18 @@ describe("formatTokenCount(桁区切り。実行環境のロケールに依ら�
 
 describe("buildLlmUsage: 要約の1行", () => {
   it("1回・成功: 回数・時間・入力・出力(思考を含む)のトークン数。警告なし", () => {
-    expect(buildLlmUsage([OK])).toEqual({ summary: "LLM: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン", warnings: [] });
+    expect(buildLlmUsage([OK])).toEqual({ summary: "LLM の呼び出し: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン", warnings: [] });
   });
 
   it("再送(失敗 → 成功): 回数・時間は全部を合計し(失敗の時間も含む)、トークンは応答があった分。失敗の警告が出る", () => {
     const u = buildLlmUsage([FAILED, OK]);
-    expect(u.summary).toBe("LLM: 2回・3分41秒・入力 15,001・出力(思考を含む) 6,020 トークン"); // 180,001 + 41,234 = 221,235 ms
+    expect(u.summary).toBe("LLM の呼び出し: 2回・3分41秒・入力 15,001・出力(思考を含む) 6,020 トークン"); // 180,001 + 41,234 = 221,235 ms
     expect(u.warnings).toEqual(["失敗した呼び出しが 1 回ありました"]);
   });
 
   it("切り詰め(max_tokens)のあと再送で成功: 2回分を合計し、切り詰めの警告が出る。上限の数値は文言に書かない", () => {
     const u = buildLlmUsage([TRUNCATED, OK]);
-    expect(u.summary).toBe("LLM: 2回・2分11秒・入力 30,002・出力(思考を含む) 22,020 トークン"); // 90,000 + 41,234 = 131,234 ms
+    expect(u.summary).toBe("LLM の呼び出し: 2回・2分11秒・入力 30,002・出力(思考を含む) 22,020 トークン"); // 90,000 + 41,234 = 131,234 ms
     expect(u.warnings).toEqual(["出力の上限に達して途中で切れた呼び出しが 1 回ありました"]);
     expect(u.warnings.join("")).not.toMatch(/16,?000/);
   });
@@ -79,39 +79,39 @@ describe("buildLlmUsage: 要約の1行", () => {
 
   it("全回が失敗(フォールバックした分析): 回数と時間だけ。トークンの項は出さない。失敗の回数の警告", () => {
     const u = buildLlmUsage([FAILED, FAILED]);
-    expect(u.summary).toBe("LLM: 2回・6分00秒"); // 360,002 ms
+    expect(u.summary).toBe("LLM の呼び出し: 2回・6分00秒"); // 360,002 ms
     expect(u.warnings).toEqual(["失敗した呼び出しが 2 回ありました"]);
     expect(u.summary).not.toContain("トークン");
   });
 
   it("再生した呼び出しは合計に含める(その1件が、実際に消費した呼び出しの唯一の記録)。警告欄で「うち N 回は再生」と明示する", () => {
     const only = buildLlmUsage([REPLAYED]);
-    expect(only.summary, "再生の1件だけでも、元の値を合計に出す(除外すると費用が過小に見える)").toBe("LLM: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン");
+    expect(only.summary, "再生の1件だけでも、元の値を合計に出す(除外すると費用が過小に見える)").toBe("LLM の呼び出し: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン");
     expect(only.warnings).toEqual(["うち 1 回は、前の実行で記録した応答を再生したものです(時間・トークン数は元の呼び出しの値)"]);
     // 再生 + 実送信(再実行のあとに、別の呼び出しがあった)は、両方を足す
     const both = buildLlmUsage([REPLAYED, { ...OK, ms: 10_000, inputTokens: 1_000, outputTokens: 2_000 }]);
-    expect(both.summary).toBe("LLM: 2回・51秒・入力 16,001・出力(思考を含む) 8,020 トークン");
+    expect(both.summary).toBe("LLM の呼び出し: 2回・51秒・入力 16,001・出力(思考を含む) 8,020 トークン");
     expect(both.warnings).toHaveLength(1);
   });
 
   it("測っていない旧い記録の再生(時間・トークンが null): 値を足さず、要約は回数だけ。『記録が無い』警告を出す", () => {
     const u = buildLlmUsage([REPLAYED_NO_MEASURE]);
-    expect(u.summary).toBe("LLM: 1回");
+    expect(u.summary).toBe("LLM の呼び出し: 1回");
     expect(u.warnings).toEqual(["うち 1 回は、前の実行で記録した応答を再生したものです(時間・トークン数は元の呼び出しの値)", "一部の呼び出しは時間・トークン数の記録が無く、合計はその分を含みません"]);
   });
 
   it("一部だけ記録が無いとき: 記録のある分だけを合計し、『記録が無い』警告を出す(失敗の null は欠けではないので、警告の対象にしない)", () => {
     const u = buildLlmUsage([REPLAYED_NO_MEASURE, OK]);
-    expect(u.summary).toBe("LLM: 2回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン");
+    expect(u.summary).toBe("LLM の呼び出し: 2回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン");
     expect(u.warnings.some((w) => w.startsWith("一部の呼び出しは時間・トークン数の記録が無く"))).toBe(true);
     // 失敗の呼び出しだけが null を持つ場合は、欠けの警告を出さない
     expect(buildLlmUsage([FAILED, OK]).warnings.some((w) => w.includes("記録が無く"))).toBe(false);
   });
 
   it("入力だけ・出力だけが分かるときは、分かる側だけを出す", () => {
-    expect(buildLlmUsage([{ ...OK, outputTokens: null }]).summary).toBe("LLM: 1回・41秒・入力 15,001 トークン");
-    expect(buildLlmUsage([{ ...OK, inputTokens: null }]).summary).toBe("LLM: 1回・41秒・出力(思考を含む) 6,020 トークン");
-    expect(buildLlmUsage([{ ...OK, ms: null }]).summary).toBe("LLM: 1回・入力 15,001・出力(思考を含む) 6,020 トークン");
+    expect(buildLlmUsage([{ ...OK, outputTokens: null }]).summary).toBe("LLM の呼び出し: 1回・41秒・入力 15,001 トークン");
+    expect(buildLlmUsage([{ ...OK, inputTokens: null }]).summary).toBe("LLM の呼び出し: 1回・41秒・出力(思考を含む) 6,020 トークン");
+    expect(buildLlmUsage([{ ...OK, ms: null }]).summary).toBe("LLM の呼び出し: 1回・入力 15,001・出力(思考を含む) 6,020 トークン");
   });
 
   it("警告の並び: 切り詰め → 拒否 → 失敗 → 再生 → 記録の欠け。すべて重なっても、その順で1回ずつ", () => {

@@ -927,7 +927,7 @@ describe("地方(NAR)でも、前回の組合せオッズがキャッシュに�
     expect(firstTypes).toContain("trifecta"); // 前提: 三連単も1回目には入っていた(Issue #283)
     expect(types).not.toContain("trio");
     expect(types).not.toContain("trifecta"); // 三連単の軸もすべて404 → 前回のキャッシュは使わない
-    expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("三連単"))).toBe(true);
+    expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("3連単"))).toBe(true);
     expect(types).toEqual(expect.arrayContaining(["wide", "quinella", "exacta"])); // index.html 系は今回取れている
     expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("3連複"))).toBe(true);
   });
