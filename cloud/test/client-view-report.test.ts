@@ -160,14 +160,14 @@ describe("日報画面の VNode: レースごと(一言・印)と印別の成績
   });
 
   it("Issue #255: 文章が無い日報には、理由の注記(notice)を出す。文章がある日報には出さない", () => {
-    const NOTE = "LLM の文章はありません(キーが未登録、または LLM を使えなかったため、統計だけの日報です)。";
+    const NOTE = "LLM の文章はありません(API キーが未登録、または LLM を使えなかったため、統計だけの日報です)。";
     const noticeTexts = (t: VNode): string[] => byClass(t, "notice").map(textOf);
     // 前提(空振り防止): 文章のある日報の画面には、この注記が無い
     expect(noticeTexts(tree())).not.toContain(NOTE);
     const none = tree(report({ narrative: null, narrativeRaw: null, model: null }));
     expect(noticeTexts(none)).toContain(NOTE);
     const raw = tree(report({ narrative: null, narrativeRaw: "生の文章です" }));
-    expect(noticeTexts(raw)).toContain("LLM の応答を構造として読めなかったため、生の文章を載せています。");
+    expect(noticeTexts(raw)).toContain("LLM の応答を決まった形式で読み取れなかったため、応答の文章をそのまま載せています。");
   });
 
   it("生の文章(構造として読めなかった日報)は report-raw に出し、総括の節は出さない", () => {
@@ -238,7 +238,7 @@ describe("Issue #272: 日報画面の VNode: 印の定型の買い方(もしも)
   it("見出し『もしも…』は、印別の成績の後・レースごとの前。その日と累計の 2 組が、型の順の行で出る", () => {
     const t = tree(withWhatIf());
     const hs = headings(t);
-    const at = hs.indexOf("もしも(印の定型の買い方。各100円)");
+    const at = hs.indexOf("もしも印の定型で買っていたら(各100円)");
     expect(at).toBeGreaterThan(hs.indexOf("印別の成績(結果のあるレース。頭数 / 1着 / 3着内)"));
     expect(at).toBeLessThan(hs.indexOf("レースごと"));
     const lists = byClass(t, "verify-rows");

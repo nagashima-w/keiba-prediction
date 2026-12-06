@@ -107,8 +107,8 @@ export function breakdownFixture(): BreakdownSectionView[] {
       description: "サーバが組み立てた説明文(複勝)",
       note: "サーバが組み立てた注記(複勝)",
       rows: [
-        { label: "1〜3番人気", cells: [{ name: "件数(レース)", value: "2点(1R)" }, { name: "予想した期待値", value: "115.0%" }, { name: "実際の回収率", value: "162.5%" }, { name: "注意", value: "参考(30レース未満)" }] },
-        { label: "4〜6番人気", cells: [{ name: "件数(レース)", value: "0点(0R)" }] },
+        { label: "1〜3番人気", cells: [{ name: "点数(レース数)", value: "2点(1R)" }, { name: "予想した期待値", value: "115.0%" }, { name: "実際の回収率", value: "162.5%" }, { name: "注意", value: "参考(30レース未満)" }] },
+        { label: "4〜6番人気", cells: [{ name: "点数(レース数)", value: "0点(0R)" }] },
       ],
     },
     { heading: "単勝人気と複勝順位のずれ", description: "サーバが組み立てた説明文(ずれ)", note: "サーバが組み立てた注記(ずれ)", rows: [] },

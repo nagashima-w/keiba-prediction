@@ -290,7 +290,7 @@ describe("手動の作成と作成中のポーリング", () => {
     for (let i = 0; i < REPORT_MAX_FAILURES + 2; i += 1) await a.timers.advance(REPORT_POLL_MS);
     expect(a.timers.pending()).toBe(0);
     expect(a.n.calls.filter((c) => c === "GET /api/reports/20261010").length).toBe(1 + REPORT_MAX_FAILURES);
-    expect(a.screen.model().notice!.text).toContain("自動更新を止めました");
+    expect(a.screen.model().notice!.text).toContain("自動確認を止めました");
 
     const b = setup();
     b.n.script["GET /api/reports"] = [ok({ reports: [] })];

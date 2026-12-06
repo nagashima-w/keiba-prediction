@@ -16,5 +16,5 @@ export const PROPOSED_BET_LABELS: ReadonlyArray<{ readonly type: ProposedBetType
   { type: "bracketQuinella", label: "枠連" },
   { type: "exacta", label: "馬単" },
   { type: "trio", label: "3連複" },
-  { type: "trifecta", label: "三連単" },
+  { type: "trifecta", label: "3連単" },
 ];

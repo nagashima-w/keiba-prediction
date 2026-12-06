@@ -64,8 +64,8 @@ describe("整形(core の view/verify-format の関数を直接使う。書式�
   it("区分の名前は 全体・中央のみ・地方のみ", () => {
     expect(["all", "central", "nar"].map((v) => venueFilterLabel(v as "all"))).toEqual(["全体", "中央のみ", "地方のみ"]);
   });
-  it("券種の並びは exe の内訳と同じ(複勝・単勝・ワイド・馬連・枠連・馬単・3連複・三連単)で、8 つすべて", () => {
-    expect(PROPOSED_BET_LABELS.map((x) => x.label)).toEqual(["複勝", "単勝", "ワイド", "馬連", "枠連", "馬単", "3連複", "三連単"]);
+  it("券種の並びは exe の内訳と同じ(複勝・単勝・ワイド・馬連・枠連・馬単・3連複・3連単)で、8 つすべて", () => {
+    expect(PROPOSED_BET_LABELS.map((x) => x.label)).toEqual(["複勝", "単勝", "ワイド", "馬連", "枠連", "馬単", "3連複", "3連単"]);
     expect(new Set(PROPOSED_BET_LABELS.map((x) => x.type)).size).toBe(8);
   });
   it("未知の券種の注記: 0 点は null、あれば券種コード・点数・賭け金合計を含む", () => {
@@ -83,11 +83,11 @@ describe("buildVerifyModel: 集計があるとき", () => {
   it("累積回収率: 賭け数・投資額・回収額・回収率の 4 タイル(回収率が強調)と、払戻内訳・集計の内訳 6 行", () => {
     expect(model.bet?.tiles).toEqual([
       { label: "賭け数", value: "52点", strong: false },
-      { label: "投資額", value: "5,200円", strong: false },
-      { label: "回収額", value: "4,994円", strong: false },
+      { label: "賭け金", value: "5,200円", strong: false },
+      { label: "払戻", value: "4,994円", strong: false },
       { label: "回収率", value: "96.0%", strong: true },
     ]);
-    expect(model.bet?.payoutLine).toBe("払戻内訳: 実配当 20件 / 近似 1件(実配当が無い点は複勝下限で近似)");
+    expect(model.bet?.payoutLine).toBe("払戻の内訳: 実配当 20件 / 近似 1件(実際の配当が無い買い目は、複勝下限で近似)");
     expect(model.bet?.exclusions).toEqual([
       { label: "集計", value: "120件" },
       { label: "結果未取込で除外", value: "7件" },
@@ -109,12 +109,12 @@ describe("buildVerifyModel: 集計があるとき", () => {
       { label: "枠連", count: "15点", rate: "75.0%" },
       { label: "馬単", count: "20点", rate: "50.0%" },
       { label: "3連複", count: "10点", rate: "0.0%" },
-      { label: "三連単", count: "5点", rate: "225.0%" },
+      { label: "3連単", count: "5点", rate: "225.0%" },
     ]);
     expect(model.proposed?.population).toEqual([
       { label: "配分あり", value: "90件" },
       { label: "見送り", value: "10件" },
-      { label: "未到達", value: "15件" },
+      { label: "配分計算に未到達", value: "15件" },
       { label: "記録なし", value: "5件" },
     ]);
     expect(model.proposed?.unjudged).toBeNull();
@@ -148,13 +148,13 @@ describe("buildVerifyModel: 集計があるとき", () => {
     expect(model.bet?.description).toContain("一律 100 円");
   });
 
-  it("Issue #16: 一律 100 円の比較は、合算の値で「同じ買い目に一律 100 円なら 回収率 X(投資額 / 回収額)」の 1 行にする。一律の賭け金が 0 なら出さない", () => {
+  it("Issue #16: 一律 100 円の比較は、合算の値で「同じ買い目に一律 100 円なら回収率 X(賭け金・払戻)」の 1 行にする。一律の賭け金が 0 なら出さない", () => {
     expect(model.proposed?.flat).toBeNull(); // 既定の summary は一律の賭け金 0
     const r = report();
     const withFlat = report({ proposedBet: { ...r.proposedBet, overall: summary({ ...r.proposedBet.overall, flatStake: 30000, flatReturn: 29490, flatRecoveryRate: 0.983 }), byType: { ...r.proposedBet.byType, place: summary({ flatStake: 999900, flatReturn: 1, flatRecoveryRate: 0.5 }) } } });
     const m = buildVerifyModel(input({ load: { kind: "ready", outcome: ready({}, withFlat) } }));
     // 合算(overall)の値を使う(券種別の値を取り違えない)
-    expect(m.proposed?.flat).toBe("同じ買い目に一律 100 円なら 回収率 98.3%(投資額 30,000円 / 回収額 29,490円)");
+    expect(m.proposed?.flat).toBe("同じ買い目に一律 100 円なら回収率 98.3%(賭け金 30,000円・払戻 29,490円)");
     // タイルは配分ベースのまま(一律の値を混ぜない)
     expect(m.proposed?.tiles.map((t) => t.value)).toEqual(["300点", "123,456円", "130,000円", "105.3%"]);
   });
@@ -234,7 +234,7 @@ describe("buildVerifyModel: 補正方向×結果・キャリブレーション�
 
   it("キャリブレーション: 20 帯の行。帯・予測件数・複勝件数・実複勝率・予測−実績(符号と過信/過小評価/一致)と、帯グラフ(実複勝率 ×1000 の整数/1000)", () => {
     const rows = model.calibration?.rows ?? [];
-    expect(model.calibration?.heading).toBe("キャリブレーション(推定確率帯ごとの実複勝率・過信バイアス)");
+    expect(model.calibration?.heading).toBe("キャリブレーション(予測した確率の帯ごとの実複勝率と、過信の傾向)");
     expect(rows).toHaveLength(20);
     expect(rows.map((r) => r.label).slice(0, 3)).toEqual(["0〜5%", "5〜10%", "10〜15%"]);
     expect(rows[19]?.label).toBe("95〜100%");
@@ -302,8 +302,8 @@ describe("buildVerifyModel: プロンプト版別の比較(Issue #220。Issue #4
     // 版不明の注記は、版不明のカードを出す過去の版のページだけ(旧データと LLM 未使用の両方を含む)
     expect(model.versions?.unknownNote).toBeNull();
     expect(past.versions?.cards.map((c) => c.title)).toEqual(["版不明"]);
-    expect(past.versions?.unknownNote).toContain("版記録導入前の旧データ");
-    expect(past.versions?.unknownNote).toContain("APIキー未設定");
+    expect(past.versions?.unknownNote).toContain("版を記録する前の古いデータ");
+    expect(past.versions?.unknownNote).toContain("API キー未設定");
     const known = buildVerifyModel(inputWith(countsOf([80, 40, 35]).slice(0, 2), { page: "past" }));
     expect(known.versions?.unknownNote).toBeNull();
   });
@@ -315,8 +315,8 @@ describe("buildVerifyModel: プロンプト版別の比較(Issue #220。Issue #4
     expect(first?.included).toBe("集計件数 80件");
     expect(first?.tiles).toEqual([
       { label: "賭け数", value: "52点", strong: false },
-      { label: "投資額", value: "5,200円", strong: false },
-      { label: "回収額", value: "4,994円", strong: false },
+      { label: "賭け金", value: "5,200円", strong: false },
+      { label: "払戻", value: "4,994円", strong: false },
       { label: "回収率", value: "96.0%", strong: true },
     ]);
     expect(second?.instructions).toBe("追加指示: なし");
@@ -625,10 +625,10 @@ describe("対応表の信頼区間と判定(Issue #254)", () => {
     expect(widths[2]!).toBeLessThan(widths[3]!);
   });
 
-  it("既定は補正後(AI)。切替の候補は 補正後(AI)・補正前(統計) の 2 つで、今のほうが current", () => {
+  it("既定は補正後(LLM)。切替の候補は 補正後(LLM)・補正前(統計) の 2 つで、今のほうが current", () => {
     const m = calib();
     expect(m.targets).toEqual([
-      { target: "adjusted", label: "補正後(AI)", current: true },
+      { target: "adjusted", label: "補正後(LLM)", current: true },
       { target: "prior", label: "補正前(統計)", current: false },
     ]);
     const p = calib({ calibrationTarget: "prior" });
@@ -709,7 +709,7 @@ describe("対応表の信頼区間と判定(Issue #254)", () => {
       expect(d).toContain("95%区間");
       expect(d).toContain("30件未満");
       expect(d).toContain("独立");
-      expect(d).toContain("1 帯程度は偶然");
+      expect(d).toContain("1 帯程度は、偶然");
     }
   });
 
@@ -840,7 +840,7 @@ describe("Issue #271: 版別カードに、補正前(統計モデル)の対応�
   it("閉じたカードにも Brier の 1 行を出す(補正前・補正後・頭数・レース数。レース数は集計件数)", () => {
     const [first] = buildVerifyModel(input()).versions?.cards ?? [];
     expect(first?.expanded).toBe(false); // 前提: 閉じている
-    expect(first?.quality).toBe("Brier 補正前 0.1661 / 補正後 0.1655(395頭・80レース)");
+    expect(first?.quality).toBe("予測のずれ(Brier) 補正前 0.1661 / 補正後 0.1655(395頭・80レース)");
   });
 
   it("レース数が 30 未満の版は、カード自体を出さない(Issue #481。Brier の値を持っていても、どのページにも出ない。旧版は値だけを隠して『レース数不足』と出していた)", () => {
@@ -865,21 +865,21 @@ describe("Issue #271: 版別カードに、補正前(統計モデル)の対応�
     const v = { ...versionsFixture()[0]!, includedAnalysisCount: races };
     const card = buildVerifyModel(withVersions([v])).versions?.cards[0];
     expect(card === undefined).toBe(!shown);
-    expect(card?.quality.startsWith("Brier 補正前 0.1661") ?? false).toBe(shown);
+    expect(card?.quality.startsWith("予測のずれ(Brier) 補正前 0.1661") ?? false).toBe(shown);
     expect(card?.quality ?? "").not.toContain("レース数不足");
   });
 
   it("Brier は小数第 4 位に丸める。求められなかった方は - と出す(もう一方は出す)", () => {
     const v = { ...versionsFixture()[0]!, quality: { evaluatedCount: 12, priorBrier: 0.123456, adjustedBrier: null } };
-    expect(buildVerifyModel(withVersions([v])).versions?.cards[0]?.quality).toBe("Brier 補正前 0.1235 / 補正後 -(12頭・80レース)");
+    expect(buildVerifyModel(withVersions([v])).versions?.cards[0]?.quality).toBe("予測のずれ(Brier) 補正前 0.1235 / 補正後 -(12頭・80レース)");
     const w = { ...versionsFixture()[0]!, quality: { evaluatedCount: 12, priorBrier: null, adjustedBrier: 0 } };
-    expect(buildVerifyModel(withVersions([w])).versions?.cards[0]?.quality).toBe("Brier 補正前 - / 補正後 0.0000(12頭・80レース)");
+    expect(buildVerifyModel(withVersions([w])).versions?.cards[0]?.quality).toBe("予測のずれ(Brier) 補正前 - / 補正後 0.0000(12頭・80レース)");
   });
 
   it("開いたカードは、補正後の表に続けて補正前の表(20 帯)を持つ。補正前の表の行は補正前の帯から作る(補正後の帯と取り違えない)", () => {
     const keys = buildVerifyModel(input()).versions?.cards.map((c) => c.key) ?? [];
     const [a] = buildVerifyModel(input({ expandedVersions: [keys[0]!] })).versions?.cards ?? [];
-    expect(a?.calibrationLabel).toBe("補正後(AI)");
+    expect(a?.calibrationLabel).toBe("補正後(LLM)");
     expect(a?.priorCalibrationLabel).toBe("補正前(統計)");
     expect(a?.calibrationRows).toHaveLength(20);
     expect(a?.priorCalibrationRows).toHaveLength(20);
@@ -948,12 +948,12 @@ describe("Issue #352: 締切直前の再計算との比較の節(model.close)", 
   it("行は 5 分前・直前。ラベルは leadMinutes から作る(直前は暫定と明記)。件数は 「ok/対象」、回収率は分析時と再計算を別の項目に、投資額は分析時と再計算の両方", () => {
     const close = withClose().close!;
     expect(close.heading).toBe("締切直前の再計算との比較");
-    expect(close.rows.map((r) => r.label)).toEqual(["5分前", "直前(発走2分前・暫定)"]);
+    expect(close.rows.map((r) => r.label)).toEqual(["発走5分前", "直前(発走2分前・暫定)"]);
     expect(close.rows[0]!.cells).toEqual([
       { name: "件数(再計算できた/対象)", value: "12/15件" },
       { name: "回収率(分析時)", value: "90.0%" },
       { name: "回収率(再計算)", value: "110.0%" },
-      { name: "投資額(分析時→再計算)", value: "12,000円→11,000円" },
+      { name: "賭け金(分析時→再計算)", value: "12,000円→11,000円" },
       { name: "注意", value: "参考(件数が少ない)" },
     ]);
     expect(close.rows[1]!.cells.map((c) => c.value)).toEqual(["30/31件", "110.0%", "90.0%", "30,000円→29,000円"]);
@@ -969,7 +969,7 @@ describe("Issue #352: 締切直前の再計算との比較の節(model.close)", 
     const fx = closeFixture();
     expect(fx.rounds[0]!.leadMinutes).toBe(5); // 前提: 元の値は 5(7 に変えて初めて、ベタ書きの「5分前」と区別できる)
     const changed = { ...fx, rounds: [{ ...fx.rounds[0]!, leadMinutes: 7 }, fx.rounds[1]!] };
-    expect(withClose(changed).close!.rows.map((r) => r.label)).toEqual(["7分前", "直前(発走2分前・暫定)"]);
+    expect(withClose(changed).close!.rows.map((r) => r.label)).toEqual(["発走7分前", "直前(発走2分前・暫定)"]);
   });
 
   it("★「参考」の印は ok の件数が 30 件未満の行だけ(29 件は付き、30 件は付かない。置き値の境界)", () => {
@@ -1000,7 +1000,7 @@ describe("Issue #352: 締切直前の再計算との比較の節(model.close)", 
   it("行の見出しに、サーバが渡した基準の語(basisLabel)を足す。null なら足さない(Issue #379。組合せは分析時のオッズの行を別の行として見分ける)", () => {
     const fx = closeFixture();
     const mixed = { ...fx, rounds: [fx.rounds[0]!, { ...fx.rounds[0]!, basisLabel: "組合せは分析時のオッズ" }, fx.rounds[1]!] };
-    expect(withClose(mixed).close!.rows.map((r) => r.label)).toEqual(["5分前", "5分前・組合せは分析時のオッズ", "直前(発走2分前・暫定)"]);
+    expect(withClose(mixed).close!.rows.map((r) => r.label)).toEqual(["発走5分前", "発走5分前・組合せは分析時のオッズ", "直前(発走2分前・暫定)"]);
   });
 
   it("クライアントは区分で比較を加工しない(区分ごとの値はサーバが決めて渡す。Issue #379。同じ値を渡せば、どの区分のタブでも同じ節が出る)", () => {
@@ -1028,8 +1028,8 @@ describe("Issue #384: 人気帯ごとの期待値と回収率の節(model.breakd
       ["単勝人気と複勝順位のずれ", "サーバが組み立てた説明文(ずれ)", "サーバが組み立てた注記(ずれ)"],
     ]);
     expect(sections[0]!.rows).toEqual([
-      { label: "1〜3番人気", bar: null, cells: [{ name: "件数(レース)", value: "2点(1R)" }, { name: "予想した期待値", value: "115.0%" }, { name: "実際の回収率", value: "162.5%" }, { name: "注意", value: "参考(30レース未満)" }] },
-      { label: "4〜6番人気", bar: null, cells: [{ name: "件数(レース)", value: "0点(0R)" }] },
+      { label: "1〜3番人気", bar: null, cells: [{ name: "点数(レース数)", value: "2点(1R)" }, { name: "予想した期待値", value: "115.0%" }, { name: "実際の回収率", value: "162.5%" }, { name: "注意", value: "参考(30レース未満)" }] },
+      { label: "4〜6番人気", bar: null, cells: [{ name: "点数(レース数)", value: "0点(0R)" }] },
     ]);
     expect(sections[1]!.rows).toEqual([]);
   });
@@ -1037,5 +1037,66 @@ describe("Issue #384: 人気帯ごとの期待値と回収率の節(model.breakd
   it("管理者でも閲覧者でも同じ(検証画面の他の節と同じ扱い)", () => {
     expect(withBreakdown(breakdownFixture(), { admin: false }).breakdown).toEqual(withBreakdown(breakdownFixture(), { admin: true }).breakdown);
     expect(withBreakdown(breakdownFixture(), { admin: false }).breakdown).toHaveLength(2);
+  });
+});
+
+describe("Issue #841: 検証画面の文言", () => {
+  const modelJson = (m: unknown): string => JSON.stringify(m);
+
+  it("★回の行名は「第N回(発走M分前)」(「回3」は語順違い)。1 つ目も「発走M分前」", () => {
+    const fx = closeFixture();
+    const third = { ...fx.rounds[1]!, round: 3, leadMinutes: 10 };
+    const m = buildVerifyModel(input({ load: { kind: "ready", outcome: ready({ closeComparison: { ...fx, rounds: [fx.rounds[0]!, fx.rounds[1]!, third] } }) } }));
+    expect(m.close!.rows.map((r) => r.label)).toEqual(["発走5分前", "直前(発走2分前・暫定)", "第3回(発走10分前)"]);
+  });
+
+  it("★賭け金・払戻の語にそろえる(投資額・回収額を出さない)。一律 100 円の行も", () => {
+    const m = buildVerifyModel(input());
+    expect(m.bet!.tiles.map((t) => t.label)).toEqual(["賭け数", "賭け金", "払戻", "回収率"]);
+    const json = modelJson(m);
+    expect(json).not.toContain("投資額");
+    expect(json).not.toContain("回収額");
+    expect(json).toContain("払戻の内訳: ");
+    expect(json).toContain("実際の配当が無い買い目は、複勝下限で近似");
+  });
+
+  it("★画面に「AI」を出さない(LLM にそろえる)。補正後の切替・説明・印別の説明", () => {
+    const m = buildVerifyModel(input());
+    expect(m.calibration!.targets.map((t) => t.label)).toEqual(["補正後(LLM)", "補正前(統計)"]);
+    const json = modelJson(m);
+    expect(json).not.toMatch(/(^|[^A-Za-z])AI([^A-Za-z]|$)/);
+    expect(json).toContain("LLM が確率を上げた馬・下げた馬・据え置いた馬が、実際に複勝圏に来たかを見ます。");
+    expect(modelJson(buildVerifyModel(input({ calibrationTarget: "prior" })).calibration!.description)).toContain("LLM を使わなかった分析は補正後と同じです。");
+    expect(modelJson(buildVerifyModel(input({ calibrationTarget: "adjusted" })).calibration!.description)).toContain("補正後(LLM が補正した確率)");
+  });
+
+  it("母集団は「分析の内訳」(統計の用語を出さない)。未到達は配分の計算に至らなかった分析", () => {
+    const p = buildVerifyModel(input()).proposed!;
+    expect(p.populationHeading).toBe("分析の内訳");
+    expect(p.population.map((r) => r.label)).toEqual(["配分あり", "見送り", "配分計算に未到達", "記録なし"]);
+  });
+
+  it("発走時刻を確認できなかった分析の注記: 古い・読み取れない状態・先読みの説明。exe・R2 を出さない", () => {
+    const affecting = buildVerifyModel(input({ load: { kind: "ready", outcome: ready({ startTimeGaps: { lost: 5, affecting: 2 } }) } })).notices[0]!.text;
+    expect(affecting).toBe(
+      "発走時刻を確認できなかった古い分析が 5件あります(分析の詳細を読めませんでした。詳細が無い・読み取れない状態になっている・まだ書き込み中などの理由があります)。うち 2件は、先読み(結果が出たあとの情報が混ざること)の判定が発走時刻によって決まるため、判定が実際と違う可能性があります。",
+    );
+    const harmless = buildVerifyModel(input({ load: { kind: "ready", outcome: ready({ startTimeGaps: { lost: 5, affecting: 0 } }) } })).notices[0]!.text;
+    expect(harmless).toBe("発走時刻を確認できなかった分析が 5件ありますが、先読み(結果が出たあとの情報が混ざること)の判定には影響しません。");
+    expect(affecting).not.toMatch(/exe|旧い|壊れて/);
+  });
+
+  it("キャリブレーション・版別・Brier の見出しと説明", () => {
+    const m = buildVerifyModel(input());
+    expect(m.calibration!.heading).toBe("キャリブレーション(予測した確率の帯ごとの実複勝率と、過信の傾向)");
+    expect(m.calibration!.description).toContain("95%区間は、その帯の件数から求めた実際の複勝率の幅です(Wilson 区間という計算方法を使っています)。狭いほど件数が十分です。");
+    expect(m.calibration!.description).toContain("区間は目安です。20 帯のうち 1 帯程度は、偶然に区間を外れます。");
+    expect(m.marks!.description).toBe("印を付けた馬が実際に好走しているかを見ます(複勝率は 3 着以内、勝率は 1 着)。");
+    expect(m.versions!.description).toBe(
+      "プロンプトの版ごとに、累積回収率・キャリブレーション・Brier を並べています。版別の表は、中央・地方の区分によらず全体の集計です。同じ版でも追加指示が違えば別条件です。Brier は予測と結果のずれの平均で、小さいほど良い値です。版ごとにレースが違うので、差は目安です。",
+    );
+    expect(m.versions!.cards[0]!.quality).toContain("予測のずれ(Brier) 補正前 ");
+    const past = buildVerifyModel(input({ page: "past" }));
+    expect(past.versions!.unknownNote).toBe("「版不明」には、版を記録する前の古いデータと、API キー未設定で LLM を使わずに実行した分析の両方が含まれます(区別できません)。");
   });
 });

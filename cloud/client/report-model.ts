@@ -304,9 +304,9 @@ export function templateRows(w: Readonly<Record<string, ReportTemplateStat>>): R
 }
 
 /** 「もしも」の節の見出しと説明(固定文言)。月報(Issue #279)の画面も同じ文言を使う。 */
-export const WHATIF_HEADING = "もしも(印の定型の買い方。各100円)";
+export const WHATIF_HEADING = "もしも印の定型で買っていたら(各100円)";
 export const WHATIF_NOTE =
-  "毎レース各100円で買っていたときの成績です(印の付いたレース全部が対象。実際の配分とは点数も賭け金も揃いません)。判定不能と対象外は成績に含めません。取消・除外の馬を含む型は返還として、賭け金と払戻に含めます。";
+  "毎レース各100円で買っていたときの成績です(印の付いたレース全部が対象。実際の配分とは点数も賭け金もそろいません)。判定不能と対象外は成績に含めません。取消・除外の馬を含む買い方は返還として扱い、賭け金と払戻に含めます。";
 
 function whatIfOf(report: ReportDetail): WhatIfView | null {
   const day = report.stats.whatIf;
@@ -371,8 +371,8 @@ function bodyOf(report: ReportDetail): ReportBodyView {
       report.narrative !== null
         ? null
         : report.narrativeRaw !== null
-          ? "LLM の応答を構造として読めなかったため、生の文章を載せています。"
-          : "LLM の文章はありません(キーが未登録、または LLM を使えなかったため、統計だけの日報です)。",
+          ? "LLM の応答を決まった形式で読み取れなかったため、応答の文章をそのまま載せています。"
+          : "LLM の文章はありません(API キーが未登録、または LLM を使えなかったため、統計だけの日報です)。",
     summary: report.narrative?.summary ?? null,
     good: report.narrative?.good ?? [],
     improve: report.narrative?.improve ?? [],
@@ -442,7 +442,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       } else {
         notice = {
           tone: "info",
-          text: `この日の日報はまだありません。その日に分析したレースがあれば、分析と結果が揃ったあとに自動で作られます(分析したレースが無い日は作られません)。${readOnly ? "" : "すぐに作るときは、下のボタンで依頼できます。"}`,
+          text: `この日の日報はまだありません。分析したレースがある日は、分析と結果がそろったあとに自動で作られます(分析したレースが無い日は作られません)。${readOnly ? "" : "すぐに作るときは、下のボタンで依頼できます。"}`,
         };
       }
       // 閲覧者(Issue #238)には作成のボタンを出さない(作成は管理者だけ。サーバも 403)。
@@ -460,7 +460,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     notice = { tone: "error", text: run.message };
   }
   if (input.pollStopped && notice !== null && notice.tone === "wait") {
-    notice = { tone: "wait", text: "作成の確認の自動更新を止めました。「更新」を押すと、もう一度確認します。" };
+    notice = { tone: "wait", text: "作成状況の自動確認を止めました。「更新」を押すと、もう一度確認します。" };
   }
   return { ...base, loading, refreshDisabled, error, notice, create, regen, body };
 }

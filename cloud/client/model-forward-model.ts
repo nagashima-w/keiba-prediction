@@ -25,16 +25,16 @@ export function forwardFailureMessage(_failure: ApiFailure): string {
 }
 
 const UNAVAILABLE_LABELS: Readonly<Record<ForwardUnavailableReason, string>> = {
-  no_binding: "この構成では新モデルの Worker につながっていません",
-  timeout: "時間切れでした",
-  http: "相手が正常な応答を返しませんでした",
-  bad_shape: "応答の形が想定と違いました",
+  no_binding: "この環境では、新モデルの記録の取得先につながっていません",
+  timeout: "応答が時間内に返りませんでした",
+  http: "新モデル側が正常な応答を返しませんでした",
+  bad_shape: "応答の形式が想定と違いました",
   error: "通信に失敗しました",
 };
 
 const STATE_LABELS: Readonly<Record<Exclude<ForwardRaceState, "settled">, string>> = {
   pending: "払戻待ち",
-  excluded: "除いた",
+  excluded: "集計から除いた",
   dropped: "数えなかった",
   awaiting_result: "結果待ち",
 };
@@ -137,7 +137,7 @@ function metric(label: string, value: number | null, ci: ForwardInterval | null,
     ci !== null
       ? `信頼系列(${levelText(level)}): [${fmt(ci[0])}, ${fmt(ci[1])}]`
       : daysShort !== null
-        ? `信頼系列は開催日が ${daysShort.need} 日に届いてから出ます(いま ${daysShort.now} 日)`
+        ? `信頼系列は、開催日数が ${daysShort.need} 日に届いてから出ます(いま ${daysShort.now} 日)`
         : "信頼系列はまだ出せません";
   return { label, point, interval };
 }
@@ -211,7 +211,7 @@ function groupRaces(all: readonly ForwardRace[], ui: ForwardUi): Extract<Forward
   return {
     kind: "groups",
     showAll: ui.showAll,
-    toggleLabel: ui.showAll ? "買い目のあるレースだけ表示" : `全レースを表示(${all.length} 件)`,
+    toggleLabel: ui.showAll ? "買い目のあるレースだけ表示" : `全レースを表示(${all.length} レース)`,
     emptyNote: shown.length === 0 ? "買い目のあるレースはまだありません。" : null,
     days,
   };
@@ -222,7 +222,7 @@ function summaryParts(s: ForwardSummary): Pick<ForwardView, "period" | "rows" | 
   const short = s.days < s.ci_from_days ? { need: s.ci_from_days, now: s.days } : null;
   const breakdowns = [
     { heading: "払戻待ち", rows: countRows(s.pending) },
-    { heading: "除いた", rows: countRows(s.excluded) },
+    { heading: "集計から除いた", rows: countRows(s.excluded) },
     { heading: "数えなかった", rows: countRows(s.dropped) },
   ].filter((b) => b.rows.length > 0);
   return {
@@ -240,7 +240,7 @@ function summaryParts(s: ForwardSummary): Pick<ForwardView, "period" | "rows" | 
       metric("ΔLL5(点推定)", s.dLL5.value, s.dLL5.ci, s.dLL5.level, short, (v) => fixed(v, 3)),
     ],
     breakdowns,
-    unreadNotice: s.unread > 0 ? `結果の読み込みが途中です(${s.unread} レース)。開き直すと進みます` : null,
+    unreadNotice: s.unread > 0 ? `結果の読み込みが途中です(${s.unread} レース)。画面を開き直すと続きを読み込みます。` : null,
   };
 }
 
@@ -251,10 +251,10 @@ export function buildForwardView(load: ForwardLoadState, ui: ForwardUi = DEFAULT
   if (load.kind === "loading") return { ...base, state: "loading", message: "新モデルの記録を読み込み中…" };
   if (load.kind === "error") return { ...base, state: "error", message: load.message };
   const { summary, races } = load.data;
-  if (summary.kind === "unavailable") return { ...base, state: "unavailable", message: `新モデルの記録は読めません(${UNAVAILABLE_LABELS[summary.reason]})。` };
+  if (summary.kind === "unavailable") return { ...base, state: "unavailable", message: `新モデルの記録を取得できませんでした(${UNAVAILABLE_LABELS[summary.reason]})。` };
   const racesView: ForwardRacesView =
     races.kind === "unavailable"
-      ? { kind: "unavailable", text: `レースの一覧は読めませんでした(${UNAVAILABLE_LABELS[races.reason]})。` }
+      ? { kind: "unavailable", text: `レースの一覧を取得できませんでした(${UNAVAILABLE_LABELS[races.reason]})。` }
       : races.data.length === 0
         ? { kind: "empty", text: "まだレースはありません。" }
         : groupRaces(races.data, ui);

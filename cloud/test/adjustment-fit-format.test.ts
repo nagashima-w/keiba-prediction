@@ -57,8 +57,8 @@ describe("adjustmentFitSections", () => {
 
   it("要約の行: Brier(差つき)と倍率 k。k の分母が 0(null)・Brier が無いときは『なし』", () => {
     const rows = rowsOf(adjustmentFitSections(fit()), "補正の当たり具合(月全体・80 レース・1000 頭)");
-    expect(rows[0]).toEqual({ label: "3 着内の Brier", value: "統計モデル 0.1234・補正後 0.1210(差 −0.0024。負なら補正で良くなった)" });
-    expect(rows[1]!.label).toBe("最適な倍率 k");
+    expect(rows[0]).toEqual({ label: "3 着内のずれ(Brier、小さいほど良い)", value: "統計モデル 0.1234・補正後 0.1210(差 −0.0024。負なら補正で良くなった)" });
+    expect(rows[1]!.label).toBe("最もよく当たった補正の倍率(k)");
     expect(rows[1]!.value).toContain("1.45");
     const none = adjustmentFitSections(fit({ all: group({ optimalK: null }) }));
     expect(rowsOf(none, "補正の当たり具合(月全体・80 レース・1000 頭)")[1]!.value).toContain("なし");
@@ -79,8 +79,8 @@ describe("adjustmentFitSections", () => {
   it("母集団の説明(除いた件数の内訳)と、版別に出さなかった版の数を、月全体の節の注に書く", () => {
     const note = adjustmentFitSections(fit({ hiddenVersionCount: 2 }))[0]!.note;
     expect(note).not.toBeNull();
-    expect(note).toContain("先読みの疑い 2");
-    expect(note).toContain("判定不能 1");
+    expect(note).toContain("先読みの疑いのある分析 2 件");
+    expect(note).toContain("判定不能の分析 1 件");
     expect(note).toContain("発走時刻の確認待ち 3");
     expect(note).toContain("推定オッズ 4");
     expect(note).toContain("LLM 不使用など 5 レース"); // 数の定義は『LLM が効いていない最新の分析』(model があっても prompt_version が無い古い分析を含む)なので、「不使用」と言い切らない
@@ -131,20 +131,20 @@ describe("adjustmentFitSections", () => {
 describe("最適な倍率 k の文面(境目: 負・0・0〜1・1・1 超。Issue #509 のレビューで追加)", () => {
   const kValue = (k: number | null): string => adjustmentFitSections(fit({ all: group({ optimalK: k }) }))[0]!.rows[1]!.value;
 
-  it("負の k は『補正の向きが実際と逆だった(補正しない方が当たった)』と書き、『倍にしたとき最も当たった』とは書かない", () => {
+  it("負の k は『補正の向きが実際と逆だった(補正しない方が当たった)』と書き、『倍にしたとき最もよく当たった』とは書かない", () => {
     const v = kValue(-1);
     expect(v).toContain("−1.00");
     expect(v).toContain("補正の向きが実際と逆だった");
     expect(v).toContain("補正しない方が当たった");
-    expect(v).not.toContain("倍にしたとき最も当たった");
+    expect(v).not.toContain("倍にしたとき最もよく当たった");
     expect(v).not.toContain("-1.00"); // 負号は他の差と同じ『−』(U+2212)
   });
 
   it("0〜1 は『補正の幅が大きすぎた』、1 ちょうどは『ちょうどよかった』、1 より大きいと『小さすぎた』", () => {
-    expect(kValue(0.5)).toContain("0.50 倍にしたとき最も当たった");
+    expect(kValue(0.5)).toContain("0.50 倍にしたとき最もよく当たった");
     expect(kValue(0.5)).toContain("大きすぎた");
     expect(kValue(1)).toContain("ちょうどよかった");
-    expect(kValue(1.4523)).toContain("1.45 倍にしたとき最も当たった");
+    expect(kValue(1.4523)).toContain("1.45 倍にしたとき最もよく当たった");
     expect(kValue(1.4523)).toContain("小さすぎた");
     for (const k of [0.5, 1.4523]) expect(kValue(k)).not.toContain("逆");
   });
@@ -177,6 +177,45 @@ describe("adjustmentFitPromptLines: プロンプトに入れる行", () => {
   it("データが無い・読み出せなかった・昔の月報のときは、行を出さない(プロンプトにその節を入れない)", () => {
     expect(adjustmentFitPromptLines(undefined)).toEqual([]);
     expect(adjustmentFitPromptLines({ unavailable: "too-many" })).toEqual([]);
+  });
+});
+
+describe("Issue #841: 画面の文言と、プロンプトの文面(変えない)", () => {
+  const linesOf = (f = fit()): string[] => adjustmentFitPromptLines(f);
+
+  it("★プロンプトに渡す文面は変えない(行の見出し・「最適な倍率 k」・「最も当たった」・「効いた」・分析の数え方)", () => {
+    const lines = linesOf(fit({ hiddenVersionCount: 2 }));
+    expect(lines).toContain("- 3 着内の Brier: 統計モデル 0.1234・補正後 0.1210(差 −0.0024。負なら補正で良くなった)");
+    const k = lines.find((l) => l.startsWith("- 最適な倍率 k: "))!;
+    expect(k).toContain("倍にしたとき最も当たった。");
+    expect(k).not.toContain("最もよく");
+    const note = lines.find((l) => l.startsWith("LLM が統計モデルの 3 着内率を補正した結果が"))!;
+    expect(note).toContain("対象は、先読みの疑いがなく、LLM の補正が効いた分析で、");
+    expect(note).toContain("除いたもの: 先読みの疑い 2 分析・判定不能 1 分析・");
+    // 「。」のあとの半角の空白も以前のまま(画面だけを直した)
+    expect(note).toContain("LLM 不使用など 5 レース。 30 レース未満の版(2 版)は、");
+  });
+
+  it("★画面の文面: 「。」のあとに半角の空白を入れない・効いたを使わない・先読みを説明する", () => {
+    const note = adjustmentFitSections(fit({ hiddenVersionCount: 2 }))[0]!.note!;
+    expect(note).toContain("LLM 不使用など 5 レース。30 レース未満の版(2 版)は、");
+    expect(note).not.toMatch(/。 /);
+    expect(note).toContain("LLM の補正が反映された分析");
+    expect(note).toContain("先読みの疑い(結果が出たあとの情報が混ざった疑い)がなく");
+    expect(note).not.toContain("効いた");
+    const s0 = adjustmentFitSections(fit({ hiddenVersionCount: 0 }))[0]!.note!;
+    expect(s0.endsWith("LLM 不使用など 5 レース。")).toBe(true);
+  });
+
+  it("画面の読み出せなかった理由の文面(D1 などの内部の語を出さない)", () => {
+    expect(FIT_UNAVAILABLE_NOTES["read-failed"]).toBe("補正の当たり具合は、この月報を作るときにデータを読み出せなかったため、載せていません。");
+    expect(FIT_UNAVAILABLE_NOTES["too-many"]).toBe("この月は分析の数が多く、一部だけを集計した表になるのを避けるため、補正の当たり具合は載せていません。");
+  });
+
+  it("画面の倍率の文面は「最もよく当たった」。1 より小さい・大きいときは読点を入れる", () => {
+    const kv = (k: number): string => adjustmentFitSections(fit({ all: group({ optimalK: k }) }))[0]!.rows[1]!.value;
+    expect(kv(0.5)).toBe("0.50(補正の幅を 0.50 倍にしたとき最もよく当たった。1 より小さいので、補正の幅が大きすぎた)");
+    expect(kv(1.4523)).toBe("1.45(補正の幅を 1.45 倍にしたとき最もよく当たった。1 より大きいので、補正の幅が小さすぎた)");
   });
 });
 
