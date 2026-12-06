@@ -699,25 +699,25 @@ describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
   };
   const win5 = new Map([[1, 8], [2, 3], [3, 5]]);
 
-  it("AC1: 確定で A0 の規則: true は buy、false は skip、null は pending", () => {
+  it("AC1: 確定で一番上が A0: true は buy、false は skip、null は pending", () => {
     const body = okBody([
-      h(1, { buy_a0: true, buy_rule: "A0" }),
-      h(2, { buy_a0: false, buy_rule: "A0" }),
-      h(3, { buy_a0: null, buy_rule: "A0" }),
-      h(4, { buy_a0: true, buy_rule: "A0" }),
-    ], { stage: "final" });
+      h(1, { buy_a0: true }),
+      h(2, { buy_a0: false }),
+      h(3, { buy_a0: null }),
+      h(4, { buy_a0: true }),
+    ], { stage: "final", buy_rule: "A0" });
     expect(buyOf(body)).toEqual([[1, "buy"], [2, "skip"], [3, "pending"], [4, "buy"]]);
     const col = buildModelColumn(parseModelResponse(200, body, RACE), win5);
     expect([1, 2, 3, 4].map((u) => col.byUmaban.get(u)!.buy)).toEqual(["buy", "skip", "pending", "buy"]);
   });
 
   it("AC1: stage の無い確定(古い版の形)でも判定は付く", () => {
-    expect(buyOf(okBody([h(1, { buy_a0: true, buy_rule: "A0" }), h(2, { buy_a0: false, buy_rule: "A0" })]))).toEqual([[1, "buy"], [2, "skip"]]);
+    expect(buyOf(okBody([h(1, { buy_a0: true }), h(2, { buy_a0: false })], { buy_rule: "A0" }))).toEqual([[1, "buy"], [2, "skip"]]);
   });
 
   it("AC1: 暫定(preday・provisional)では buy_a0 が true でも false でも pending。ほかの値は読む", () => {
     for (const stage of ["preday", "provisional"]) {
-      const body = provBody([h(1, { odds_win: 4, buy_a0: true, buy_rule: "A0" }), h(2, { odds_win: 2, buy_a0: false, buy_rule: "A0" })], { stage, odds_source: "analysis" });
+      const body = provBody([h(1, { odds_win: 4, buy_a0: true }), h(2, { odds_win: 2, buy_a0: false })], { stage, odds_source: "analysis", buy_rule: "A0" });
       const parsed = parseModelResponse(200, body, RACE);
       expect(parsed.kind).toBe("ok");
       expect(buyOf(body)).toEqual([[1, "pending"], [2, "pending"]]);
@@ -729,18 +729,12 @@ describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
   });
 
   it.each([
-    ["buy_a0 が文字列 'true'", { buy_a0: "true", buy_rule: "A0" }],
-    ["buy_a0 が数値 1", { buy_a0: 1, buy_rule: "A0" }],
-    ["buy_a0 が配列", { buy_a0: [true], buy_rule: "A0" }],
-    ["buy_a0 が無い", { buy_rule: "A0" }],
-    ["buy_rule が A1(true)", { buy_a0: true, buy_rule: "A1" }],
-    ["buy_rule が A1(false)", { buy_a0: false, buy_rule: "A1" }],
-    ["buy_rule が小文字 a0", { buy_a0: true, buy_rule: "a0" }],
-    ["buy_rule が数値", { buy_a0: true, buy_rule: 0 }],
-    ["buy_rule が無い", { buy_a0: true }],
-    ["両方無い(古い版)", {}],
+    ["buy_a0 が文字列 'true'", { buy_a0: "true" }],
+    ["buy_a0 が数値 1", { buy_a0: 1 }],
+    ["buy_a0 が配列", { buy_a0: [true] }],
+    ["buy_a0 が無い", {}],
   ])("AC1: %s は、その馬だけ pending。確率・補助は変わらず全体は ok のまま", (_n, extra) => {
-    const body = okBody([h(1, { ...extra, u_mat: 0.3 }), h(2, { buy_a0: true, buy_rule: "A0" })]);
+    const body = okBody([h(1, { ...extra, u_mat: 0.3 }), h(2, { buy_a0: true })], { buy_rule: "A0" });
     const parsed = parseModelResponse(200, body, RACE);
     expect(parsed.kind).toBe("ok");
     expect(buyOf(body)).toEqual([[1, "pending"], [2, "buy"]]);
@@ -749,15 +743,40 @@ describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
     expect(col.byUmaban.get(2)!.buy).toBe("buy");
   });
 
+  it.each([
+    ["A1", { buy_rule: "A1" }],
+    ["小文字 a0", { buy_rule: "a0" }],
+    ["数値 0", { buy_rule: 0 }],
+    ["null", { buy_rule: null }],
+    ["配列 ['A0']", { buy_rule: ["A0"] }],
+    ["無い", {}],
+  ])("#834 一番上の buy_rule が %s なら、buy_a0 が true・false でも全馬 pending(確率は出る)", (_n, top) => {
+    const body = okBody([h(1, { buy_a0: true }), h(2, { buy_a0: false })], top);
+    const parsed = parseModelResponse(200, body, RACE);
+    expect(parsed.kind).toBe("ok");
+    expect(buyOf(body)).toEqual([[1, "pending"], [2, "pending"]]);
+    expect(buildModelColumn(parsed, win5).byUmaban.size).toBe(2);
+  });
+
+  it("#834 馬ごとにだけ buy_rule がある応答(一番上に無い)は、全馬 pending", () => {
+    const body = okBody([h(1, { buy_a0: true, buy_rule: "A0" }), h(2, { buy_a0: false, buy_rule: "A0" })]);
+    expect(buyOf(body)).toEqual([[1, "pending"], [2, "pending"]]);
+  });
+
+  it("#834 一番上が A0 なら、馬ごとの buy_rule は無視する(別の値があっても buy_a0 を読む)", () => {
+    const body = okBody([h(1, { buy_a0: true, buy_rule: "A1" }), h(2, { buy_a0: false, buy_rule: null })], { buy_rule: "A0" });
+    expect(buyOf(body)).toEqual([[1, "buy"], [2, "skip"]]);
+  });
+
   it("AC1: 判定が全部崩れていても確率の列は出る(unavailable にならない)", () => {
-    const col = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: "x" }), h(2, { buy_a0: {} })]), RACE), win5);
+    const col = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: "x" }), h(2, { buy_a0: {} })], { buy_rule: "A0" }), RACE), win5);
     expect(col.status).toBe("ok");
     expect(col.byUmaban.size).toBe(2);
     expect([...col.byUmaban.values()].map((c) => c.buy)).toEqual(["pending", "pending"]);
   });
 
   it("AC4: 注記は、列があれば確定・暫定とも、判定の有無によらず同じ固定の 1 文が末尾に付く。規則の名前 A0 は出さない。計算なしには付かない", () => {
-    const withBuy = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: true, buy_rule: "A0" })]), RACE), win5);
+    const withBuy = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: true })], { buy_rule: "A0" }), RACE), win5);
     const without = buildModelColumn(parseModelResponse(200, okBody([h(1)]), RACE), win5);
     const prov = buildModelColumn(parseModelResponse(200, provBody([h(1, { odds_win: 4 })], { stage: "provisional", odds_source: "analysis" }), RACE), null);
     for (const c of [withBuy, without, prov]) {
@@ -772,7 +791,7 @@ describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
   });
 
   it("AC4: buy_reason・ev_win の値は、列にも注記にも出ない", () => {
-    const body = okBody([h(1, { buy_a0: true, buy_rule: "A0", buy_reason: "<b>秘密の理由</b>", ev_win: 987.654 })]);
+    const body = okBody([h(1, { buy_a0: true, buy_reason: "<b>秘密の理由</b>", ev_win: 987.654 })], { buy_rule: "A0" });
     const col = buildModelColumn(parseModelResponse(200, body, RACE), win5);
     const dump = JSON.stringify([col.note, [...col.byUmaban]]);
     expect(dump).not.toContain("秘密の理由");
@@ -781,7 +800,7 @@ describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
 
   it("AC2: attachModel: 列があれば馬ごとに modelBuyState(列に無い馬は pending)。列が無ければキーを増やさない", () => {
     const view = { id: 1, horses: [{ umaban: 1 }, { umaban: 2 }, { umaban: 3 }, { umaban: 4 }] } as never;
-    const col = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: true, buy_rule: "A0" }), h(2, { buy_a0: false, buy_rule: "A0" }), h(3)]), RACE), win5);
+    const col = buildModelColumn(parseModelResponse(200, okBody([h(1, { buy_a0: true }), h(2, { buy_a0: false }), h(3)], { buy_rule: "A0" }), RACE), win5);
     const out = attachModel(view, col) as unknown as { horses: Record<string, unknown>[] };
     expect(out.horses.map((x) => x["modelBuyState"])).toEqual(["buy", "skip", "pending", "pending"]);
     expect(out.horses.some((x) => "modelBuy" in x)).toBe(false);
@@ -789,7 +808,7 @@ describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
   });
 
   it("AC2: modelBlockOf: 馬ごとに buyState を持つ", async () => {
-    const model = { fetch: async () => new Response(JSON.stringify(okBody([h(1, { buy_a0: true, buy_rule: "A0" }), h(2, { buy_a0: false, buy_rule: "A0" }), h(3)])), { status: 200 }) } as unknown as Fetcher;
+    const model = { fetch: async () => new Response(JSON.stringify(okBody([h(1, { buy_a0: true }), h(2, { buy_a0: false }), h(3)], { buy_rule: "A0" })), { status: 200 }) } as unknown as Fetcher;
     const block = modelBlockOf(await loadModelResult({ model, readWinOdds: async () => null }, RACE, () => {}));
     expect(block!.horses.map((x) => [x.umaban, x.buyState])).toEqual([[1, "buy"], [2, "skip"], [3, "pending"]]);
     expect(block!.horses.some((x) => "buy" in x)).toBe(false);

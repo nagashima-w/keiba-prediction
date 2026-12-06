@@ -6,7 +6,7 @@
  *  - 理由の表示は固定の語彙だけ({@link MODEL_NONE_LABELS})。外から来た理由の文字列は、語彙に無ければ「理由不明」にし、HTML に入れない。
  *  - 「確率 × 5 分前の単勝」は、本番の `odds_snapshots`(`lead_min = 5`)の単勝と掛ける。5 分前の単勝が無い馬は掛け算だけ null。
  *  - 暫定(Issue #800。`status: "none"` に `stage`・`horses` が付く応答)は「暫定」と区別して出し、応答の `odds_win` で掛ける。`stage`・`odds_source` は固定の表に無ければ暫定の列を出さない(計算なし)。
- *  - 買いの判定(Issue #830。馬ごとの `buy_a0`・`buy_rule`): 確定の応答で規則が "A0" のとき true は buy、false は skip。それ以外(暫定・null・崩れた値・項目なし・別の規則)は pending(判定前)。崩れた値でも確率などの表示は落とさない。`buy_reason`・`ev_win` は読まない。
+ *  - 買いの判定(Issue #830。応答の一番上の `buy_rule` と馬ごとの `buy_a0`): 確定の応答で一番上の規則が "A0" のとき true は buy、false は skip。それ以外(暫定・null・崩れた値・項目なし・別の規則・一番上に規則が無い)は pending(判定前)。馬ごとの `buy_rule` は見ない。崩れた値でも確率などの表示は落とさない。`buy_reason`・`ev_win` は読まない。
  *  - 馬ごとの補助の値(`u_mat`)は、別の Worker が返す値で、小数 2 桁に丸めた値と、そのレースの応答の中での順位・頭数を送る(Issue #805)。
  *  - バインディングが無い・地方のレースのときは null(何も読まない。応答に足さない)。
  *  - コースの参考情報(Issue #802。`course`・各馬の `course_fit`)は、確率の検査とは独立に読む(`./model-course`)。応答そのものが不正(HTTP が 200 でない・race_id の不一致・JSON でない)ときだけ出さない。
@@ -68,9 +68,9 @@ export interface ModelProvisional {
 /** 馬ごとの買いの判定の 3 状態(Issue #830)。pending は「まだ判定していない」で、「買わない」ではない。 */
 export type BuyState = "buy" | "skip" | "pending";
 
-/** 確定の応答の馬 1 頭の判定。規則が "A0" で `buy_a0` が真偽値のときだけ buy / skip、ほかは pending。 */
-function readBuyState(h: Record<string, unknown>, final: boolean): BuyState {
-  if (!final || h["buy_rule"] !== "A0") return "pending";
+/** 確定の応答の馬 1 頭の判定。応答の一番上の規則 `rule` が "A0" で、馬の `buy_a0` が真偽値のときだけ buy / skip、ほかは pending(Issue #834。規則は応答に 1 つだけで、馬ごとの `buy_rule` は見ない)。 */
+function readBuyState(h: Record<string, unknown>, final: boolean, rule: unknown): BuyState {
+  if (!final || rule !== "A0") return "pending";
   if (h["buy_a0"] === true) return "buy";
   if (h["buy_a0"] === false) return "skip";
   return "pending";
@@ -110,7 +110,7 @@ function buildAux(raw: ReadonlyMap<number, number>): Map<number, ModelAux> {
 }
 
 /** 馬の並びを検証する。1 頭でも外れたら null(全体を捨てる)。`withOdds` のときは単勝の表も作る。 */
-function readHorses(horses: unknown[], final: boolean): { probs: Map<number, number>; aux: Map<number, ModelAux>; winOdds: Map<number, number>; buy: Map<number, BuyState> } | null {
+function readHorses(horses: unknown[], final: boolean, rule: unknown): { probs: Map<number, number>; aux: Map<number, ModelAux>; winOdds: Map<number, number>; buy: Map<number, BuyState> } | null {
   const probs = new Map<number, number>();
   const rawAux = new Map<number, number>();
   const winOdds = new Map<number, number>();
@@ -127,7 +127,7 @@ function readHorses(horses: unknown[], final: boolean): { probs: Map<number, num
     const o = h["odds_win"];
     if (typeof o === "number" && Number.isFinite(o) && o > 0) winOdds.set(umaban, o);
     // 買いの判定(Issue #830)。確定だけ読み、暫定は全馬 pending。崩れた値・項目なしも pending(馬の検査は落とさない)。
-    buy.set(umaban, readBuyState(h, final));
+    buy.set(umaban, readBuyState(h, final, rule));
   }
   return { probs, aux: buildAux(rawAux), winOdds, buy };
 }
@@ -149,7 +149,7 @@ export function parseModelResponse(httpStatus: number, body: unknown, raceId: st
     if (!Array.isArray(horses)) return UNAVAILABLE;
     const taken = body["odds_taken_at_ms"];
     if (taken !== undefined && taken !== null && (typeof taken !== "number" || !Number.isFinite(taken))) return UNAVAILABLE;
-    const read = readHorses(horses, false);
+    const read = readHorses(horses, false, undefined);
     if (read === null) return UNAVAILABLE;
     return {
       kind: "ok",
@@ -164,7 +164,7 @@ export function parseModelResponse(httpStatus: number, body: unknown, raceId: st
   if (body["status"] !== "ok" || body["odds_minutes_before"] !== 5 || (stage !== undefined && stage !== "final") || !Array.isArray(body["horses"]) || body["horses"].length === 0) {
     return UNAVAILABLE;
   }
-  const read = readHorses(body["horses"], true);
+  const read = readHorses(body["horses"], true, body["buy_rule"]);
   if (read === null) return UNAVAILABLE;
   return { kind: "ok", stage: "final", probs: read.probs, aux: read.aux, provisional: null, buy: read.buy };
 }
@@ -174,7 +174,7 @@ export interface ModelCell {
   readonly prob: number;
   readonly ev: number | null;
   readonly aux: ModelAux | null;
-  /** 買いの判定(Issue #830)。確定の応答で規則が "A0" のとき `buy_a0` の true は buy、false は skip。それ以外は pending。 */
+  /** 買いの判定(Issue #830)。確定の応答で一番上の規則が "A0" のとき `buy_a0` の true は buy、false は skip。それ以外は pending。 */
   readonly buy: BuyState;
 }
 
