@@ -164,11 +164,11 @@ describe("GET /api/analyses/status?race_id= の model(Issue #806)", () => {
 
   it("Issue #830 契約: 確定の応答の buy_a0 が、本物のサーバの塊を通ってクライアントのパーサに 3 状態として届く。暫定は全馬 pending。buy_reason・ev_win は塊に出ない", async () => {
     const final = {
-      race_id: RACE_ID, status: "ok", model_version: "v", computed_at: "2026-11-26T05:21:00Z", odds_minutes_before: 5, stage: "final",
+      race_id: RACE_ID, status: "ok", model_version: "v", computed_at: "2026-11-26T05:21:00Z", odds_minutes_before: 5, stage: "final", buy_rule: "A0", buy_reason: null,
       horses: [
-        { umaban: 1, p_win: 0.25, buy_a0: true, buy_rule: "A0", buy_reason: "秘密の理由", ev_win: 987.654 },
-        { umaban: 2, p_win: 0.5, buy_a0: false, buy_rule: "A0" },
-        { umaban: 3, p_win: 0.1, buy_a0: "yes", buy_rule: "A0" },
+        { umaban: 1, p_win: 0.25, buy_a0: true, buy_reason: "秘密の理由", ev_win: 987.654 },
+        { umaban: 2, p_win: 0.5, buy_a0: false },
+        { umaban: 3, p_win: 0.1, buy_a0: "yes" },
       ],
     };
     const r = await get(URL_RACE, [boardRace()], fakeModel(final).fetcher);
@@ -178,7 +178,7 @@ describe("GET /api/analyses/status?race_id= の model(Issue #806)", () => {
     expect(parsed!.note).toContain("買い(新モデル)");
     expect(JSON.stringify(r.body)).not.toContain("秘密の理由");
     expect(JSON.stringify(r.body)).not.toContain("987.654");
-    const prov = { ...PREDAY_BODY, horses: PREDAY_BODY.horses.map((h) => ({ ...h, buy_a0: true, buy_rule: "A0" })) };
+    const prov = { ...PREDAY_BODY, buy_rule: "A0", horses: PREDAY_BODY.horses.map((h) => ({ ...h, buy_a0: true })) };
     const pr = parseRaceModelBlock((await get(URL_RACE, [boardRace()], fakeModel(prov).fetcher)).body);
     expect(pr!.horses.map((h) => h.buyState)).toEqual(["pending", "pending"]);
     expect(pr!.note).toContain("買い(新モデル)");
