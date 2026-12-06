@@ -51,7 +51,7 @@ const SNAP = {
   },
   comboStats: { wide: { positive: 1, judged: 2 }, trifecta: { positive: 2, judged: 2 } },
 };
-const LINES = ["ワイド: オッズ 2 点取得・EV プラス 1 点・配分 0 点(他の買い目が優先、または 100 円未満)", "馬単: オッズなし(未発売・発売なし・読み取れず)", "三連単: オッズ 2 点取得・EV プラス 2 点・配分 0 点(他の買い目が優先、または 100 円未満)"];
+const LINES = ["ワイド: オッズ 2 点取得・EV プラス 1 点・配分 0 点(他の買い目が優先、または 100 円未満)", "馬単: オッズなし(未発売・発売なし・読み取れず)", "3連単: オッズ 2 点取得・EV プラス 2 点・配分 0 点(他の買い目が優先、または 100 円未満)"];
 
 function viewOf(snapshot: unknown, allocation: StoredAllocation | null = ALLOCATION, detail: "present" | "none" = "present") {
   const analysis = {
@@ -131,7 +131,7 @@ describe("表示用データ(result.ts)", () => {
     expect(a.allocation).toBeNull();
     const content = buildResultModel({ route: ROUTE, source: { kind: "ready", analysis: a } }).content!;
     expect(content.allocation.kind).toBe("none");
-    expect(content.allocation.comboLines).toEqual(["ワイド: オッズ 2 点取得", "馬単: オッズなし(未発売・発売なし・読み取れず)", "三連単: オッズ 2 点取得"]);
+    expect(content.allocation.comboLines).toEqual(["ワイド: オッズ 2 点取得", "馬単: オッズなし(未発売・発売なし・読み取れず)", "3連単: オッズ 2 点取得"]);
   });
 });
 

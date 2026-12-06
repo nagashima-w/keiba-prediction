@@ -124,7 +124,7 @@ describe("馬のカード", () => {
     expect(horses[1]!.name).toBeNull();
   });
 
-  it("3着内率は常に prior。LLM なし(モデルが null)では、補正後・根拠はデータに値があっても出さない(補正後の値・「AI補正後」の語が画面のデータのどこにも無い)", () => {
+  it("3着内率は常に prior。LLM なし(モデルが null)では、補正後・根拠はデータに値があっても出さない(補正後の値・「LLM補正後」の語が画面のデータのどこにも無い)", () => {
     const a = analysis({ model: null, horses: [horse(1, { prior: 0.2, adjustedProb: 0.18, reason: "秘密の根拠その1" }), horse(2, { prior: 0.3, adjustedProb: 0.373, reason: "秘密の根拠その2" })] });
     expect(a.horses.every((h) => h.prior !== h.adjustedProb), "前提: 補正後が prior と違う(同じ値だと、出ていないことを検出できない)").toBe(true);
     const model = buildResultModel({ route: ROUTE, source: ready(a) });
@@ -135,7 +135,7 @@ describe("馬のカード", () => {
     const text = JSON.stringify(model);
     expect(text).not.toContain("18.0%");
     expect(text).not.toContain("37.3%");
-    expect(text).not.toContain("AI補正後");
+    expect(text).not.toContain("LLM補正後");
     expect(text).not.toContain("秘密の根拠");
   });
 
@@ -204,9 +204,9 @@ describe("馬のカード", () => {
 
     it("記録があれば、モデルの有無に関係なく出す(全回が失敗してフォールバックした分析は、モデルが null でも時間と失敗回数を見たい)", () => {
       const effective = content(analysis({ model: "claude-x", llmCalls: [CALL] })).llmUsage;
-      expect(effective).toEqual({ summary: "LLM: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン", warnings: [] });
+      expect(effective).toEqual({ summary: "LLM の呼び出し: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン", warnings: [] });
       const failedAll = content(analysis({ model: null, llmCalls: [FAILED, FAILED] })).llmUsage;
-      expect(failedAll).toEqual({ summary: "LLM: 2回・6分00秒", warnings: ["失敗した呼び出しが 2 回ありました"] });
+      expect(failedAll).toEqual({ summary: "LLM の呼び出し: 2回・6分00秒", warnings: ["失敗した呼び出しが 2 回ありました"] });
     });
 
     it("記録なし(null: LLM を呼ばなかった・旧い分析)・空配列は null(何も出さない)", () => {
@@ -218,7 +218,7 @@ describe("馬のカード", () => {
     it("再生・切り詰めは合計に含めたうえで警告になる(buildLlmUsage の結果と同じ)", () => {
       const calls = [{ ...CALL, stopReason: "max_tokens", outputTokens: 16_000 }, { ...CALL, replayed: true }];
       const u = content(analysis({ model: "claude-x", llmCalls: calls })).llmUsage!;
-      expect(u.summary).toContain("LLM: 2回");
+      expect(u.summary).toContain("LLM の呼び出し: 2回");
       expect(u.warnings).toHaveLength(2);
     });
   });
@@ -397,7 +397,7 @@ describe("配分(exe の buildAllocationProposalView を流用)", () => {
 
     it("cloud 専用の文言をリテラルで 1 回固定する(文言を変えるときは、意図してここを直す)。設定の画面(トップの「設定」)を案内し、「設定画面で」「D1」「今後追加」を含まない", () => {
       expect(UNSET_ALLOCATION_NOTE).toBe(
-        "配分の提案は出ていません。クラウド版の「馬券用の総資金」と「1レースの上限」が未設定です(トップの「設定」から入れられます)。",
+        "配分の提案は出ていません。「馬券用の総資金」と「1レースの上限」が未設定です(トップの「設定」で入力できます)。",
       );
     });
 
@@ -415,7 +415,7 @@ describe("配分(exe の buildAllocationProposalView を流用)", () => {
       expect(JSON.stringify(allocation.notices)).not.toContain("設定画面で");
       expect(allocation.bets).toEqual([]);
       expect(allocation.settingsRows).toContain("総資金: 0円");
-      expect(allocation.settingsRows).toContain("1レース上限: 0円");
+      expect(allocation.settingsRows).toContain("1レースの上限: 0円");
     });
 
     it("片方だけ未設定・判定不能は、exe の対応する注記のまま(cloud の文言は入らない。直下の実効設定の行と矛盾しない)", () => {
@@ -446,7 +446,7 @@ describe("配分(exe の buildAllocationProposalView を流用)", () => {
         ["skip", { ...ALLOCATION, bets: [], route: "place-only", skipReasonCode: "cap-too-small", betUnit: 100, fallbackReason: null }, "1レースの上限が100円未満のため配分できません"],
         ["unavailable", { ...ALLOCATION, bets: [], route: "unavailable", unavailableReason: "not-sold", fallbackReason: null }, "複勝が発売されないため対象外です"],
         ["yoso", { ...ALLOCATION, bets: [], route: "yoso", fallbackReason: null }, "分析時点でオッズが未発売だったため、配分提案を行っていません。"],
-        ["invalid", { ...ALLOCATION, bets: [], route: "invalid", fallbackReason: null }, "配分計算中にエラーが発生したため、配分を提案していません。"],
+        ["invalid", { ...ALLOCATION, bets: [], route: "invalid", fallbackReason: null }, "配分の計算でエラーが起きたため、配分を提案していません。"],
         ["indeterminate", { ...ALLOCATION, bets: [], route: "future-route", fallbackReason: null }, "配分提案の状態を判定できません(記録された種別が不明です)。"],
         ["allocated", { ...ALLOCATION, bets: [...ALLOCATION.bets] }, "組合せ券種にEVプラスの候補が無かったため複勝のみの配分になっています。"],
       ];
@@ -518,11 +518,11 @@ describe("3着内率の上位5頭(Issue #240)", () => {
   const top = (horses: AnalysisHorse[], model: string | null) => content(analysis({ model, horses })).topProbs;
   const umabans = (horses: AnalysisHorse[], model: string | null) => (top(horses, model)?.rows ?? []).map((r) => r.umaban);
 
-  it("見出しは LLM の有無で変わる(あり: 「AI補正後の3着内率 上位5頭」、なし: 「3着内率 上位5頭」。exe の共有ラベルから組み立てる)", () => {
+  it("見出しは LLM の有無で変わる(あり: 「LLM補正後の3着内率 上位5頭」、なし: 「3着内率 上位5頭」。exe の共有ラベルから組み立てる)", () => {
     expect(top([h(1, 0.3, 0.3)], "claude-x")?.heading).toBe(`${LABEL_ADJUSTED_PROB}の3着内率 上位5頭`);
     expect(top([h(1, 0.3, 0.3)], null)?.heading).toBe(`${LABEL_PRIOR} 上位5頭`);
     expect(top([h(1, 0.3, 0.3)], "")?.heading).toBe(`${LABEL_PRIOR} 上位5頭`); // 空文字も「効いていない」
-    expect(top([h(1, 0.3, 0.3)], "claude-x")?.heading).toBe("AI補正後の3着内率 上位5頭");
+    expect(top([h(1, 0.3, 0.3)], "claude-x")?.heading).toBe("LLM補正後の3着内率 上位5頭");
     expect(top([h(1, 0.3, 0.3)], null)?.heading).toBe("3着内率 上位5頭");
   });
 
@@ -722,8 +722,8 @@ describe("Issue #238: 閲覧者(readOnly)の配分の注記: 設定への案内�
   };
 
   it("両方が未設定: 管理者には従来の文言(トップの「設定」への案内つき)、閲覧者には案内の括弧書きを外した固定文言。リテラルで 1 回ずつ固定する", () => {
-    expect(UNSET_ALLOCATION_NOTE).toBe("配分の提案は出ていません。クラウド版の「馬券用の総資金」と「1レースの上限」が未設定です(トップの「設定」から入れられます)。");
-    expect(UNSET_ALLOCATION_NOTE_VIEWER).toBe("配分の提案は出ていません。クラウド版の「馬券用の総資金」と「1レースの上限」が未設定です。");
+    expect(UNSET_ALLOCATION_NOTE).toBe("配分の提案は出ていません。「馬券用の総資金」と「1レースの上限」が未設定です(トップの「設定」で入力できます)。");
+    expect(UNSET_ALLOCATION_NOTE_VIEWER).toBe("配分の提案は出ていません。「馬券用の総資金」と「1レースの上限」が未設定です。");
     const a = analysis({ allocation: unsetAllocation() });
     expect(section(a, false).notices).toEqual([UNSET_ALLOCATION_NOTE]);
     expect(section(a, true).notices).toEqual([UNSET_ALLOCATION_NOTE_VIEWER]);
@@ -1107,14 +1107,14 @@ describe("馬ごとの評価の表(Issue #546-2)", () => {
     expect(DEFAULT_HORSE_SORT).toEqual({ key: "umaban", dir: "asc" });
   });
 
-  it("列は 馬番・印・馬名・3着内率・(AI補正後)・EV・単勝・複勝下限。補正後は LLM が効いた分析だけ(全頭 null なら列ごと出さない)", () => {
+  it("列は 馬番・印・馬名・3着内率・(LLM補正後)・EV・単勝・複勝下限。補正後は LLM が効いた分析だけ(全頭 null なら列ごと出さない)", () => {
     const plain = tableOf(analysis({ horses: four() }));
     expect(colKeys(plain)).toEqual(["umaban", "mark", "name", "prior", "ev", "winOdds", "placeOddsMin"]);
     expect(plain.columns.map((c) => c.label)).toEqual(["馬番", "印", "馬名", "3着内率", "EV", "単勝 実際", "複勝下限"]);
     expect(plain.rows.every((r) => r.adjusted === null), "前提: LLM なしは全頭 null").toBe(true);
     const llm = tableOf(analysis({ ...withLlm, horses: four() }));
     expect(colKeys(llm)).toEqual(["umaban", "mark", "name", "prior", "adjusted", "ev", "winOdds", "placeOddsMin"]);
-    expect(llm.columns[4]!.label).toBe("AI補正後");
+    expect(llm.columns[4]!.label).toBe("LLM補正後");
     expect(llm.rows.every((r) => r.adjusted !== null), "前提: LLM ありは全頭に値").toBe(true);
   });
 
@@ -1348,7 +1348,7 @@ describe("騎手・調教師の指標の列(Issue #643)", () => {
 });
 
 /**
- * Issue #796: 馬ごとの評価の表の「確率(新モデル)」「確率×5分前単勝」の列。サーバが付けた `modelProb`・`modelEv` と `modelNote` から作る。
+ * Issue #796: 馬ごとの評価の表の「確率(新モデル)」「確率×発走5分前の単勝」の列。サーバが付けた `modelProb`・`modelEv` と `modelNote` から作る。
  * 出すのは注記(`modelNote`)があるときだけ(MODEL が無い構成・地方・古いサーバでは注記が無い)。値が無い馬は「—」。確率は 3着内率と同じ書式(小数 1 桁の %)、掛け算は EV と同じ書式(小数 2 桁)。
  */
 describe("別の Worker が計算した確率の列(Issue #796)", () => {
@@ -1357,10 +1357,10 @@ describe("別の Worker が計算した確率の列(Issue #796)", () => {
   const withModel = (cells: ({ p: number | null; ev: number | null } | null)[], note: string | null = NOTE) =>
     analysis({ horses: cells.map((c, i) => horse(i + 1, c === null ? {} : { modelProb: c.p, modelEv: c.ev })), ...(note === null ? {} : { modelNote: note }) });
 
-  it("列は既存の列の末尾に「確率(新モデル)」「買い(新モデル)」「確率×5分前単勝」(並べ替えなし)。注記は表に載る", () => {
+  it("列は既存の列の末尾に「確率(新モデル)」「買い(新モデル)」「確率×発走5分前の単勝」(並べ替えなし)。注記は表に載る", () => {
     const t = tableOf(withModel([{ p: 0.25, ev: 2 }]));
     expect(t.columns.map((c) => c.key)).toEqual(["umaban", "mark", "name", "prior", "ev", "winOdds", "placeOddsMin", "modelProb", "modelBuy", "modelEv"]);
-    expect(t.columns.slice(-3).map((c) => [c.label, c.sort])).toEqual([["確率(新モデル)", null], ["買い(新モデル)", null], ["確率×5分前単勝", null]]);
+    expect(t.columns.slice(-3).map((c) => [c.label, c.sort])).toEqual([["確率(新モデル)", null], ["買い(新モデル)", null], ["確率×発走5分前の単勝", null]]);
     expect(t.modelNote).toBe(NOTE);
   });
 
@@ -1422,8 +1422,8 @@ describe("暫定の確率と補助の符号の列(Issue #800)", () => {
       const t = tableOf(build([A], stage));
       expect(t.columns.slice(-4).map((c) => c.label)).toEqual(["確率(暫定)", "買い(新モデル)", "確率×単勝(暫定)", "補助(暫定)"]);
     }
-    expect(tableOf(build([A], "final")).columns.slice(-4).map((c) => c.label)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
-    expect(tableOf(build([A], undefined)).columns.slice(-4).map((c) => c.label)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
+    expect(tableOf(build([A], "final")).columns.slice(-4).map((c) => c.label)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×発走5分前の単勝", "補助(新モデル)"]);
+    expect(tableOf(build([A], undefined)).columns.slice(-4).map((c) => c.label)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×発走5分前の単勝", "補助(新モデル)"]);
   });
 
   it("補助の値だけを持つ馬の補助は、並べ替えても馬について回る", () => {

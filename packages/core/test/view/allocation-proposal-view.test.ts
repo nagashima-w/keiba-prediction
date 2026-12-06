@@ -194,7 +194,7 @@ describe("unset: 未設定パターンを4通り区別する(AC3境界。boss差
     expect(view.notices).toEqual([UNSET_INDETERMINATE_NOTE]);
     // 定数の中身そのものをリテラルで固定する(理由は他の定数と同じ)。
     expect(UNSET_INDETERMINATE_NOTE).toBe(
-      "配分提案を行っていません(総資金・1レース上限のいずれが未設定だったかは記録から判定できません)。",
+      "配分提案を行っていません(総資金と1レースの上限のどちらが未設定だったかは、記録から判定できません)。",
     );
   });
 
@@ -375,7 +375,7 @@ describe("fallback_reason: 分岐はrouteではなくfallbackReason!==nullで行
     );
     expect(view.notices).toEqual([FALLBACK_REASON_NO_COMBO_CANDIDATES_NOTE]);
     // 定数の中身そのものをリテラルで固定する(理由は他の定数と同じ)。
-    // メタレビュー差し戻し(Issue #117): 券種を列挙する文言(「ワイド・馬連・三連複」)は、
+    // メタレビュー差し戻し(Issue #117): 券種を列挙する文言(「ワイド・馬連・3連複」)は、
     // 保存済みの過去分析(馬連を一度も評価していない記録)を再表示したときにも同じ文言が出る。
     // その記録にとって「馬連にEVプラスの候補が無かった」は事実ではない(評価していないものを
     // 判定結果のように見せる。#31の原則に反する)。したがって券種を列挙しない、
@@ -388,7 +388,7 @@ describe("fallback_reason: 分岐はrouteではなくfallbackReason!==nullで行
   it("メタレビュー差し戻し(Issue #117): no-combo-candidatesの注記が特定の券種名を含まないこと(過去の記録にも今の記録にも真であるべきため、券種を列挙し直す退行を防ぐ)", () => {
     expect(FALLBACK_REASON_NO_COMBO_CANDIDATES_NOTE).not.toContain("馬連");
     expect(FALLBACK_REASON_NO_COMBO_CANDIDATES_NOTE).not.toContain("ワイド");
-    expect(FALLBACK_REASON_NO_COMBO_CANDIDATES_NOTE).not.toContain("三連複");
+    expect(FALLBACK_REASON_NO_COMBO_CANDIDATES_NOTE).not.toContain("3連複");
   });
 
   it("route='unavailable'由来(D-2フォールバックが頭数不可でunavailableになった場合)でも、combo-bet-types-offの注記がunavailableReasonの注記に続けて付くこと", () => {
@@ -403,7 +403,7 @@ describe("fallback_reason: 分岐はrouteではなくfallbackReason!==nullで行
       placeBetUnavailableMessage("two-place-only"),
       FALLBACK_REASON_COMBO_BET_TYPES_OFF_NOTE,
     ]);
-    // メタレビュー差し戻し(Issue #117): 券種を列挙する文言(「ワイド・馬連・三連複」)は、
+    // メタレビュー差し戻し(Issue #117): 券種を列挙する文言(「ワイド・馬連・3連複」)は、
     // 保存済みの過去分析(馬連の設定自体がまだ無かった記録)を再表示したときにも同じ文言が出る。
     // その記録にとって「馬連が配分対象外の設定」というのは事実ではない(#31の原則に反する)。
     // 券種を列挙しない、どの時期の記録にも真になる文言に直す。
@@ -415,7 +415,7 @@ describe("fallback_reason: 分岐はrouteではなくfallbackReason!==nullで行
   it("メタレビュー差し戻し(Issue #117): combo-bet-types-offの注記が特定の券種名を含まないこと(過去の記録にも今の記録にも真であるべきため、券種を列挙し直す退行を防ぐ)", () => {
     expect(FALLBACK_REASON_COMBO_BET_TYPES_OFF_NOTE).not.toContain("馬連");
     expect(FALLBACK_REASON_COMBO_BET_TYPES_OFF_NOTE).not.toContain("ワイド");
-    expect(FALLBACK_REASON_COMBO_BET_TYPES_OFF_NOTE).not.toContain("三連複");
+    expect(FALLBACK_REASON_COMBO_BET_TYPES_OFF_NOTE).not.toContain("3連複");
   });
 
   it("route='mixed'由来(fallback未経由)ではfallback_reasonの注記が出ないこと", () => {
@@ -569,10 +569,10 @@ describe("買い目行(AC4)", () => {
         ],
       }),
     );
-    expect(view.bets.map((b) => b.betTypeLabel)).toEqual(["複勝", "単勝", "ワイド", "三連複"]);
+    expect(view.bets.map((b) => b.betTypeLabel)).toEqual(["複勝", "単勝", "ワイド", "3連複"]);
   });
 
-  it("並び順(Issue #125→#139→#150): 馬連・枠連・馬単・三連単を混ぜても入力順を崩して券種順(複勝→単勝→ワイド→馬連→枠連→馬単→三連複→三連単)に並ぶこと(枠連が馬連の直後・馬単の前に挿入されていることの直接確認)", () => {
+  it("並び順(Issue #125→#139→#150): 馬連・枠連・馬単・3連単を混ぜても入力順を崩して券種順(複勝→単勝→ワイド→馬連→枠連→馬単→3連複→3連単)に並ぶこと(枠連が馬連の直後・馬単の前に挿入されていることの直接確認)", () => {
     const view = buildAllocationProposalView(
       allocation({
         route: "mixed",
@@ -596,8 +596,8 @@ describe("買い目行(AC4)", () => {
       "馬連",
       "枠連",
       "馬単",
-      "三連複",
-      "三連単",
+      "3連複",
+      "3連単",
     ]);
   });
 
@@ -634,14 +634,14 @@ describe("買い目行(AC4)", () => {
 // betTypeLabelにcaseを持たず、mixedBetTypeLabelとは意図的に非対称だった(別describeで
 // 固定していた)。#125で`allocation-record.ts`が実際に`bet_type="exacta"`行を保存する
 // ようになったため、win・quinellaのときと同じ理由でbetTypeLabelにもcaseを追加し、非対称を
-// 解消した。#139で三連単(trifecta)についても同じ経緯を辿り、caseを追加した。
+// 解消した。#139で3連単(trifecta)についても同じ経緯を辿り、caseを追加した。
 // 何を保証していたか(新旧対応表):
 //   #122版: 「place/win/wide/quinella/trioの5ラベルが一致」
 //   #125版: 「place/win/wide/quinella/exacta/trioの6ラベルが一致」
 //   #139版: 「place/win/wide/quinella/exacta/trio/trifectaの7ラベルが一致」
 //   #150版(本版): 「place/win/wide/quinella/exacta/trio/trifecta/bracketQuinellaの8ラベルが一致」
 //     (7ラベルの保証は弱めていない。枠連の1ラベルを追加しただけで、既存の7ラベルは同じリテラルで固定したまま)
-describe("betTypeLabel(allocation-proposal-view.ts)とmixedBetTypeLabel(exe の mixed-allocation-view.ts)の8ラベルが同一文字列であること(Issue #76・D-5〈#90〉: 統合はしないが値は一致させる。相互参照JSDoc対応。Issue #117で馬連〈quinella〉、Issue #125で馬単〈exacta〉、Issue #139で三連単〈trifecta〉、Issue #150で枠連〈bracketQuinella〉を追加し4→8ラベルに拡張)", () => {
+describe("betTypeLabel(allocation-proposal-view.ts)とmixedBetTypeLabel(exe の mixed-allocation-view.ts)の8ラベルが同一文字列であること(Issue #76・D-5〈#90〉: 統合はしないが値は一致させる。相互参照JSDoc対応。Issue #117で馬連〈quinella〉、Issue #125で馬単〈exacta〉、Issue #139で3連単〈trifecta〉、Issue #150で枠連〈bracketQuinella〉を追加し4→8ラベルに拡張)", () => {
   it("place/win/wide/quinella/exacta/trio/trifecta/bracketQuinellaそれぞれで同じ日本語ラベルを返すこと(日本語リテラルに対してassert。#90本体: 両関数が一緒にずれても検知できるよう、mixedBetTypeLabelへの委譲ではなく固定文字列で固定する)", () => {
     const view = buildAllocationProposalView(
       allocation({
@@ -666,8 +666,8 @@ describe("betTypeLabel(allocation-proposal-view.ts)とmixedBetTypeLabel(exe の 
       "馬連",
       "枠連",
       "馬単",
-      "三連複",
-      "三連単",
+      "3連複",
+      "3連単",
     ]);
     // mixedBetTypeLabel側も同じ日本語リテラルを返すことを、betTypeLabelとは独立に固定する
     // (両関数を比較する形〈旧実装〉だと両方が一緒にずれても緑のまま通ってしまう。boss指摘)。
@@ -677,7 +677,7 @@ describe("betTypeLabel(allocation-proposal-view.ts)とmixedBetTypeLabel(exe の 
   });
 });
 
-describe("実効設定(AC5): 14項目がラベル+値の文字列配列として、列とラベルが取り違えなく対応すること(Issue #118〈#24-D3b-3〉で「馬連」を追加し8→9項目、Issue #126〈#24-E3c〉で「馬単」を追加し9→10項目、Issue #140〈#25-E3c〉で「三連単」を追加し10→11項目、Issue #151〈#26-E3c〉で「枠連」を馬連と馬単の間に追加し11→12項目、Issue #578で単勝・複勝の点数の上限をケリー係数の直後に追加し12→14項目)", () => {
+describe("実効設定(AC5): 14項目がラベル+値の文字列配列として、列とラベルが取り違えなく対応すること(Issue #118〈#24-D3b-3〉で「馬連」を追加し8→9項目、Issue #126〈#24-E3c〉で「馬単」を追加し9→10項目、Issue #140〈#25-E3c〉で「3連単」を追加し10→11項目、Issue #151〈#26-E3c〉で「枠連」を馬連と馬単の間に追加し11→12項目、Issue #578で単勝・複勝の点数の上限をケリー係数の直後に追加し12→14項目)", () => {
   it("1組目の値ベクトルで14行すべてが期待どおりであること(枠連=true)", () => {
     const view = buildAllocationProposalView(
       allocation({
@@ -702,7 +702,7 @@ describe("実効設定(AC5): 14項目がラベル+値の文字列配列として
     );
     expect(view.settingsRows).toEqual([
       `総資金: ${formatYen(123400)}`,
-      `1レース上限: ${formatYen(56700)}`,
+      `1レースの上限: ${formatYen(56700)}`,
       `ケリー係数: 0.42`,
       `単勝の点数の上限: 2 点`,
       `複勝の点数の上限: 上限なし`,
@@ -711,15 +711,15 @@ describe("実効設定(AC5): 14項目がラベル+値の文字列配列として
       `馬連: OFF`,
       `枠連: ON`,
       `馬単: ON`,
-      `三連単: OFF`,
-      `三連複: OFF`,
+      `3連単: OFF`,
+      `3連複: OFF`,
       `組合せオッズ取得: ON`,
       `オッズ状態: 中間(発売中)`,
     ]);
   });
 
   // 2組目は枠連=null(記録なし)にする。1組目のtrueと合わせ、枠連の値がワイド(T,F)・馬連(F,T)・
-  // 馬単(T,F)・三連単(F,T)のいずれの行とも「少なくとも1組で異なる文字列」になり、
+  // 馬単(T,F)・3連単(F,T)のいずれの行とも「少なくとも1組で異なる文字列」になり、
   // 隣接行(馬連・馬単)およびその他の行との取り違えを検出できる。
   it("2組目の異なる値ベクトルでも14行すべてが期待どおりであること(取り違え検出。枠連=null=記録なし)", () => {
     const view = buildAllocationProposalView(
@@ -743,7 +743,7 @@ describe("実効設定(AC5): 14項目がラベル+値の文字列配列として
     );
     expect(view.settingsRows).toEqual([
       `総資金: ${formatYen(0)}`,
-      `1レース上限: ${formatYen(99999)}`,
+      `1レースの上限: ${formatYen(99999)}`,
       `ケリー係数: 0.11`,
       `単勝の点数の上限: 記録なし`,
       `複勝の点数の上限: 7 点`,
@@ -752,8 +752,8 @@ describe("実効設定(AC5): 14項目がラベル+値の文字列配列として
       `馬連: ON`,
       `枠連: 記録なし`,
       `馬単: OFF`,
-      `三連単: ON`,
-      `三連複: ON`,
+      `3連単: ON`,
+      `3連複: ON`,
       `組合せオッズ取得: OFF`,
       `オッズ状態: 発売前`,
     ]);
@@ -801,23 +801,23 @@ describe("実効設定(AC5): 14項目がラベル+値の文字列配列として
 
   // Issue #140(#25-E3c)着手前ゲート裁定: includeTrifectaもincludeQuinella/includeExactaと
   // 同じくON/OFF/記録なしの3値をそれぞれ確かめる(nullをOFFと表示する変異を殺す。上記2組で
-  // ON/OFFは既に固定済みなので、ここでは「三連単」の行だけを対象に3値目〈記録なし=null〉を
+  // ON/OFFは既に固定済みなので、ここでは「3連単」の行だけを対象に3値目〈記録なし=null〉を
   // 追加で固定する)。
-  it("三連単: includeTrifecta=trueのとき『三連単: ON』になること", () => {
+  it("3連単: includeTrifecta=trueのとき『3連単: ON』になること", () => {
     const view = buildAllocationProposalView(allocation({ includeTrifecta: true }));
-    expect(view.settingsRows).toContain("三連単: ON");
+    expect(view.settingsRows).toContain("3連単: ON");
   });
 
-  it("三連単: includeTrifecta=falseのとき『三連単: OFF』になること", () => {
+  it("3連単: includeTrifecta=falseのとき『3連単: OFF』になること", () => {
     const view = buildAllocationProposalView(allocation({ includeTrifecta: false }));
-    expect(view.settingsRows).toContain("三連単: OFF");
+    expect(view.settingsRows).toContain("3連単: OFF");
   });
 
-  it("三連単: includeTrifecta=null(Issue #140より前の記録)のとき『三連単: 記録なし』になること(OFFと断定しない。#31)", () => {
+  it("3連単: includeTrifecta=null(Issue #140より前の記録)のとき『3連単: 記録なし』になること(OFFと断定しない。#31)", () => {
     const view = buildAllocationProposalView(allocation({ includeTrifecta: null }));
-    expect(view.settingsRows).toContain("三連単: 記録なし");
-    // 前提固定の裏返し: 「三連単: OFF」ではないこと(nullをOFFへ丸める変異を殺す)。
-    expect(view.settingsRows).not.toContain("三連単: OFF");
+    expect(view.settingsRows).toContain("3連単: 記録なし");
+    // 前提固定の裏返し: 「3連単: OFF」ではないこと(nullをOFFへ丸める変異を殺す)。
+    expect(view.settingsRows).not.toContain("3連単: OFF");
   });
 
   // Issue #151(#26-E3c): includeBracketQuinellaもON/OFF/記録なしの3値をそれぞれ確かめる
@@ -849,9 +849,9 @@ describe("実効設定(AC5): 14項目がラベル+値の文字列配列として
     expect(withBets.settingsRows).not.toContain("枠連: ON");
   });
 
-  it("実効設定の表示順は 馬連→枠連→馬単→三連単→三連複 であること(Issue #151・既存の相対順を動かさない)", () => {
+  it("実効設定の表示順は 馬連→枠連→馬単→3連単→3連複 であること(Issue #151・既存の相対順を動かさない)", () => {
     const rows = buildAllocationProposalView(allocation()).settingsRows;
-    const idx = ["ワイド", "馬連", "枠連", "馬単", "三連単", "三連複"].map((label) =>
+    const idx = ["ワイド", "馬連", "枠連", "馬単", "3連単", "3連複"].map((label) =>
       rows.findIndex((r) => r.startsWith(`${label}: `)),
     );
     // 前提: 6行すべてが存在すること。
@@ -928,7 +928,7 @@ describe("固定文言(AC3: yoso/invalid/記録なし)", () => {
     const view = buildAllocationProposalView(allocation({ route: "invalid" }));
     expect(view.bets).toEqual([]);
     expect(view.notices).toEqual([INVALID_NOTE]);
-    expect(INVALID_NOTE).toBe("配分計算中にエラーが発生したため、配分を提案していません。");
+    expect(INVALID_NOTE).toBe("配分の計算でエラーが起きたため、配分を提案していません。");
   });
 
   it("記録なしは買い目・実効設定とも空で、noticesがNO_RECORD_NOTEに固定されること", () => {
@@ -936,7 +936,7 @@ describe("固定文言(AC3: yoso/invalid/記録なし)", () => {
     expect(view.bets).toEqual([]);
     expect(view.settingsRows).toEqual([]);
     expect(view.notices).toEqual([NO_RECORD_NOTE]);
-    expect(NO_RECORD_NOTE).toBe("この分析には配分提案の記録がありません(Issue #59より前の分析です)。");
+    expect(NO_RECORD_NOTE).toBe("この分析には配分提案の記録がありません。");
   });
 
   it("YOSO_NOTE・INVALID_NOTE・NO_RECORD_NOTEが互いに異なる値であること(3定数間の取り違え検出)", () => {

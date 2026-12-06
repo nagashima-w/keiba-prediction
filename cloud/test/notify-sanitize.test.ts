@@ -103,7 +103,7 @@ describe("レース・分析の通知の embed: netkeiba 由来の馬名・レ�
     const out = buildAnalysisNotificationEmbed(record(), { effective: true, note: null }, label({ venueName: "中*山" }));
     expect(out.title).toBe(`中\\*山 11R 杯 ${LINK_ESCAPED}`);
     expect(out.description).toContain("2026/09/27 / 中\\*山 / 芝1600m");
-    expect(out.description).toContain(`◎ 1番 馬 ${TINY_ESCAPED} AI補正後42.0% 複勝下限2.5 EV1.05`);
+    expect(out.description).toContain(`◎ 1番 馬 ${TINY_ESCAPED} LLM補正後42.0% 複勝下限2.5 EV1.05`);
     const marks = out.fields!.find((f) => f.name === "印")!.value;
     expect(marks.split("\n")[0]).toContain(`◎ 1番 馬 ${TINY_ESCAPED}`);
     expect(allTexts(out).filter(hasRawBracket)).toEqual([]);

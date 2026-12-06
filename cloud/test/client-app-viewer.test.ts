@@ -277,12 +277,12 @@ describe("閲覧者の画面から、管理者の入口・ボタンが消える(
 });
 
 describe("閲覧者の画面に、設定・ボタンへの案内の文が残らない(結果画面とレース画面のカードの配分の注記)", () => {
-  const SETTINGS_GUIDE = "トップの「設定」から入れられます";
+  const SETTINGS_GUIDE = "トップの「設定」で入力できます";
 
   it.each([
     ["結果画面", `#date=${DATE}&venue=central&race=${RACE_ID}&analysis=5`],
     ["レース画面のカードの結果", `#date=${DATE}&venue=central&race=${RACE_ID}`],
-  ])("%s: 管理者には「トップの「設定」から入れられます」、閲覧者にはその案内が無い(同じ注記の本文は残る)", async (_name, hash) => {
+  ])("%s: 管理者には「トップの「設定」で入力できます」、閲覧者にはその案内が無い(同じ注記の本文は残る)", async (_name, hash) => {
     const admin = harness("admin", hash);
     admin.app.start();
     await admin.app.whenIdle();
@@ -290,9 +290,9 @@ describe("閲覧者の画面に、設定・ボタンへの案内の文が残ら�
     const viewer = harness("viewer", hash);
     viewer.app.start();
     await viewer.app.whenIdle();
-    expect(textOf(viewer.tree())).toContain("配分の提案は出ていません。クラウド版の「馬券用の総資金」と「1レースの上限」が未設定です。");
+    expect(textOf(viewer.tree())).toContain("配分の提案は出ていません。「馬券用の総資金」と「1レースの上限」が未設定です。");
     expect(textOf(viewer.tree())).not.toContain(SETTINGS_GUIDE);
-    expect(textOf(viewer.tree())).not.toContain("入れられます");
+    expect(textOf(viewer.tree())).not.toContain("入力できます");
   });
 });
 

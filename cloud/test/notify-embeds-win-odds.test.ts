@@ -116,7 +116,7 @@ describe("Discord の印の field の単勝の想定・実際(Issue #247)", () =
   it("EV プラスの馬の行(description)には足さない(core の embed を変えない)", () => {
     const horses = PROBS.map((_, i) => ({ ...horse(i + 1, i === 0 ? "◎" : null), isPositive: i === 0, ev: i === 0 ? 1.05 : 0.8 })) as AnalysisRecord["horses"];
     const out = buildAnalysisNotificationEmbed(record({ horses, winOdds: () => 12.3 }), effective, label());
-    expect(out.description).toContain("◎ 1番 馬1 AI補正後55.0% 複勝下限2.0 EV1.05");
+    expect(out.description).toContain("◎ 1番 馬1 LLM補正後55.0% 複勝下限2.0 EV1.05");
     expect(out.description).not.toContain("想定");
     expect(out.description).not.toContain("実際");
   });

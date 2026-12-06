@@ -596,7 +596,7 @@ function comboBetTypeLabel(betType: ComboBetType): string {
     case "quinella":
       return "馬連";
     case "trifecta":
-      return "三連単";
+      return "3連単";
     case "bracketQuinella":
       return "枠連";
     default: {

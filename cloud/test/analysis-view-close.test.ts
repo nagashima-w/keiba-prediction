@@ -146,7 +146,7 @@ describe("buildAnalysisView の close の画面用の文言(Issue #344)", () => 
   });
 
   it("組合せは分析時のまま(Issue #379): 地方 かつ 組合せ ON の ok の回にだけ、説明の 1 行が付く。中央の組合せ ON・地方の組合せ OFF には付かない", () => {
-    const note = "組合せのオッズは分析時のまま(単勝・複勝だけ取り直し)";
+    const note = "組合せのオッズは分析時のままです(単勝・複勝だけ取り直しました)。";
     const NAR = "202654071210";
     expect(BASE.includeComboOdds).toBe(true); // 前提: ON の設定で比べる(中央の ON で付かないことの足場)
     const lines = (raceId: string, allocation: StoredAllocation): readonly string[] => buildAnalysisView(detail(raceId), BASE, [okRound(1, allocation)]).close!.rounds[0]!.summaryLines;
@@ -155,7 +155,7 @@ describe("buildAnalysisView の close の画面用の文言(Issue #344)", () => 
     expect(lines(NAR, { ...BASE, includeComboOdds: false })).toEqual(["再計算した", "15:40に実行"]);
     // 失敗の回(combo-missing)は理由だけ
     const failed: StoredCloseRound = { round: 1, status: "failed", reason: "combo-missing", dueAt: "2026-06-28T06:40:00.000Z", firedAt: "2026-06-28T06:40:00.000Z", lateMs: 0, oddsOfficialDatetime: null, allocation: null };
-    expect(buildAnalysisView(detail(NAR), BASE, [failed]).close!.rounds[0]!.summaryLines).toEqual(["失敗(分析時の組合せのオッズを読めませんでした)", "15:40に実行"]);
+    expect(buildAnalysisView(detail(NAR), BASE, [failed]).close!.rounds[0]!.summaryLines).toEqual(["失敗した(分析時の組合せのオッズを読めませんでした)", "15:40に実行"]);
   });
 
   it("failed・skipped の回: 理由つきの summaryLines、diffLines は空(配分も差分も無い)。遅れが 1 分以上なら添える", () => {
@@ -163,7 +163,7 @@ describe("buildAnalysisView の close の画面用の文言(Issue #344)", () => 
     const skipped: StoredCloseRound = { round: 2, status: "skipped", reason: "too-late", dueAt: "2026-06-28T06:43:00.000Z", firedAt: "2026-06-28T06:46:00.000Z", lateMs: 180_000, oddsOfficialDatetime: null, allocation: null };
     const rounds = buildAnalysisView(detail(), BASE, [failed, skipped]).close!.rounds;
     expect(rounds.map((r) => [r.label, r.summaryLines, r.diffLines])).toEqual([
-      ["発走5分前", ["失敗(オッズを取り直せませんでした)", "15:40に実行"], []],
+      ["発走5分前", ["失敗した(オッズを取り直せませんでした)", "15:40に実行"], []],
       ["発走2分前", ["行わなかった(時刻を過ぎていたため行いませんでした)", "15:46に実行(3分遅れ)"], []],
     ]);
   });

@@ -68,14 +68,14 @@ const SNAPSHOT = {
 describe("buildAnalysisView の combos(Issue #296)", () => {
   it("スナップショットと配分から、券種ごとの行を返す(キーは lines だけ。オッズの写像・診断の中身は返さない)", () => {
     const view = buildAnalysisView(result(SNAPSHOT), ALLOCATION);
-    expect(view.combos).toEqual({ lines: ["三連単: オッズ 6 点取得・EV プラス 2 点・配分 0 点(他の買い目が優先、または 100 円未満)"] });
+    expect(view.combos).toEqual({ lines: ["3連単: オッズ 6 点取得・EV プラス 2 点・配分 0 点(他の買い目が優先、または 100 円未満)"] });
     expect(Object.keys(view.combos!)).toEqual(["lines"]);
     expect(JSON.stringify(view)).not.toContain(COMBO_SECRET);
     expect(JSON.stringify(view)).not.toContain("010203");
   });
 
   it("配分の記録が無くても(undefined)取得の行は出る", () => {
-    expect(buildAnalysisView(result(SNAPSHOT), undefined).combos).toEqual({ lines: ["三連単: オッズ 6 点取得"] });
+    expect(buildAnalysisView(result(SNAPSHOT), undefined).combos).toEqual({ lines: ["3連単: オッズ 6 点取得"] });
   });
 
   it("組合せの記録が無い(comboOdds なし・スナップショットなし・不正)は null で、キーは常にある", () => {

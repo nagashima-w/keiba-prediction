@@ -770,7 +770,7 @@ describe("scrapeRace(組合せオッズのオプトイン配線。機能D-2b-B�
 
       // 警告に「三連単」を含むものが出ること(kind==="組合せオッズ")。
       const trifectaWarning = data.meta.warnings.find(
-        (w) => w.kind === "組合せオッズ" && w.message.includes("三連単"),
+        (w) => w.kind === "組合せオッズ" && w.message.includes("3連単"),
       );
       expect(trifectaWarning).toBeDefined();
     });
@@ -876,7 +876,7 @@ describe("scrapeRace(組合せオッズのオプトイン配線。機能D-2b-B�
       expect(outcome?.diagnostics.expectedComboCount).toBe(1320);
       expect(outcome?.diagnostics.missingComboCount).toBe(0);
       // 取れた軸のぶんは、警告が出ない
-      expect(data.meta.warnings.filter((w) => w.kind === "組合せオッズ" && w.message.includes("三連単"))).toEqual([]);
+      expect(data.meta.warnings.filter((w) => w.kind === "組合せオッズ" && w.message.includes("3連単"))).toEqual([]);
       // JSON往復でも消えない(MapではなくRecord)
       const roundTripped = JSON.parse(JSON.stringify(data.odds)) as { trifectaCombo: Record<string, number | null> };
       expect(Object.keys(roundTripped.trifectaCombo)).toHaveLength(1320);
@@ -911,7 +911,7 @@ describe("scrapeRace(組合せオッズのオプトイン配線。機能D-2b-B�
       expect(data.odds.trifectaCombo!["010203"]).toBe(1 * 1000 + 2 * 10 + 3);
       expect(data.meta.comboOdds?.trifecta?.state).toBe("available");
       expect(data.meta.comboOdds?.trifecta?.diagnostics.missingComboCount).toBe(110);
-      const warning = data.meta.warnings.find((w) => w.kind === "組合せオッズ" && w.message.includes("三連単"));
+      const warning = data.meta.warnings.find((w) => w.kind === "組合せオッズ" && w.message.includes("3連単"));
       expect(warning).toBeDefined();
       expect(warning!.message).toContain("部分的");
     });
@@ -930,7 +930,7 @@ describe("scrapeRace(組合せオッズのオプトイン配線。機能D-2b-B�
       expect(trifectaCalls(fetcher)).toHaveLength(0);
       expect(data.odds.trifectaCombo).toBeUndefined();
       expect(data.meta.comboOdds?.trifecta).toBeUndefined();
-      expect(data.meta.warnings.filter((w) => w.kind === "組合せオッズ" && w.message.includes("三連単"))).toEqual([]);
+      expect(data.meta.warnings.filter((w) => w.kind === "組合せオッズ" && w.message.includes("3連単"))).toEqual([]);
     });
 
     it("deferNarTrifecta:trueの地方のリクエスト列は、三連単の12本を除いた従来の列と同じ(馬連・馬単・枠連・3連複の軸の順序を変えない)", async () => {

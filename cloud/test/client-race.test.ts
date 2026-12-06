@@ -656,7 +656,7 @@ describe("modelSection(新モデルでの分析の節)", () => {
 
   it("確定(final)の見出しは「暫定」なし。補助が 1 頭も無ければ補助の列は出さない", () => {
     const s = section(ready({ model: { ...BLOCK, stage: "final", horses: [{ umaban: 1, prob: 0.1, ev: 1.5, aux: null }] } }));
-    expect(s!.columns.map((c) => c.label)).toEqual(["馬番", "馬名", "確率(新モデル)", "買い(新モデル)", "確率×5分前単勝"]);
+    expect(s!.columns.map((c) => c.label)).toEqual(["馬番", "馬名", "確率(新モデル)", "買い(新モデル)", "確率×発走5分前の単勝"]);
     expect(s!.rows[0]!.ev).toBe("1.50");
   });
 
@@ -678,7 +678,7 @@ describe("modelSection(新モデルでの分析の節)", () => {
 
   it("各馬の成績は「馬番 馬名: 同じコース: … / 似たコース: …」の 1 行。成績を持つ馬だけ(1 頭も無ければ空)。回りの決まらない過去走は足す", () => {
     const s = section(ready({ rows: [row(RACE_ID, "morning", "done", { prior: true })], prior: PRIOR, model: { ...BLOCK, horses: [{ ...BLOCK.horses[0]!, courseFit: { ...FIT, unknownRing: 2 } }, BLOCK.horses[1]!] } }));
-    expect(s!.fits).toEqual(["3 アルファ: 同じコース: 2走 1勝 3着内2(最高1着) / 似たコース: 0走 / 回りの決まらない過去走: 2"]);
+    expect(s!.fits).toEqual(["3 アルファ: 同じコース: 2走 1勝 3着内2回(最高1着) / 似たコース: 0走 / 回りが分からない過去走: 2走"]);
     const none = section(ready({ model: { ...BLOCK, horses: [BLOCK.horses[1]!] } }));
     expect(none!.fits).toEqual([]);
   });

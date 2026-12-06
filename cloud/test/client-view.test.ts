@@ -361,14 +361,14 @@ describe("結果画面の VNode", () => {
     expect(textOf(cards[0]!)).toContain("複勝");
   });
 
-  it("印は mark があるときだけ要素を出す(null の馬に印の要素を出さない)。LLM なし(モデル null)なら「AI補正後」は画面のどこにも出ない", () => {
+  it("印は mark があるときだけ要素を出す(null の馬に印の要素を出さない)。LLM なし(モデル null)なら「LLM補正後」は画面のどこにも出ない", () => {
     const tree = resultTree(analysis({ model: null }));
     // 印は表の印の列(Issue #765: 詳しい中身の見出しからは外した)。印のある行だけ強調(eval-marked)で、印の無い馬の行に印の要素は無い。
     const marks = byClass(tree, "eval-row").flatMap((r) => findAll(r, (n) => n.tag === "strong" && ["◎", "○", "▲", "△"].includes(textOf(n))));
     expect(marks.map(textOf)).toEqual(["◎"]);
     expect(byClass(tree, "eval-marked")).toHaveLength(1);
     expect(byClass(tree, "mark")).toHaveLength(0);
-    expect(textOf(tree)).not.toContain("AI補正後");
+    expect(textOf(tree)).not.toContain("LLM補正後");
     expect(textOf(tree)).not.toContain("18.0%"); // adjustedProb(0.18。prior の 0.2 と違う値)は、LLM なしでは出さない
   });
 
@@ -474,7 +474,7 @@ describe("発走前のカードの結果(Issue #188)", () => {
     expect(textOf(horses[0]!)).not.toContain("3着内率"); // 表にある値は詳しい中身に出さない(Issue #765)
     expect(byClass(card, "positive")).toHaveLength(1);
     expect(byClass(card, "eval-marked").map((r) => findAll(r, (n) => n.tag === "strong" && textOf(n) === "◎").length)).toEqual([1]); // 印は表の行(Issue #765)
-    expect(textOf(card)).not.toContain("AI補正後");
+    expect(textOf(card)).not.toContain("LLM補正後");
     expect(byClass(card, "bet")).toHaveLength(1);
     expect(textOf(card)).toContain("配分の提案");
     // 朝のカードには出ない
@@ -888,7 +888,7 @@ describe("LLM の結果の表示(Issue #195。結果画面とカードの中の�
 
   for (const [name, tree] of screens) {
     describe(name, () => {
-      it("LLM が効いたとき: 「3着内率」と「AI補正後」は表の行に両方出て、詳しい中身には出ない。根拠の行(根拠のある馬だけ)は詳しい中身に出る。モデル ID を出す(Issue #765)", () => {
+      it("LLM が効いたとき: 「3着内率」と「LLM補正後」は表の行に両方出て、詳しい中身には出ない。根拠の行(根拠のある馬だけ)は詳しい中身に出る。モデル ID を出す(Issue #765)", () => {
         const t = tree(analysis({ model: "claude-sonnet-x", horses: llmHorses }));
         const cards = byClass(t, "horse");
         const rows = byClass(t, "eval-row");
@@ -896,7 +896,7 @@ describe("LLM の結果の表示(Issue #195。結果画面とカードの中の�
         expect(rows).toHaveLength(2);
         expect(textOf(rows[0]!)).toContain("20.0%");
         expect(textOf(rows[0]!)).toContain("25.0%");
-        expect(textOf(cards[0]!)).not.toContain("AI補正後 25.0%");
+        expect(textOf(cards[0]!)).not.toContain("LLM補正後 25.0%");
         expect(textOf(cards[0]!)).not.toContain("3着内率");
         expect(byClass(cards[0]!, "horse-reason").map(textOf)).toEqual(["根拠 調教の動きが良い"]);
         expect(textOf(rows[1]!)).toContain("10.0%");
@@ -915,18 +915,18 @@ describe("LLM の結果の表示(Issue #195。結果画面とカードの中の�
         expect(lines(2)).toEqual(["補正の差 (統計比 ±0.0pt)"]);
         const adjustedCells = (i: number) => textOf(byClass(t, "eval-row")[i]!);
         expect(adjustedCells(0)).toContain("25.0%"); // 補正後の値そのものは表の行にある
-        expect(byClass(t, "horse").every((c) => !textOf(c).includes("AI補正後"))).toBe(true);
+        expect(byClass(t, "horse").every((c) => !textOf(c).includes("LLM補正後"))).toBe(true);
         const none = tree(analysis({ model: null, horses: llmHorses }));
         expect(byClass(none, "horse")).toHaveLength(2); // 前提: 馬のカードは出ている
         expect(textOf(none)).not.toContain("統計比");
         expect(textOf(none)).not.toContain("pt)");
       });
 
-      it("LLM なし(モデル null): 「AI補正後」の行・根拠の行は、データに値があっても出ない。3着内率とモデル欄「LLM 未使用(統計のみ)」は出る", () => {
+      it("LLM なし(モデル null): 「LLM補正後」の行・根拠の行は、データに値があっても出ない。3着内率とモデル欄「LLM 未使用(統計のみ)」は出る", () => {
         const t = tree(analysis({ model: null, horses: [{ ...llmHorses[0]!, isPositive: false }, llmHorses[1]!] }));
         expect(llmHorses[0]!.adjustedProb, "前提: 補正後が prior と違う").not.toBe(llmHorses[0]!.prior);
         expect(byClass(t, "horse")).toHaveLength(2);
-        expect(textOf(t)).not.toContain("AI補正後");
+        expect(textOf(t)).not.toContain("LLM補正後");
         expect(textOf(t)).not.toContain("25.0%");
         expect(byClass(t, "horse-reason")).toHaveLength(0);
         expect(textOf(t)).not.toContain("調教の動きが良い");
@@ -1050,13 +1050,13 @@ describe("強調材料・懸念事項・LLM の usage の表示(Issue #198。結
         const NOTE = "印の制約違反のため、印は付けていません(3着内率の補正は反映しています)";
         const t = tree(analysis({ model: "claude-x", llmNote: NOTE, llmCalls: [CALL], horses: POINT_HORSES }));
         const usage = byClass(t, "llm-usage");
-        expect(usage.map(textOf)).toEqual(["LLM: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン"]);
+        expect(usage.map(textOf)).toEqual(["LLM の呼び出し: 1回・41秒・入力 15,001・出力(思考を含む) 6,020 トークン"]);
         expect(byClass(t, "llm-usage-warn")).toHaveLength(0); // 警告なし(問題のない1回)
         const all = textOf(t);
         expect(all.indexOf("分析モデル")).toBeGreaterThan(-1);
-        expect(all.indexOf("LLM: 1回")).toBeGreaterThan(all.indexOf("分析モデル"));
-        expect(all.indexOf(NOTE)).toBeGreaterThan(all.indexOf("LLM: 1回"));
-        expect(all.indexOf("LLM: 1回")).toBeLessThan(all.indexOf("馬ごとの評価"));
+        expect(all.indexOf("LLM の呼び出し: 1回")).toBeGreaterThan(all.indexOf("分析モデル"));
+        expect(all.indexOf(NOTE)).toBeGreaterThan(all.indexOf("LLM の呼び出し: 1回"));
+        expect(all.indexOf("LLM の呼び出し: 1回")).toBeLessThan(all.indexOf("馬ごとの評価"));
       });
 
       it("LLM の usage: 警告は該当する行だけ(切り詰め・失敗・再生)。要約とは別の要素で、1件ずつ", () => {
@@ -1075,7 +1075,7 @@ describe("強調材料・懸念事項・LLM の usage の表示(Issue #198。結
         expect(byClass(tree(analysis({ model: "claude-x", llmCalls: [] })), "llm-usage")).toHaveLength(0);
         const failed = { ok: false, ms: 180_001, inputTokens: null, outputTokens: null, stopReason: null, model: null, replayed: false, error: "種別=timeout" } as const;
         const t = tree(analysis({ model: null, llmCalls: [failed, failed] }));
-        expect(byClass(t, "llm-usage").map(textOf)).toEqual(["LLM: 2回・6分00秒"]);
+        expect(byClass(t, "llm-usage").map(textOf)).toEqual(["LLM の呼び出し: 2回・6分00秒"]);
         expect(byClass(t, "llm-usage-warn").map(textOf)).toEqual(["失敗した呼び出しが 2 回ありました"]);
       });
 
@@ -1216,11 +1216,11 @@ describe("3着内率の上位5頭の section(Issue #240。結果画面とカー�
 
   for (const [name, heading, tree] of screens) {
     describe(name, () => {
-      it(`見出し(${heading})と行: LLM あり → 「AI補正後の3着内率 上位5頭」で補正後の率の降順・5頭まで。1行は「馬番 馬名 率 印」(馬名・印が無ければ省く)`, () => {
+      it(`見出し(${heading})と行: LLM あり → 「LLM補正後の3着内率 上位5頭」で補正後の率の降順・5頭まで。1行は「馬番 馬名 率 印」(馬名・印が無ければ省く)`, () => {
         const t = tree(analysis({ model: "claude-x", horses: sixHorses }));
         const sections = byClass(t, "top-probs");
         expect(sections).toHaveLength(1);
-        expect(findAll(sections[0]!, (n) => n.tag === heading).map(textOf)).toEqual(["AI補正後の3着内率 上位5頭"]);
+        expect(findAll(sections[0]!, (n) => n.tag === heading).map(textOf)).toEqual(["LLM補正後の3着内率 上位5頭"]);
         const items = byClass(sections[0]!, "top-prob");
         for (const li of items) expect(li.tag).toBe("li");
         expect(items.map(rawTextOf)).toEqual(["6 シックス 60.0%(統計比 +50.0pt)", "5 ファイブ 50.0%(統計比 +30.0pt)", "4 フォー 40.0%(統計比 +10.0pt)", "3 スリー 30.0%(統計比 -10.0pt) ▲", "2 20.0%(統計比 -30.0pt)"]); // 実 DOM の textContent 相当(要素の間に空白のテキストノードが要る)
@@ -1872,10 +1872,10 @@ describe("馬ごとの評価の表(Issue #546-2)", () => {
         expect(findAll(t, (n) => n.tag === "details" || n.tag === "summary")).toHaveLength(0);
       });
 
-      it("行は既定で馬番の昇順。LLM が効いた分析では『AI補正後』の列が増える(th が 8)。LLM なしでは出さない", () => {
+      it("行は既定で馬番の昇順。LLM が効いた分析では『LLM補正後』の列が増える(th が 8)。LLM なしでは出さない", () => {
         const t = tree(mk());
         expect(rowsOf(t).map(umabanOf)).toEqual(["1", "2", "3"]);
-        expect(textOf(t)).not.toContain("AI補正後 ");
+        expect(textOf(t)).not.toContain("LLM補正後 ");
         const llm = tree(mk({ model: "claude-x" }));
         expect(findAll(llm, (n) => n.tag === "th")).toHaveLength(8);
         const first = findAll(rowsOf(llm)[0]!, (n) => n.tag === "td").map(rawTextOf);
@@ -1973,11 +1973,11 @@ describe("馬ごとの評価の表(Issue #546-2)", () => {
         expect(findAll(wrap, (n) => n.tag === "table")).toHaveLength(1);
       });
 
-      it("Issue #582: 3着内率・AI補正後のセルに、数字の下に細い棒(progress。value は千分率・max=1000・aria-hidden)。数字の文字列は今のまま", () => {
+      it("Issue #582: 3着内率・LLM補正後のセルに、数字の下に細い棒(progress。value は千分率・max=1000・aria-hidden)。数字の文字列は今のまま", () => {
         const t = tree(mk({ model: "claude-x" }));
         const cellsOf = (i: number) => findAll(rowsOf(t)[i]!, (n) => n.tag === "td");
         const barOf = (td: VNode): VNode[] => findAll(td, (n) => n.tag === "progress");
-        // 3着内率(3 列目の次=index 3)と AI補正後(index 4)にだけ棒。EV 以降には出ない
+        // 3着内率(3 列目の次=index 3)と LLM補正後(index 4)にだけ棒。EV 以降には出ない
         const tds = cellsOf(0);
         expect(barOf(tds[3]!)).toHaveLength(1);
         expect(barOf(tds[4]!)).toHaveLength(1);
@@ -2132,7 +2132,7 @@ describe("別の Worker が計算した確率の列の VNode(Issue #796)", () =>
   it("th は 既存 7 + 3、各行の td も 10。見出しは並べ替えのボタンにしない。値が無い馬は「—」。既存のセルは変わらない", () => {
     const t = resultOf(mk());
     const ths = findAll(t, (n) => n.tag === "th");
-    expect(ths.map(textOf).slice(-3)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝"]);
+    expect(ths.map(textOf).slice(-3)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×発走5分前の単勝"]);
     expect(ths).toHaveLength(10);
     expect(byClass(t, "sort-button")).toHaveLength(5);
     const [r1, r2] = rowsOf(t);
@@ -2180,7 +2180,7 @@ describe("補助の符号の列の VNode(Issue #800)", () => {
   });
   it("確定は今までの見出し + 補助(新モデル)", () => {
     const ths = findAll(resultOf(withSign("final")), (n) => n.tag === "th");
-    expect(ths.map(textOf).slice(-4)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×5分前単勝", "補助(新モデル)"]);
+    expect(ths.map(textOf).slice(-4)).toEqual(["確率(新モデル)", "買い(新モデル)", "確率×発走5分前の単勝", "補助(新モデル)"]);
   });
 });
 const HORSES_FOR_SIGN = [
@@ -2232,7 +2232,7 @@ describe("別の Worker の確率の節の VNode(Issue #806)", () => {
     expect(byClass(sec, "sort-button"), "並べ替えのボタンは無い").toHaveLength(0);
     const fits = byClass(sec, "points-list").filter((n) => (n.attrs?.["class"] ?? "").toString().includes("model-fits"));
     expect(fits).toHaveLength(1);
-    expect(fits[0]!.children!.map(rawTextOf)).toEqual(["3 アルファ: 同じコース: 2走 1勝 3着内2(最高1着) / 似たコース: 0走"]);
+    expect(fits[0]!.children!.map(rawTextOf)).toEqual(["3 アルファ: 同じコース: 2走 1勝 3着内2回(最高1着) / 似たコース: 0走"]);
     expect(byClass(sec, "course-ref")).toHaveLength(1);
     const order = (sec.children ?? []).map((c) => (typeof c === "string" ? "" : `${c.tag}.${c.attrs?.["class"] ?? ""}`));
     const at = (needle: string): number => order.findIndex((o) => o.includes(needle));
@@ -2294,7 +2294,7 @@ describe("新モデルの買いの列の VNode(Issue #830)", () => {
     const k = heads.findIndex((x) => x.includes("買い(新モデル)"));
     expect(k).toBeGreaterThan(0);
     expect(heads[k - 1]).toContain("確率(新モデル)");
-    expect(heads[k + 1]).toContain("確率×5分前単勝");
+    expect(heads[k + 1]).toContain("確率×発走5分前の単勝");
     const rows = byClass(t, "eval-row");
     expect(rows).toHaveLength(5);
     expect(tds(rows[0]!)).toHaveLength(10);

@@ -84,9 +84,9 @@ function personOf(name: string | null, found: { readonly n: number; readonly edg
 /** 注記の文(表の下に 1 回)。窓と計算日は記録(meta)から。 */
 function noteOf(meta: { readonly computedOn: string; readonly windowFrom: string; readonly windowTo: string }): string {
   return (
-    `騎手・調教師の列は参考(確かめ中)です。時期を分けて確かめた値ではなく、分析(LLM・配分)には使っていません。` +
+    `騎手・調教師の列は参考(確かめ中)です。時期を分けて確かめた値ではありません。分析(LLM・配分)にも使っていません。` +
     `値は、${meta.windowFrom}〜${meta.windowTo} の中央のレースで、その騎手が乗った馬(その調教師の馬)が、単勝オッズから見込まれる3着内の確率より何ポイント多く3着内に来たかです` +
-    `(+3.0pt なら、100 回で約 3 回多い)。件数が少ないほど 0 に寄せてあります(「少」の印は 50 回未満)。` +
+    `(+3.0pt なら、100 回のうち約 3 回多く3着内に来ています)。件数が少ないほど 0 に近づけてあります(「少」の印は 50 回未満)。` +
     `値は ${meta.computedOn} に計算したもので、分析した時点の値ではありません。`
   );
 }

@@ -2,7 +2,7 @@
  * LLM の所要時間・usage の表示用データ(Issue #198。純関数・import は型だけ)。`result.ts` の `contentOf` が使う。
  *
  * 公開後に、ユーザーが普段の分析で費用(トークン数)・時間・出力の切り詰めを確かめるための表示。サーバの記録(`llmCalls`。#197)を、次の形に畳む:
- *  - 要約の1行: 「LLM: 2回・2分11秒・入力 30,002・出力(思考を含む) 22,020 トークン」
+ *  - 要約の1行: 「LLM の呼び出し: 2回・2分11秒・入力 30,002・出力(思考を含む) 22,020 トークン」
  *  - 警告の行(該当するものだけ): 切り詰め(`stopReason` が `max_tokens`)・拒否(`refusal`)・失敗・再生・記録の欠け
  *
  * 決定(着手前の合意):
@@ -50,7 +50,7 @@ export function buildLlmUsage(calls: readonly LlmCall[]): LlmUsageView {
   const input = sumKnown(calls.map((c) => c.inputTokens));
   const output = sumKnown(calls.map((c) => c.outputTokens));
 
-  const parts = [`LLM: ${calls.length}回`];
+  const parts = [`LLM の呼び出し: ${calls.length}回`];
   if (ms !== null) {
     parts.push(formatLlmDuration(ms));
   }

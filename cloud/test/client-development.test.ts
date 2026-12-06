@@ -11,7 +11,7 @@ import { buildAnalysisView } from "../src/analysis-view";
 import { noopActions } from "./client-fakes";
 
 /**
- * Issue #315: 分析の画面に出す「AI の展開予想」(LLM が展開予想して決めた想定ペースと短文)。サーバの本物の整形(`buildAnalysisView`)の出力を JSON にして、
+ * Issue #315: 分析の画面に出す「LLM の展開予想」(LLM が展開予想して決めた想定ペースと短文)。サーバの本物の整形(`buildAnalysisView`)の出力を JSON にして、
  * クライアントの解析・表示用データ・画面を通す。LLM を使わない分析・古い分析・読めない応答・詳細なし・古いサーバの応答は、何も出さない。
  */
 
@@ -105,14 +105,14 @@ describe("クライアントの解析(api-analysis.ts)", () => {
 describe("表示用データ(result.ts)", () => {
   it("development があれば見出し・本文・想定ペースの行。無ければ null", () => {
     const section = contentOf(parsedWith(RAW)).development;
-    expect(section).toEqual({ heading: DEVELOPMENT_HEADING, text: "逃げ馬が不在で隊列は落ち着く見立て。前の馬が残りやすい。", paceLine: "想定ペース(AI): スロー" });
+    expect(section).toEqual({ heading: DEVELOPMENT_HEADING, text: "逃げ馬が不在で隊列は落ち着く見立て。前の馬が残りやすい。", paceLine: "想定ペース(LLM): スロー" });
     expect(DEVELOPMENT_HEADING).toContain("展開予想");
     expect(contentOf(parsedWith(null)).development).toBeNull();
   });
 
   it("pace が null(判断できない)なら行は無く、text が null なら本文は無い", () => {
     expect(contentOf(parsedWith(JSON.stringify({ development: "判断できない。", pace: null, horses: [] }))).development).toEqual({ heading: DEVELOPMENT_HEADING, text: "判断できない。", paceLine: null });
-    expect(contentOf(parsedWith(JSON.stringify({ pace: "平均", horses: [] }))).development).toEqual({ heading: DEVELOPMENT_HEADING, text: null, paceLine: "想定ペース(AI): 平均" });
+    expect(contentOf(parsedWith(JSON.stringify({ pace: "平均", horses: [] }))).development).toEqual({ heading: DEVELOPMENT_HEADING, text: null, paceLine: "想定ペース(LLM): 平均" });
   });
 });
 
@@ -123,7 +123,7 @@ describe("画面(view.ts)", () => {
     expect(sections).toHaveLength(1);
     expect(rawText(sections[0]!)).toContain(DEVELOPMENT_HEADING);
     expect(byClass(sections[0]!, "development-text").map(rawText)).toEqual(["逃げ馬が不在で隊列は落ち着く見立て。前の馬が残りやすい。"]);
-    expect(byClass(sections[0]!, "development-pace").map(rawText)).toEqual(["想定ペース(AI): スロー"]);
+    expect(byClass(sections[0]!, "development-pace").map(rawText)).toEqual(["想定ペース(LLM): スロー"]);
     const order = findAll(tree, (n) => n.tag === "section").map((n) => (n.attrs?.["class"] ?? "").toString());
     expect(order.indexOf("development")).toBeGreaterThan(order.indexOf("top-probs"));
     expect(order.indexOf("development")).toBeLessThan(order.indexOf("horses"));

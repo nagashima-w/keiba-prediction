@@ -1,7 +1,7 @@
 /**
  * レースの画面の「配分の提案」の下に出す、組合せの券種ごとの行(Issue #296)。純関数だけで、D1・R2 には触れない。
  *
- * 目的: 組合せの券種(特に地方の三連単〈#283〉)のオッズが取れたのか、取れたのに配分に入らなかったのか、が画面で分かるようにする。
+ * 目的: 組合せの券種(特に地方の3連単〈#283〉)のオッズが取れたのか、取れたのに配分に入らなかったのか、が画面で分かるようにする。
  * 文言は**サーバで組み立てる**(クライアントの束は日本語を `\uXXXX` で出すため、文言を置くと 1 文字 6 バイトかかる)。
  *
  * 材料と出どころ:
@@ -11,7 +11,7 @@
  *  - EV プラスの点数: 書き込み側が残した `comboStats`(`packages/core/src/analysis/combo-stats.ts`)。**Issue #296 より前の分析には無い**ので、無ければ EV と理由は出さない(捏造しない)。
  *  - 配分の点数: D1 の配分の明細(stake>0 の行)のうち、その券種の件数。
  *
- * 券種は組合せの 6 つ(ワイド・馬連・枠連・馬単・三連複・三連単)だけ。単勝・複勝は含めない。
+ * 券種は組合せの 6 つ(ワイド・馬連・枠連・馬単・3連複・3連単)だけ。単勝・複勝は含めない。
  */
 import { COMBO_STATS_BET_TYPES, normalizeComboStats, type ComboStats, type ComboStatsBetType } from "../../packages/core/src/analysis/combo-stats";
 import type { StoredAllocation } from "../../packages/core/src/ev/analysis-store-types";
@@ -22,8 +22,8 @@ const LABELS: Readonly<Record<ComboStatsBetType, string>> = {
   quinella: "馬連",
   bracketQuinella: "枠連",
   exacta: "馬単",
-  trio: "三連複",
-  trifecta: "三連単",
+  trio: "3連複",
+  trifecta: "3連単",
 };
 
 /** スナップショットの組合せの写像のキー(`RaceSnapshot` の `*Combo`)。 */

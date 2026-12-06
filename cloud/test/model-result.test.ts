@@ -436,15 +436,15 @@ describe("#800 buildModelColumn(暫定)", () => {
     ["analysis", "分析時の単勝"],
   ])("注記: odds_source %s は「%s」", (src, label) => {
     const col = buildModelColumn(prov({ odds_source: src }), null);
-    expect(col.note).toContain(`計算に使ったオッズ: ${label}`);
+    expect(col.note).toContain(`計算に使ったオッズは${label}`);
     for (const [other, otherLabel] of [["lead-1", "前日の夜の単勝"], ["lead-2", "当日の朝の単勝"], ["lead10", "発走10分前の単勝"], ["analysis", "分析時の単勝"]]) {
-      if (other !== src) expect(col.note).not.toContain(`計算に使ったオッズ: ${otherLabel}`);
+      if (other !== src) expect(col.note).not.toContain(`計算に使ったオッズは${otherLabel}`);
     }
   });
 
-  it("Issue #809: 暫定の注記の表記は「新モデルの暫定の確率(」で始まる。「別の Worker」は出さない", () => {
+  it("Issue #809: 暫定の注記の表記は「新モデルの暫定の確率です(」で始まる。「別の Worker」は出さない", () => {
     const col = buildModelColumn(prov(), null);
-    expect(col.note.startsWith("新モデルの暫定の確率(")).toBe(true);
+    expect(col.note.startsWith("新モデルの暫定の確率です(")).toBe(true);
     expect(col.note).not.toContain("別の Worker");
   });
 
@@ -690,7 +690,7 @@ describe("#806 modelBlockOf(レースの画面の状態の応答に足す、検�
 });
 
 describe("#830 買いの判定(3 状態: buy / skip / pending)", () => {
-  const BUY_NOTE = "買い(新モデル): 発走5分前の確定の計算での判定(単勝100円の前提)。それより前は判定前";
+  const BUY_NOTE = "買い(新モデル)は、発走5分前の確定の計算での判定です(単勝100円の前提)。それより前は判定前です。";
   const h = (umaban: number, extra: Record<string, unknown> = {}) => ({ umaban, p_win: 0.1, ...extra });
   const buyOf = (body: unknown) => {
     const r = parseModelResponse(200, body, RACE);

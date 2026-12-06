@@ -12,7 +12,7 @@ import { mount } from "./support/dom-mount";
  * サーバが検査して付けた `course`・`courseFit` から作る。欄が無い応答(今の版)は、今までの画面と同じ。
  */
 
-const NOTE = "参考の情報。モデルの確率には使っていない";
+const NOTE = "参考の情報です。モデルの確率には使っていません。";
 const REC = { runs: 5, wins: 1, top3: 2, best: 1 };
 const FIT = (over: Partial<AnalysisCourseFit> = {}): AnalysisCourseFit => ({ same: REC, similar: { runs: 12, wins: 2, top3: 6, best: 1 }, unknownRing: 0, ...over });
 const COURSE: AnalysisCourse = {
@@ -61,8 +61,8 @@ describe("馬の成績の文(HorseCard.courseFit)", () => {
     expect(lines(undefined)).toBeNull();
   });
 
-  it("形は「同じコース: 5走 1勝 3着内2(最高1着)」「似たコース: …」。回りの決まらない過去走は 0 のとき出さない", () => {
-    expect(lines(FIT())).toEqual({ same: "同じコース: 5走 1勝 3着内2(最高1着)", similar: "似たコース: 12走 2勝 3着内6(最高1着)", ring: null });
+  it("形は「同じコース: 5走 1勝 3着内2回(最高1着)」「似たコース: …」。回りの決まらない過去走は 0 のとき出さない", () => {
+    expect(lines(FIT())).toEqual({ same: "同じコース: 5走 1勝 3着内2回(最高1着)", similar: "似たコース: 12走 2勝 3着内6回(最高1着)", ring: null });
   });
 
   it("runs 0 は「0走」だけ(勝・3着内・最高は出さない)", () => {
@@ -72,17 +72,17 @@ describe("馬の成績の文(HorseCard.courseFit)", () => {
 
   it("runs が 1 以上で best が null は、最高を出さない。wins 0 の「0勝」は出す", () => {
     const fit = FIT({ same: { runs: 3, wins: 0, top3: 0, best: null } });
-    expect(lines(fit)!.same).toBe("同じコース: 3走 0勝 3着内0");
+    expect(lines(fit)!.same).toBe("同じコース: 3走 0勝 3着内0回");
   });
 
   it("best の 2 桁(18 着)もそのまま", () => {
-    expect(lines(FIT({ same: { runs: 4, wins: 0, top3: 0, best: 18 } }))!.same).toBe("同じコース: 4走 0勝 3着内0(最高18着)");
+    expect(lines(FIT({ same: { runs: 4, wins: 0, top3: 0, best: 18 } }))!.same).toBe("同じコース: 4走 0勝 3着内0回(最高18着)");
   });
 
   it.each([
     [0, null],
-    [1, "回りの決まらない過去走: 1"],
-    [7, "回りの決まらない過去走: 7"],
+    [1, "回りが分からない過去走: 1走"],
+    [7, "回りが分からない過去走: 7走"],
   ])("unknownRing %i", (n, want) => {
     expect(lines(FIT({ unknownRing: n }))!.ring).toBe(want);
   });
@@ -149,7 +149,7 @@ describe("画面(view)", () => {
     const details = byClass(closed, "eval-detail");
     expect(details).toHaveLength(1);
     const lines = byClass(details[0]!, "course-fit").map(textOf);
-    expect(lines).toEqual(expect.arrayContaining([expect.stringContaining("同じコース: 5走 1勝 3着内2(最高1着)"), expect.stringContaining("似たコース: 12走 2勝 3着内6(最高1着)"), expect.stringContaining("回りの決まらない過去走: 3")]));
+    expect(lines).toEqual(expect.arrayContaining([expect.stringContaining("同じコース: 5走 1勝 3着内2回(最高1着)"), expect.stringContaining("似たコース: 12走 2勝 3着内6回(最高1着)"), expect.stringContaining("回りが分からない過去走: 3走")]));
     expect(byClass(closed, "course-fit").length, "閉じた馬 2 には出ない").toBe(lines.length);
     const kids = byClass(details[0]!, "horse")[0]!.children!.map((c) => (typeof c === "string" ? "" : String(c.attrs?.["class"])));
     const iTime = kids.findIndex((c) => c.includes("time-index"));

@@ -1052,6 +1052,6 @@ describe("生成物の実行スモーク(偽の DOM・偽の fetch。node:vm)", 
     expect(detailRows()).toHaveLength(1); // 詳しい行が開く(Issue #765: 中身は表に無いものだけ)
     expect(textOf(root.children[0]!)).toContain("組合せ券種にEVプラスの候補が無かったため複勝のみの配分になっています。"); // fallbackReason が exe の注記になる
     expect(text).toContain("300円");
-    expect(text).not.toContain("AI補正後");
+    expect(text).not.toContain("LLM補正後");
   });
 });

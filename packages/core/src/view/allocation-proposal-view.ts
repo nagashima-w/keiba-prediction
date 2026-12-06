@@ -93,7 +93,7 @@ export interface AllocationProposalView {
   readonly notices: readonly string[];
   /** 買い目行(配分ありのときのみ非空)。 */
   readonly bets: readonly AllocationBetRowView[];
-  /** 実効設定14項目(「ラベル: 値」の文字列配列。Issue #118で馬連を追加し8→9項目、Issue #126で馬単を追加し9→10項目、Issue #140で三連単を追加し10→11項目、Issue #151で枠連を追加し11→12項目、Issue #578で単勝・複勝の点数の上限を追加し12→14項目)。記録が無ければ空配列。 */
+  /** 実効設定14項目(「ラベル: 値」の文字列配列。Issue #118で馬連を追加し8→9項目、Issue #126で馬単を追加し9→10項目、Issue #140で3連単を追加し10→11項目、Issue #151で枠連を追加し11→12項目、Issue #578で単勝・複勝の点数の上限を追加し12→14項目)。記録が無ければ空配列。 */
   readonly settingsRows: readonly string[];
 }
 
@@ -105,7 +105,7 @@ export interface AllocationProposalView {
  * 記録なし(#59より前の旧分析)の注記。
  * code-reviewer指摘対応(2巡目・水平展開): テストから値として比較できるようexportする。
  */
-export const NO_RECORD_NOTE = "この分析には配分提案の記録がありません(Issue #59より前の分析です)。";
+export const NO_RECORD_NOTE = "この分析には配分提案の記録がありません。";
 
 /**
  * yoso(分析時点でオッズ未発売)の注記。過去分析の再表示のため過去形・中立表現にする。
@@ -117,7 +117,7 @@ export const YOSO_NOTE = "分析時点でオッズが未発売だったため、
  * invalid(配分計算が例外で止まった)の注記。
  * code-reviewer指摘対応(2巡目・水平展開): テストから値として比較できるようexportする。
  */
-export const INVALID_NOTE = "配分計算中にエラーが発生したため、配分を提案していません。";
+export const INVALID_NOTE = "配分の計算でエラーが起きたため、配分を提案していません。";
 
 /**
  * unavailable_reasonが想定外(null、または未知の値)のときの代替文言(boss裁定A)。
@@ -179,7 +179,7 @@ export const UNSET_PER_RACE_CAP_ONLY_NOTE =
  * 数値を捏造せず判定不能である旨だけを明示する。
  */
 export const UNSET_INDETERMINATE_NOTE =
-  "配分提案を行っていません(総資金・1レース上限のいずれが未設定だったかは記録から判定できません)。";
+  "配分提案を行っていません(総資金と1レースの上限のどちらが未設定だったかは、記録から判定できません)。";
 
 /**
  * D-2フォールバック理由(3コード)の注記文言。個別に定数化してexportする
@@ -190,7 +190,7 @@ export const UNSET_INDETERMINATE_NOTE =
  * 過去に保存された分析(`analysis_allocation_meta`)を再表示するときにも使われる。
  * 券種の対応状況は時期によって異なる(例: 馬連はIssue #117より前は配分の候補ビルダーが
  * 存在せず、`includeQuinellaInAllocation`という設定自体が無かった時期もある)ため、
- * 「ワイド・馬連・三連複」のように現在の対応券種を列挙すると、その券種がまだ存在しなかった
+ * 「ワイド・馬連・3連複」のように現在の対応券種を列挙すると、その券種がまだ存在しなかった
  * 時期の記録に対しても同じ文言が出て、実際には評価されていない券種を判定結果があったかの
  * ように見せてしまう(#31「判定済みを未判定に潰さない」の逆方向の違反: ここでは
  * 「判定していないものを判定済みのように見せる」)。将来また新しい組合せ券種が増えても
@@ -248,9 +248,9 @@ export const FALLBACK_REASON_UNKNOWN_NOTE =
  * なり`allocation-record.ts`が`bet_type="exacta"`行を保存するようになったため、
  * quinellaのときと同じ理由で本caseを追加した)。
  *
- * `"trifecta"`(三連単)はIssue #139(#25-E3b)でcaseを追加した(#128時点では`AllocationBetType`に
+ * `"trifecta"`(3連単)はIssue #139(#25-E3b)でcaseを追加した(#128時点では`AllocationBetType`に
  * 加わっていたが候補ビルダー(`analysis/mixed-candidates.ts`)が未接続だったため、`default`分岐で生文字列`"trifecta"`を
- * そのまま返していた。#139で`resolveMixedBetTypes`が実際に三連単を配分対象に含めるように
+ * そのまま返していた。#139で`resolveMixedBetTypes`が実際に3連単を配分対象に含めるように
  * なり`allocation-record.ts`が`bet_type="trifecta"`行を保存するようになったため、
  * exactaのときと同じ理由で本caseを追加した)。
  *
@@ -274,9 +274,9 @@ function betTypeLabel(betType: string): string {
     case "exacta":
       return "馬単";
     case "trio":
-      return "三連複";
+      return "3連複";
     case "trifecta":
-      return "三連単";
+      return "3連単";
     default:
       return betType;
   }
@@ -320,9 +320,9 @@ function onOffOrUnrecorded(value: boolean | null): string {
 }
 
 /**
- * 実効設定14項目(AC5。Issue #118〈#24-D3b-3〉で「馬連」をワイドと三連複の間に追加し8→9項目、
- * Issue #126〈#24-E3c〉で「馬単」を馬連と三連複の間に追加し9→10項目、Issue #140〈#25-E3c〉で
- * 「三連単」を馬単と三連複の間に追加し10→11項目、Issue #151〈#26-E3c〉で「枠連」を馬連と馬単の間に
+ * 実効設定14項目(AC5。Issue #118〈#24-D3b-3〉で「馬連」をワイドと3連複の間に追加し8→9項目、
+ * Issue #126〈#24-E3c〉で「馬単」を馬連と3連複の間に追加し9→10項目、Issue #140〈#25-E3c〉で
+ * 「3連単」を馬単と3連複の間に追加し10→11項目、Issue #151〈#26-E3c〉で「枠連」を馬連と馬単の間に
  * 追加し11→12項目、Issue #578で「単勝の点数の上限」「複勝の点数の上限」をケリー係数の直後に追加し12→14項目)を「ラベル: 値」の文字列配列にする。
  */
 /** 点数の上限(Issue #578)の値。null・省略=記録なし(0〈上限なし〉と断定しない)、0=上限なし、それ以外=「N 点」。 */
@@ -336,7 +336,7 @@ function maxBetsText(value: number | null | undefined): string {
 function buildSettingsRows(a: StoredAllocationView): readonly string[] {
   return [
     `総資金: ${formatYen(a.bankroll)}`,
-    `1レース上限: ${formatYen(a.perRaceCap)}`,
+    `1レースの上限: ${formatYen(a.perRaceCap)}`,
     `ケリー係数: ${a.kellyFraction}`,
     `単勝の点数の上限: ${maxBetsText(a.maxWinBets)}`,
     `複勝の点数の上限: ${maxBetsText(a.maxPlaceBets)}`,
@@ -345,8 +345,8 @@ function buildSettingsRows(a: StoredAllocationView): readonly string[] {
     `馬連: ${onOffOrUnrecorded(a.includeQuinella)}`,
     `枠連: ${onOffOrUnrecorded(a.includeBracketQuinella)}`,
     `馬単: ${onOffOrUnrecorded(a.includeExacta)}`,
-    `三連単: ${onOffOrUnrecorded(a.includeTrifecta)}`,
-    `三連複: ${onOff(a.includeTrio)}`,
+    `3連単: ${onOffOrUnrecorded(a.includeTrifecta)}`,
+    `3連複: ${onOff(a.includeTrio)}`,
     `組合せオッズ取得: ${onOff(a.includeComboOdds)}`,
     `オッズ状態: ${oddsStatusLabelForPastAnalysis(a.oddsStatus)}`,
   ];
@@ -377,7 +377,7 @@ function comboLabelOf(comboKey: string, betType: string): string {
   return formatComboBetLabel(betType as AllocationBetType, umabans);
 }
 
-/** 券種の表示順(複勝→単勝→ワイド→馬連→枠連→馬単→3連複→三連単。Issue #90でwin、Issue #117で馬連〈quinella〉、Issue #125で馬単〈exacta〉、Issue #139で三連単〈trifecta〉、Issue #150で枠連〈bracketQuinella。馬連の直後・馬単の前〉を追加)。未知の券種は末尾へ(値99)。 */
+/** 券種の表示順(複勝→単勝→ワイド→馬連→枠連→馬単→3連複→3連単。Issue #90でwin、Issue #117で馬連〈quinella〉、Issue #125で馬単〈exacta〉、Issue #139で3連単〈trifecta〉、Issue #150で枠連〈bracketQuinella。馬連の直後・馬単の前〉を追加)。未知の券種は末尾へ(値99)。 */
 const BET_TYPE_ORDER: Record<string, number> = {
   place: 0,
   win: 1,

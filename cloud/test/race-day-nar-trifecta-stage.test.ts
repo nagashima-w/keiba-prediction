@@ -296,7 +296,7 @@ describe("地方三連単の段階: 順序・待ち条件・外への呼び出�
       expect(new Set(bet.umabans).size).toBe(3);
       expect(bet.umabans.every((u) => u >= 1 && u <= 12)).toBe(true);
     }
-    expect(h.warnings.filter((w) => w.includes("組合せ") && w.includes("三連単"))).toEqual([]);
+    expect(h.warnings.filter((w) => w.includes("組合せ") && w.includes("3連単"))).toEqual([]);
   });
 
   it("取得キャッシュに 12 軸ぶんの本文が積まれる(1軸 1 行。段階の取得は bypassCache で、前回の残りを読まない)", async () => {
@@ -441,7 +441,7 @@ describe("地方三連単の段階: 失敗・部分被覆・打ち切り(三連�
     const bets = trifectaBets(h.sink.saved[0]!);
     expect(bets.length).toBeGreaterThan(0); // 前提固定: 取れた軸の三連単は買い目に入る
     expect(bets.every((b) => ![3, 7].includes(b.umabans[0]!))).toBe(true);
-    expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("三連単") && w.includes("部分的"))).toBe(true);
+    expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("3連単") && w.includes("部分的"))).toBe(true);
   });
 
   it("全軸が 404 でも計算に進み、三連単の買い目は入らず(他の券種は入る)、警告が出る", async () => {
@@ -457,7 +457,7 @@ describe("地方三連単の段階: 失敗・部分被覆・打ち切り(三連�
     const types = betTypes(h.sink.saved[0]!);
     expect(types).not.toContain("trifecta");
     expect(types).toEqual(expect.arrayContaining(["wide", "quinella"]));
-    expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("三連単"))).toBe(true);
+    expect(h.warnings.some((w) => w.includes("組合せ") && w.includes("3連単"))).toBe(true);
   });
 
   it("ブレーカーが開いた(blocked)ら、残りの軸を撃たずに failed にして打ち切り、三連単なしで計算に進む", async () => {
@@ -504,7 +504,7 @@ describe("地方三連単の段階: 失敗・部分被覆・打ち切り(三連�
     const bets = trifectaBets(h.sink.saved[0]!);
     expect(bets.length).toBeGreaterThan(0);
     expect(bets.every((b) => b.umabans[0] !== 4)).toBe(true);
-    expect(h.warnings.some((w) => w.includes("三連単") && w.includes("部分的"))).toBe(true);
+    expect(h.warnings.some((w) => w.includes("3連単") && w.includes("部分的"))).toBe(true);
   });
 });
 
@@ -664,8 +664,8 @@ describe("地方三連単の結果が、スナップショットと画面の行�
     expect(allocated).toBeGreaterThan(0);
 
     const lines = buildComboCountLines(record.raceSnapshot, storedAllocationOf(record))!;
-    const line = lines.find((l) => l.startsWith("三連単:"))!;
-    expect(line).toBe(`三連単: オッズ 1,320 点取得・EV プラス ${snapshot.comboStats.trifecta.positive.toLocaleString("en-US")} 点・配分 ${allocated} 点`);
+    const line = lines.find((l) => l.startsWith("3連単:"))!;
+    expect(line).toBe(`3連単: オッズ 1,320 点取得・EV プラス ${snapshot.comboStats.trifecta.positive.toLocaleString("en-US")} 点・配分 ${allocated} 点`);
     // 地方でも、三連単以外の券種(取得できたもの・発売なしのもの)の行が並ぶ
     expect(lines.length).toBeGreaterThanOrEqual(2);
   });
@@ -677,7 +677,7 @@ describe("地方三連単の結果が、スナップショットと画面の行�
     await scheduleNar(h);
     await stepsUntilDone(h);
     const record = h.sink.saved[0]!;
-    const line = buildComboCountLines(record.raceSnapshot, storedAllocationOf(record))!.find((l) => l.startsWith("三連単:"))!;
+    const line = buildComboCountLines(record.raceSnapshot, storedAllocationOf(record))!.find((l) => l.startsWith("3連単:"))!;
     expect(line).toContain("オッズ 1,210/1,320 点取得(取得できなかった軸 1 本)");
   });
 

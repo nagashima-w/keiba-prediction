@@ -70,7 +70,7 @@ const FULL: CloudSettings = {
 };
 
 describe("FIELD_ORDER(exe の設定画面の並び。分析モデル・発走何分前は cloud 専用で後ろ)", () => {
-  it("EV閾値 → 組合せオッズ → 各券種(ワイド・馬連・枠連・馬単・三連複・三連単)→ 資金・上限・ケリー → 追加指示 → クリップ幅 → 分析モデル → 発走何分前", () => {
+  it("EV閾値 → 組合せオッズ → 各券種(ワイド・馬連・枠連・馬単・3連複・3連単)→ 資金・上限・ケリー → 追加指示 → クリップ幅 → 分析モデル → 発走何分前", () => {
     expect(FIELD_ORDER).toEqual([
       "evThreshold",
       "includeComboOdds",
@@ -424,7 +424,7 @@ describe("buildSettingsModel", () => {
     expect(help).toContain("アプリの推奨に任せ");
     expect(help).toContain("今は最新の Sonnet");
     expect(help).toContain("Opus は Sonnet より費用が高く");
-    expect(help).toContain("Haiku は安く");
+    expect(help).toContain("Haiku は Sonnet より安く");
     expect(help).not.toMatch(/[0-9]+\s*(円|ドル|倍)|\$|¥/); // 価格改定で嘘にならないよう、金額・倍率を書かない
     expect(help).toContain("固定モデル");
     expect(help).toContain("API キーが未登録の間は LLM を使わない");
@@ -433,9 +433,9 @@ describe("buildSettingsModel", () => {
 
   it("補助文: 追加指示・クリップ幅は、LLM を使うときに効き、API キーが未登録の間は変更しても結果が変わらないことを書く(キーの有無のどちらでも嘘にならない)。発走何分前は「次の朝 9:00(日本時間)の計画から反映される。すでに計画した日の分は変わらない」(Issue #206。旧: 定時の自動実行を入れるまで効きません)", () => {
     const byKey = Object.fromEntries(buildSettingsModel(READY_INPUT()).fields.map((f) => [f.key, f.help ?? ""]));
-    expect(byKey["preRaceOffsetMinutes"]).toContain("変更は、毎晩 21:00(日本時間)に行う翌日分の事前分析の計画から反映されます。その時刻より前に保存した変更は、翌日の分から効きます。すでに計画した日の分は変わりません。");
+    expect(byKey["preRaceOffsetMinutes"]).toContain("変更は、毎晩 21:00(日本時間)に行う翌日分の事前分析の計画から反映されます。その時刻より前に保存した変更は、翌日の分から反映されます。すでに計画した日の分は変わりません。");
     for (const key of ["additionalInstruction", "clipVariant"]) {
-      expect(byKey[key], key).toContain("LLM を使うときに効きます");
+      expect(byKey[key], key).toContain("LLM を使うときに反映されます");
       expect(byKey[key], key).toContain("API キーが未登録の間は LLM を使わない");
       expect(byKey[key], key).toContain("変更しても分析の結果は変わりません");
       expect(byKey[key], key).not.toContain("現在は LLM を使わない"); // キーを登録すれば LLM を使うので、「現在は」と言い切らない
@@ -471,7 +471,7 @@ describe("buildSettingsModel", () => {
     expect(help).not.toContain("複勝オッズの下限"); // 複勝の EV の定義(3着内率 × 複勝オッズの下限)だけに効くと読める書き方
   });
 
-  it("補助文: 各券種の配分は、組合せオッズの取得が OFF の間は効果がない旨と、既定が ON である旨。組合せの取得は、OFF の間は組合せの券種が配分に入らない旨と、地方の三連複・三連単は頭数ぶんのリクエストが要る旨", () => {
+  it("補助文: 各券種の配分は、組合せオッズの取得が OFF の間は効果がない旨と、既定が ON である旨。組合せの取得は、OFF の間は組合せの券種が配分に入らない旨と、地方の3連複・3連単は頭数ぶんのリクエストが要る旨", () => {
     const byKey = Object.fromEntries(buildSettingsModel(READY_INPUT()).fields.map((f) => [f.key, f.help ?? ""]));
     const badges = Object.fromEntries(buildSettingsModel(READY_INPUT()).fields.map((f) => [f.key, f.badge]));
     expect(badges["includeComboOdds"]).toBe("[既定: OFF]"); // 旧「既定は OFF です」
@@ -479,13 +479,13 @@ describe("buildSettingsModel", () => {
       // Issue #580: 「既定は ON です」は文から外し、バッジ「[既定: ON]」で読めるようにした(旧版が保証していた「既定が ON と分かる」は下の badge で保つ)
       expect(byKey[key], key).not.toContain("既定は ON");
       expect(badges[key], key).toBe("[既定: ON]");
-      expect(byKey[key], key).toContain("OFF の間は効果がありません");
+      expect(byKey[key], key).toContain("OFF の間は、取得したオッズが無いため効果がありません");
     }
     expect(byKey["includeComboOdds"]).toContain("OFF の間は、組合せの券種は配分に入りません");
-    // 【Issue #283で改訂】旧: 「三連単は中央競馬のみ」を含むこと。地方の三連単も取得するようになったので、含まないこと + 頭数ぶんの費用を明示すること。
+    // 【Issue #283で改訂】旧: 「3連単は中央競馬のみ」を含むこと。地方の3連単も取得するようになったので、含まないこと + 頭数ぶんの費用を明示すること。
     expect(byKey["includeComboOdds"]).not.toContain("中央競馬のみ");
     expect(byKey["includeComboOdds"]).not.toContain("地方競馬では取得しません");
-    expect(byKey["includeComboOdds"]).toContain("地方競馬の三連複・三連単は頭数ぶん(最大18)のリクエスト");
+    expect(byKey["includeComboOdds"]).toContain("地方競馬の3連複・3連単は、頭数ぶん(最大18回)に分けて取得します");
     expect(byKey["bankroll"]).toContain("0 のままだと配分の提案は出ません");
     expect(byKey["perRaceCap"]).toContain("0 のままだと配分の提案は出ません");
   });
@@ -594,8 +594,8 @@ describe("Issue #201・#396: プロンプトのプレビューの表示用デー
     expect(notes).toContain("馬場悪化シナリオ");
     expect(notes).toContain("入力中の内容を反映");
     expect(notes).toContain("保存後");
-    expect(notes).toContain("同日の傾向は、取り込み済みの前のレースが同じ場・同じ面で2つ以上あるときだけ、実際の分析でも送ります");
-    expect(notes).toContain("地方は結果ページに通過順が無いため、ほとんど効きません");
+    expect(notes).toContain("同日の傾向は、取り込み済みの前のレースが同じ競馬場・同じ芝かダートで2つ以上あるときだけ、実際の分析でも送ります");
+    expect(notes).toContain("地方は結果ページに通過順が無いため、ほとんど送られません");
     expect(notes).toContain("発走の何分前に評価するか");
     expect(notes).toContain("重賞のレースでは、同じレースの過去10年の傾向も、取得できて条件に合う過去回が3回以上あるときだけ、実際の分析でも送ります");
     expect(notes).toContain("このサンプルには、どちらも含まれません");
@@ -698,12 +698,12 @@ describe("Issue #218: スコアリングの重みの節(buildSettingsModel の w
     expect(allFields(saving).every((f) => f.disabled)).toBe(true);
   });
 
-  it("節の見出しと説明: 事前分析と発走前の分析の両方で使われること・すでに始まったタスクは始めたときの設定のままであること・過剰補正に注意・「既定値に戻す」ボタン(保存中は無効)", () => {
+  it("節の見出しと説明: 事前分析と発走前の分析の両方で使われること・すでに始まった準備・分析は始めたときの設定のままであること・過剰補正に注意・「既定値に戻す」ボタン(保存中は無効)", () => {
     const w = weights();
     expect(w.heading).toBe("スコアリングの重み");
     const text = w.help.join("\n");
     expect(text).toContain("事前分析と発走前の分析の両方で使われ");
-    expect(text).toContain("すでに始まったタスクは始めたときの設定のまま");
+    expect(text).toContain("すでに始まった準備・分析は始めたときの設定のまま");
     expect(text).toContain("過剰");
     expect(text).toContain("0 以上");
     expect(w.resetLabel).toBe("重みを既定値に戻す");
@@ -735,24 +735,23 @@ describe("Issue #353・#354: タイム指数・調教師成績の重みの欄", 
     const byKey = Object.fromEntries(allFields(weights()).map((f) => [f.key, f.help]));
     expect(Object.keys(byKey)).toHaveLength(15);
     expect(byKey["baseScoreWeightTimeIndex"]).toContain("秒/km");
-    expect(byKey["baseScoreWeightTimeIndex"]).toContain("単位が違う");
+    expect(byKey["baseScoreWeightTimeIndex"]).toContain("単位が違います");
     // 中央のレースだけに効き、障害のレースには効かない(core の time-index.ts・trainer-stats.ts がどちらも障害を対象外にする)
-    expect(byKey["baseScoreWeightTimeIndex"]).toContain("中央のレースだけ");
-    expect(byKey["baseScoreWeightTimeIndex"]).toContain("障害には効かない");
-    expect(byKey["baseScoreWeightTrainer"]).toContain("障害には効かない");
+    expect(byKey["baseScoreWeightTimeIndex"]).toContain("中央のレースにだけ反映され、障害には反映されません");
+    expect(byKey["baseScoreWeightTrainer"]).toContain("障害には反映されません");
     expect(byKey["baseScoreWeightTrainer"]).toContain("3着内率");
-    expect(byKey["baseScoreWeightTrainer"]).toContain("中央のレースだけ");
-    expect(byKey["baseScoreWeightTrainer"]).toContain("0 にすると調教師の成績を取得しない");
+    expect(byKey["baseScoreWeightTrainer"]).toContain("中央のレースにだけ反映され");
+    expect(byKey["baseScoreWeightTrainer"]).toContain("0 にすると調教師の成績を取得しません");
     const others = Object.entries(byKey).filter(([k]) => k !== "baseScoreWeightTimeIndex" && k !== "baseScoreWeightTrainer");
     expect(others).toHaveLength(13);
     expect(others.filter(([, v]) => v !== null)).toEqual([]);
     for (const k of ["baseScoreWeightTimeIndex", "baseScoreWeightTrainer"]) expect(byKey[k]).not.toMatch(/#\d/);
   });
 
-  it("節の説明は、既定値が exe と同じなのはタイム指数と調教師成績を除く、と事実どおりに書く(この2つは exe にない項目)", () => {
+  it("節の説明に exe(削除済みの旧版)との比較を書かない(Issue #840。利用者には比べる先が無い)", () => {
     const text = buildSettingsModel(READY_INPUT()).weights!.help.join("\n");
-    expect(text).toContain("既定値は、タイム指数と調教師成績を除いて exe と同じです");
-    expect(text).not.toContain("既定値は exe と同じです");
+    expect(text).toContain("各項目の補正の強さの倍率です");
+    expect(text).not.toContain("exe");
   });
 
   it("ラベルは「タイム指数」「調教師成績」で、基礎スコアの小見出しの末尾(14・15 番目)に並ぶ", () => {

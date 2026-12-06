@@ -418,7 +418,7 @@ describe("GET /api/analyses/{id}: 前の分析との差(Issue #583)", () => {
     expect(diff.title).toBe("前の分析(6/28 10:00)との差");
     expect(diff.lines).toContain(`印 1番 ${name1}: なし → ◎`);
     expect(diff.lines.some((l) => l.startsWith(`3着内率 1番 ${name1}: 補正後 10.0% → 20.0%(+10.0)`))).toBe(true);
-    expect(diff.lines.some((l) => l.startsWith("買い目 追加 0点・削除 1点・金額の変化 1点"))).toBe(true);
+    expect(diff.lines.some((l) => l.startsWith("買い目 追加 0点・削除 1点・賭け金の変化 1点"))).toBe(true);
     // 前提: 3 種類の変化がそろっている(退化していない)
     expect(diff.lines.length).toBeGreaterThanOrEqual(5);
     expect(spy.calls.filter((c) => c.op === "get")).toHaveLength(1);

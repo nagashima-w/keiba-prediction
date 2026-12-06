@@ -194,14 +194,14 @@ const ERROR_TEXT: Readonly<Record<FieldKey, (draftValue: DraftValue) => string>>
   minHitProb: () => "0以上1以下の数値を入力してください(半角。0は下限なし)。",
   maxWinBetsPerRace: maxBetsError,
   maxPlaceBetsPerRace: maxBetsError,
-  marketShrinkWeight: () => "0以上1以下の数値を入力してください(半角。1は寄せない)。",
-  includeComboOdds: () => "チェックの状態が不正です。",
-  includeWideInAllocation: () => "チェックの状態が不正です。",
-  includeTrioInAllocation: () => "チェックの状態が不正です。",
-  includeQuinellaInAllocation: () => "チェックの状態が不正です。",
-  includeExactaInAllocation: () => "チェックの状態が不正です。",
-  includeTrifectaInAllocation: () => "チェックの状態が不正です。",
-  includeBracketQuinellaInAllocation: () => "チェックの状態が不正です。",
+  marketShrinkWeight: () => "0以上1以下の数値を入力してください(半角。1は市場の確率に寄せません)。",
+  includeComboOdds: () => "チェックの状態が正しくありません。",
+  includeWideInAllocation: () => "チェックの状態が正しくありません。",
+  includeTrioInAllocation: () => "チェックの状態が正しくありません。",
+  includeQuinellaInAllocation: () => "チェックの状態が正しくありません。",
+  includeExactaInAllocation: () => "チェックの状態が正しくありません。",
+  includeTrifectaInAllocation: () => "チェックの状態が正しくありません。",
+  includeBracketQuinellaInAllocation: () => "チェックの状態が正しくありません。",
   preRaceOffsetMinutes: () => `${PRE_RACE_OFFSET_MIN}以上${PRE_RACE_OFFSET_MAX}以下の整数(分)を入力してください(半角)。`,
   // スコアリングの重み15項目(Issue #218・#353・#354): 有限な数で 0 以上。上限なし(exe の isValidWeight〈#393 で削除〉と同じ範囲だった)
   ...(Object.fromEntries(WEIGHT_FIELD_ORDER.map((key) => [key, () => "0以上の数値を入力してください(半角)。"])) as Record<(typeof SCORING_WEIGHT_FIELDS)[number]["field"], () => string>),
@@ -340,18 +340,18 @@ export interface SettingsModel {
   readonly preview: PreviewModel | null;
 }
 
-const COMBO_NAME = "ワイド・馬連・馬単・三連複・三連単・枠連";
-const ALLOCATION_HELP = "上の「オッズも取得する」が OFF の間は効果がありません(取得したオッズが無いため)。";
+const COMBO_NAME = "ワイド・馬連・馬単・3連複・3連単・枠連";
+const ALLOCATION_HELP = "上の「オッズも取得する」が OFF の間は、取得したオッズが無いため効果がありません。";
 /**
  * 追加指示・クリップ幅の補助文。LLM は Worker の secret `ANTHROPIC_API_KEY` があるときだけ使う(Issue #194)ので、**キーの有無のどちらでも嘘にならない書き方**にする
  * (画面からキーの有無は分からない)。画面に出す文なので、Issue 番号は書かない。
  */
-const LLM_ONLY_HELP = "発走前の分析で LLM を使うときに効きます。API キーが未登録の間は LLM を使わないので、変更しても分析の結果は変わりません。";
+const LLM_ONLY_HELP = "発走前の分析で LLM を使うときに反映されます。API キーが未登録の間は LLM を使わないので、変更しても分析の結果は変わりません。";
 
 /** クリップ幅の選択肢のラベル。幅(%)は core の `CLIP_VARIANTS` の値(`client-settings-form.test.ts` が一致を固定)。 */
 const CLIP_LABELS: Readonly<Record<(typeof CLIP_VARIANT_IDS)[number], string>> = {
-  default: "対照(±10%、既定)",
-  wide15: "新版(±15%)",
+  default: "標準(±10%、既定)",
+  wide15: "広め(±15%)",
 };
 
 /**
@@ -370,19 +370,19 @@ const ANALYSIS_MODEL_LABELS: Readonly<Record<(typeof ANALYSIS_MODEL_IDS)[number]
  * 「次に始まる発走前の分析から」: 計画・取得が済んだ分析は、取得時点の設定(スナップショット)のまま進むため。
  */
 const ANALYSIS_MODEL_HELP =
-  `${LLM_ONLY_HELP}「自動」はアプリの推奨に任せる設定で、今は最新の Sonnet を使います(Sonnet を選んだときと同じです)。Opus は Sonnet より費用が高く、Haiku は安くなります。` +
+  `${LLM_ONLY_HELP}「自動」はアプリの推奨に任せる設定で、今は最新の Sonnet を使います(Sonnet を選んだときと同じです)。Opus は Sonnet より費用が高く、Haiku は Sonnet より安くなります。` +
   "選んだモデルが使えなかったときは、動作確認済みの固定モデルに切り替えて分析を続けます。保存後、次に始まる発走前の分析から使われます。";
 
 const WEIGHTS_HEADING = "スコアリングの重み";
 /** 節の説明(画面に出る文なので、Issue 番号は書かない)。重みはバイアス補正・基礎スコアの補正の倍率。事前分析と発走前の分析の両方で使う。 */
 const WEIGHTS_HELP: readonly string[] = [
-  "各項目の補正の強さの倍率です(0 以上の数値。上限はありません)。既定値は、タイム指数と調教師成績を除いて exe と同じです。大きくしすぎると補正が過剰になり、確率が極端に偏ることがあるので、少しずつ変えてください。",
-  "事前分析と発走前の分析の両方で使われます。保存後に始まる準備・分析から反映され、すでに始まったタスクは始めたときの設定のままです。",
+  "各項目の補正の強さの倍率です(0 以上の数値。上限はありません)。大きくしすぎると補正が過剰になり、確率が極端に偏ることがあるので、少しずつ変えてください。",
+  "事前分析と発走前の分析の両方で使われます。保存後に始まる準備・分析から反映され、すでに始まった準備・分析は始めたときの設定のままです。",
 ];
 /** タイム指数の重みの補助文(画面に出る文なので Issue 番号は書かない)。 */
-const TIME_INDEX_WEIGHT_HELP = "秒/km の差にかける量(他の重みと単位が違う)。中央のレースだけに効く(障害には効かない)。";
+const TIME_INDEX_WEIGHT_HELP = "秒/km の差にかける倍率です(他の重みとは単位が違います)。中央のレースにだけ反映され、障害には反映されません。";
 /** 調教師成績の重みの補助文(画面に出る文なので Issue 番号は書かない)。0 にすると調教師の成績を取得しない(リクエストが増えない)。 */
-const TRAINER_WEIGHT_HELP = "調教師の前2年の3着内率の差にかける量。中央のレースだけに効く(障害には効かない)。0 にすると調教師の成績を取得しない。";
+const TRAINER_WEIGHT_HELP = "調教師の前2年の3着内率の差にかける倍率です。中央のレースにだけ反映され、障害には反映されません。0 にすると調教師の成績を取得しません。";
 
 const WEIGHT_GROUP_HEADINGS: Readonly<Record<"bias" | "base", string>> = { bias: "環境・状態バイアス補正", base: "基礎スコア" };
 const WEIGHTS_RESET_LABEL = "重みを既定値に戻す";
@@ -402,7 +402,7 @@ const SPECS: Readonly<Record<FieldKey, FieldSpec>> = {
   includeComboOdds: {
     kind: "checkbox",
     label: INCLUDE_COMBO_ODDS_LABELS.checkbox,
-    help: `ON にすると、発走前の分析で${COMBO_NAME}のオッズも取得します(取得するぶん分析に時間がかかります)。OFF の間は、組合せの券種は配分に入りません。地方競馬の三連複・三連単は頭数ぶん(最大18)のリクエストを取得します。`,
+    help: `ON にすると、発走前の分析で${COMBO_NAME}のオッズも取得します(取得するぶん分析に時間がかかります)。OFF の間は、組合せの券種は配分に入りません。地方競馬の3連複・3連単は、頭数ぶん(最大18回)に分けて取得します。`,
   },
   includeWideInAllocation: { kind: "checkbox", label: ALLOCATION_BET_TYPE_LABELS.wide.checkbox, help: ALLOCATION_HELP },
   includeQuinellaInAllocation: { kind: "checkbox", label: ALLOCATION_BET_TYPE_LABELS.quinella.checkbox, help: ALLOCATION_HELP },
@@ -412,7 +412,7 @@ const SPECS: Readonly<Record<FieldKey, FieldSpec>> = {
   includeTrifectaInAllocation: { kind: "checkbox", label: ALLOCATION_BET_TYPE_LABELS.trifecta.checkbox, help: ALLOCATION_HELP },
   bankroll: { kind: "text", label: BET_ALLOCATION_LABELS.bankroll, help: `${BET_ALLOCATION_LABELS.bankrollHelp}。0 以上 100,000,000 以下の整数(円)。0 のままだと配分の提案は出ません。`, inputmode: "numeric" },
   perRaceCap: { kind: "text", label: BET_ALLOCATION_LABELS.perRaceCap, help: "1レースで使う金額の上限(円)。0 以上 10,000,000 以下の整数。0 のままだと配分の提案は出ません。", inputmode: "numeric" },
-  kellyFraction: { kind: "text", label: BET_ALLOCATION_LABELS.kellyFraction, help: "0.05〜1。小さいほど1回あたりの配分額が控えめになり、資産変動が穏やかになります。", inputmode: "decimal" },
+  kellyFraction: { kind: "text", label: BET_ALLOCATION_LABELS.kellyFraction, help: "0.05〜1。小さいほど1回あたりの配分額が控えめになり、資金の増減が穏やかになります。", inputmode: "decimal" },
   minHitProb: { kind: "text", label: "この的中確率未満の買い目は買わない", help: "0〜1。EVがプラスでも、的中確率がこの値未満の買い目は配分の候補から外します(全券種)。0 にすると外しません。", inputmode: "decimal" },
   maxWinBetsPerRace: {
     kind: "text",
@@ -429,7 +429,7 @@ const SPECS: Readonly<Record<FieldKey, FieldSpec>> = {
   marketShrinkWeight: {
     kind: "text",
     label: "モデルの確率を市場の確率に寄せる割合",
-    help: "0〜1。配分の前に、モデルの確率を市場(単勝オッズ)の確率にどれだけ寄せるかです。1 は寄せません(モデルの確率のまま)、0 は市場の確率だけにします。画面に出す確率は変わりません。",
+    help: "0〜1。配分の前に、モデルの確率を市場(単勝オッズ)の確率にどれだけ寄せるかです。1 は寄せず(モデルの確率のまま)、0 は市場の確率だけにします。画面に出す確率は変わりません。",
     inputmode: "decimal",
   },
   additionalInstruction: {
@@ -438,12 +438,12 @@ const SPECS: Readonly<Record<FieldKey, FieldSpec>> = {
     help: `${LLM_ONLY_HELP}${withCommas(ADDITIONAL_INSTRUCTION_MAX_LENGTH)} 文字まで。市場オッズ(人気)に近づける方向の指示は、妙味検出を損なうため避けてください。`,
     maxlength: String(ADDITIONAL_INSTRUCTION_MAX_LENGTH),
   },
-  clipVariant: { kind: "select", label: "LLM補正の許容幅(クリップ幅の版。A/B比較用)", help: LLM_ONLY_HELP, options: CLIP_VARIANT_IDS.map((id) => ({ value: id, label: CLIP_LABELS[id] })) },
+  clipVariant: { kind: "select", label: "LLM補正の許容幅(2 案の比較用)", help: LLM_ONLY_HELP, options: CLIP_VARIANT_IDS.map((id) => ({ value: id, label: CLIP_LABELS[id] })) },
   analysisModel: { kind: "select", label: "LLM分析のモデル", help: ANALYSIS_MODEL_HELP, options: ANALYSIS_MODEL_IDS.map((id) => ({ value: id, label: ANALYSIS_MODEL_LABELS[id] })) },
   preRaceOffsetMinutes: {
     kind: "text",
     label: "発走の何分前に評価するか",
-    help: `${PRE_RACE_OFFSET_MIN}〜${PRE_RACE_OFFSET_MAX} 分の整数。変更は、毎晩 21:00(日本時間)に行う翌日分の事前分析の計画から反映されます。その時刻より前に保存した変更は、翌日の分から効きます。すでに計画した日の分は変わりません。`,
+    help: `${PRE_RACE_OFFSET_MIN}〜${PRE_RACE_OFFSET_MAX} 分の整数。変更は、毎晩 21:00(日本時間)に行う翌日分の事前分析の計画から反映されます。その時刻より前に保存した変更は、翌日の分から反映されます。すでに計画した日の分は変わりません。`,
     inputmode: "numeric",
   },
   // スコアリングの重み15項目(Issue #218・#353・#354)。ラベルは core の共有定数(`app-settings.ts`。旧 exe と共有していた)。
@@ -474,16 +474,16 @@ const PREVIEW_REFRESH = "入力中の内容を反映";
  * プレビューの注記(画面に出る文なので、Issue 番号は書かない)。exe の設定画面(`SettingsView.tsx`)の注記を踏襲し、cloud の実際の挙動に合わせた:
  *  - 追加指示・クリップ幅は、旧 exe のように入力の即時反映ではなく、「入力中の内容を反映」を押した時点の入力欄の内容で作る(入力のたびには再描画しない設計。`app.ts`)
  *  - 実際の分析に使われるのは保存済みの内容(保存後、次に実行する発走前の分析から)
- *  - **同日の傾向は、取り込み済みの前のレースが同じ場・同じ面で2つ以上あるときだけ、実際の分析でも送る**(Issue #209: `race-day-core.ts` が D1 の結果から当日傾向を作る)。
+ *  - **同日の傾向は、取り込み済みの前のレースが同じ競馬場・同じ芝かダートで2つ以上あるときだけ、実際の分析でも送る**(Issue #209: `race-day-core.ts` が D1 の結果から当日傾向を作る)。
  *    効くのは実質、中央のレース(地方の結果ページには通過順の列が無く、脚質傾向が「データ不足」になって傾向ごと送られない)。「発走の何分前に評価するか」が大きいと、前のレースの結果が間に合わず入らない。
  *  - **重賞の傾向は、重賞のレース(出馬表に重賞のバッジがある)で、実際の分析でも送る**(Issue #181: 取得ステップが netkeiba から取ってキャッシュに載せ、計算ステップが使う)。
  *    ただし、取得できて、条件に合う過去回が3回以上あるときだけ(core の `grade-winner-trend.ts` の `MIN_MATCHED_RACES = 3`。3回未満はブロックごと出ない)。サンプルには、どちらももともと含まれない。
  */
 const PREVIEW_NOTES: readonly string[] = [
   "※このプレビューはサンプルレースで作った例です。実際の分析では【レース情報】【展開想定】【出走馬】は分析対象レースの実データに置き換わります。【予想印】【出力スキーマ】は実際の分析でもこのままLLMへ送られます。【指示】も基本的にこのまま送られますが、天候・馬場が悪化条件(雨・稍重以下など)のレースでは「馬場悪化シナリオ」の指示が1文追加されます(このサンプルは晴・良のため出ていません)。",
-  "【追加指示】とクリップ幅(許容幅の表記)は、「入力中の内容を反映」を押した時点の入力欄の内容で作ります(入力しただけでは変わりません)。実際の分析に使われるのは保存済みの内容で、保存後、次に実行する発走前の分析から反映されます。",
-  "同日の傾向は、取り込み済みの前のレースが同じ場・同じ面で2つ以上あるときだけ、実際の分析でも送ります(中央のレースが対象です。地方は結果ページに通過順が無いため、ほとんど効きません)。「発走の何分前に評価するか」を大きくするほど、前のレースの結果が間に合わず入りません。重賞のレースでは、同じレースの過去10年の傾向も、取得できて条件に合う過去回が3回以上あるときだけ、実際の分析でも送ります。このサンプルには、どちらも含まれません。",
-  "当日の馬場の節【当日の馬場(朝の計測値)】(クッション値・含水率・使用コース・芝の状態の文章)は、中央のレースで、その日の朝の計測値が取得できているときだけ、【レース情報】の直後に足されます。このサンプルには含まれません。馬場状態(良・稍重など)は【レース情報】の値が正で、節の値は朝の計測時点のものです。",
+  "【追加指示】と許容幅の表記は、「入力中の内容を反映」を押した時点の入力欄の内容で作ります(入力しただけでは変わりません)。実際の分析に使われるのは保存済みの内容で、保存後、次に実行する発走前の分析から反映されます。",
+  "同日の傾向は、取り込み済みの前のレースが同じ競馬場・同じ芝かダートで2つ以上あるときだけ、実際の分析でも送ります(中央のレースが対象です。地方は結果ページに通過順が無いため、ほとんど送られません)。「発走の何分前に評価するか」を大きくするほど、前のレースの結果の取り込みが間に合わず、含まれなくなります。重賞のレースでは、同じレースの過去10年の傾向も、取得できて条件に合う過去回が3回以上あるときだけ、実際の分析でも送ります。このサンプルには、どちらも含まれません。",
+  "当日の馬場の節【当日の馬場(朝の計測値)】(クッション値・含水率・使用コース・芝の状態の文章)は、中央のレースで、その日の朝の計測値が取得できているときだけ、【レース情報】の直後に足されます。このサンプルには含まれません。馬場状態(良・稍重など)は【レース情報】の値が正しく、節の値は朝の計測時点のものです。",
 ];
 
 /** 最初の取得が終わるまで、文面の場所に出す固定の文言(Issue #396)。 */
@@ -507,7 +507,7 @@ function buildPreviewModel(open: boolean, fetched: PreviewFetchState | null | un
         ? PREVIEW_NOTES
         : [
             ...PREVIEW_NOTES,
-            ...(shown.clamped ? [`追加指示が ${withCommas(ADDITIONAL_INSTRUCTION_MAX_LENGTH)} 文字(UTF-16 の単位)を超えているため、先頭から切った文面が送られます(このプレビューも切った後の文面です)。`] : []),
+            ...(shown.clamped ? [`追加指示が ${withCommas(ADDITIONAL_INSTRUCTION_MAX_LENGTH)} 文字を超えているため、先頭から ${withCommas(ADDITIONAL_INSTRUCTION_MAX_LENGTH)} 文字までに切った文面が送られます(このプレビューも切った後の文面です)。`] : []),
             `プロンプト版: ${shown.promptVersion}`,
           ],
     text: shown !== null ? shown.text : fetched?.kind === "error" ? PREVIEW_FAILURE_TEXT : PREVIEW_LOADING_TEXT,

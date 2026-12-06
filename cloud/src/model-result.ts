@@ -189,7 +189,7 @@ export interface ModelColumn {
 }
 
 /** 買い印の意味(Issue #826。固定の語彙。印の馬が 1 頭以上のときだけ注記の末尾に付く)。 */
-export const MODEL_BUY_NOTE = "買い(新モデル): 発走5分前の確定の計算での判定(単勝100円の前提)。それより前は判定前";
+export const MODEL_BUY_NOTE = "買い(新モデル)は、発走5分前の確定の計算での判定です(単勝100円の前提)。それより前は判定前です。";
 
 /** epoch ミリ秒 → JST の `M/D HH:MM`。 */
 function jstShort(ms: number): string {
@@ -215,13 +215,13 @@ export function buildModelColumn(parsed: ModelParsed, win5: ReadonlyMap<number, 
     return {
       status: "ok",
       stage: parsed.stage,
-      note: `新モデルの暫定の確率(${MODEL_STAGE_LABELS[prov.stage]})。計算に使ったオッズ: ${MODEL_ODDS_SOURCE_LABELS[prov.oddsSource]}${at}。確率 × 単勝は、そのオッズで掛けた値。${MODEL_BUY_NOTE}`,
+      note: `新モデルの暫定の確率です(${MODEL_STAGE_LABELS[prov.stage]})。計算に使ったオッズは${MODEL_ODDS_SOURCE_LABELS[prov.oddsSource]}${at}です。確率 × 単勝は、確率にそのオッズを掛けた値です。${MODEL_BUY_NOTE}`,
       byUmaban,
     };
   }
   const base =
     win5 === null
-      ? "新モデルが計算した勝つ確率。発走5分前の単勝の記録が無いため、確率 × 単勝は —"
+      ? "新モデルが計算した勝つ確率です。発走5分前の単勝の記録が無いため、確率 × 単勝は「—」と表示しています。"
       : "新モデルが計算した勝つ確率と、確率 × 発走5分前の単勝(記録の無い馬は —)";
   // 買い列の説明を常に 1 文足す(Issue #830。規則の名前は出さない)。
   return { status: "ok", stage: "final", note: `${base}。${MODEL_BUY_NOTE}`, byUmaban };

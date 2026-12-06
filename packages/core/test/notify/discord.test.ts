@@ -285,8 +285,8 @@ describe("buildAnalysisEmbed(分析結果→Discord embed 整形)", () => {
   it("EVプラス馬のみを馬番・馬名・補正後確率・複勝下限・EVで列挙する", () => {
     const embed = buildAnalysisEmbed(raceInfo, horses);
     const desc = embed.description ?? "";
-    // 補正後確率のラベルは「AI補正後」で統一する(ユーザー要望)。
-    expect(desc).toContain("AI補正後");
+    // 補正後確率のラベルは「LLM補正後」で統一する(ユーザー要望)。
+    expect(desc).toContain("LLM補正後");
     // EVプラスの2頭は載る
     expect(desc).toContain("ウマA");
     expect(desc).toContain("ウマB");
@@ -480,7 +480,7 @@ describe("buildAnalysisEmbed(外から来た文字列の無害化。Issue #301)"
     const embed = buildAnalysisEmbed(raceInfo, horses);
     expect(embed.title).toBe("東京 テストステークス");
     const line = (embed.description ?? "").split("\n").find((l) => l.includes("ウマA"))!;
-    expect(line).toBe("◎ 3番 ウマA AI補正後42.1% 複勝下限2.5 EV1.05");
+    expect(line).toBe("◎ 3番 ウマA LLM補正後42.1% 複勝下限2.5 EV1.05");
   });
 });
 
