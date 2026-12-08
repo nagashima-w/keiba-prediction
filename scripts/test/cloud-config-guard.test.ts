@@ -3054,6 +3054,36 @@ describe("間接依存の undici 7 系の overrides(Issue #483)", () => {
   });
 });
 
+describe("間接依存の ws の overrides(Issue #849)", () => {
+  type Pkg = { pnpm?: { overrides?: Record<string, string> }; [key: string]: unknown };
+  const pkg = JSON.parse(readTextLf("cloud", "package.json")) as Pkg;
+  const lock = readTextLf("cloud", "pnpm-lock.yaml");
+  const OVERRIDE_VALUE = ">=8.23.0 <9";
+
+  it("package.json の pnpm.overrides が ws を 8.23.0 以上 9 未満にする(GHSA-37g9-w4hg-h9qr。別のメジャーは巻き込まない)", () => {
+    expect(pkg.pnpm?.overrides?.["ws"]).toBe(OVERRIDE_VALUE);
+  });
+
+  it("pnpm-lock.yaml の overrides の節に ws があり、ws の版はすべて 8.23.0 以上 9 未満", () => {
+    const section = /^overrides:\n((?: {2}.*\n)+)/m.exec(lock)?.[1] ?? "";
+    expect(section).toContain(`  ws: '${OVERRIDE_VALUE}'\n`);
+    const versions = [...lock.matchAll(/^ {2}ws@(\d+)\.(\d+)\.(\d+):/gm)].map((m) => [Number(m[1]), Number(m[2]), Number(m[3])] as const);
+    expect(versions.length, "ws が lock にある(空振りでない)").toBeGreaterThan(0);
+    for (const [major, minor] of versions) {
+      expect(major, "8 系のまま").toBe(8);
+      expect(minor, "8.23.0 以上").toBeGreaterThanOrEqual(23);
+    }
+  });
+
+  it("理由が //deps.ws にあり、外してよい条件を書いている", () => {
+    const reason = (pkg["//deps"] as Record<string, string>)["ws"];
+    expect(reason).toBeTruthy();
+    expect(reason).toContain("#849");
+    expect(reason).toContain("GHSA-37g9-w4hg-h9qr");
+    expect(reason).toContain("外してよい");
+  });
+});
+
 describe("Issue #815: JRA への取得の中継(JraFetchProxy)は、開催日の DO の馬場・オッズ・拠点の確認だけが通り、許可リストは JRA とトレースだけで、var で戻せる", () => {
   const raceDayDo = stripCode(readTextLf("cloud", "src", "race-day-do.ts"));
   const core = stripCode(readTextLf("cloud", "src", "jra-fetch-proxy-core.ts"));
