@@ -92,12 +92,12 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node.js をセットアップ
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Issue #441: Node.js のセキュリティリリース(2026-10-21 の 24.22.1 から、#738 で 24.22.3 に更新)に固定する。`24` だと
+          # Issue #441: Node.js のセキュリティリリース(2026-10-21 の 24.22.1 から、#738 で 24.22.3 に、#860 で 24.24.0 に更新)に固定する。`24` だと
           # ランナーのキャッシュにある修正前の版が使われるため。@types/node のメジャーは引き続き 24。
-          # `24` に戻せるのは、ランナーのキャッシュが 24.22.3 以上になったとき。
-          node-version: 24.22.3
+          # `24` に戻せるのは、ランナーのキャッシュが 24.24.0 以上になったとき。
+          node-version: 24.24.0
           cache: pnpm
           cache-dependency-path: cloud/pnpm-lock.yaml
 
@@ -147,9 +147,9 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node.js をセットアップ
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
           cache-dependency-path: cloud/pnpm-lock.yaml
 
@@ -188,9 +188,9 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node.js をセットアップ
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
           cache-dependency-path: cloud/pnpm-lock.yaml
 
@@ -257,9 +257,9 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node.js をセットアップ
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
           cache-dependency-path: cloud/pnpm-lock.yaml
 
