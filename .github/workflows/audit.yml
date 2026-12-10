@@ -59,10 +59,10 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node.js をセットアップ
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # ci.yml・deploy-cloud.yml と同じ版(Issue #441)。依存をインストールしないので、cache は使わない。
-          node-version: 24.22.3
+          node-version: 24.24.0
 
       # `set +e` で pnpm audit の終了コードを受け(脆弱性ありでも届かなくても exit 1)、audit-report.ts に分類させる。ステップの結果は、スクリプトの終了コード。
       - name: 依存の脆弱性を監査
@@ -84,9 +84,9 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Node.js をセットアップ
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
 
       # cloud/ は別の lockfile(cloud/pnpm-lock.yaml)。cloud/ をルートとして監査する。
       - name: 依存の脆弱性を監査
