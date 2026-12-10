@@ -3084,6 +3084,43 @@ describe("間接依存の ws の overrides(Issue #849)", () => {
   });
 });
 
+describe("間接依存の css-what の overrides(Issue #862。ルートと cloud の両方)", () => {
+  type Pkg = { pnpm?: { overrides?: Record<string, string> }; [key: string]: unknown };
+  const OVERRIDE_VALUE = ">=8.1.0 <9";
+  const targets = [
+    { name: "ルート", dir: [] as string[], reasons: "//pnpm" },
+    { name: "cloud", dir: ["cloud"], reasons: "//deps" },
+  ];
+
+  for (const t of targets) {
+    const pkg = JSON.parse(readTextLf(...t.dir, "package.json")) as Pkg;
+    const lock = readTextLf(...t.dir, "pnpm-lock.yaml");
+
+    it(`${t.name}: package.json の pnpm.overrides が css-what を 8.1.0 以上 9 未満にする(GHSA-2xp8-p559-r942・GHSA-9j36-46c5-8qff・GHSA-4x64-245j-54h4。修正版は 8.1.0 から)`, () => {
+      expect(pkg.pnpm?.overrides?.["css-what"]).toBe(OVERRIDE_VALUE);
+    });
+
+    it(`${t.name}: pnpm-lock.yaml の overrides の節に css-what があり、css-what の版はすべて 8.1.0 以上 9 未満`, () => {
+      const section = /^overrides:\n((?: {2}.*\n)+)/m.exec(lock)?.[1] ?? "";
+      expect(section).toContain(`  css-what: '${OVERRIDE_VALUE}'\n`);
+      const versions = [...lock.matchAll(/^ {2}css-what@(\d+)\.(\d+)\.(\d+):/gm)].map((m) => [Number(m[1]), Number(m[2])] as const);
+      expect(versions.length, "css-what が lock にある(空振りでない)").toBeGreaterThan(0);
+      for (const [major, minor] of versions) {
+        expect(major, "8 系のまま").toBe(8);
+        expect(minor, "8.1.0 以上").toBeGreaterThanOrEqual(1);
+      }
+    });
+
+    it(`${t.name}: 理由が ${t.reasons}.css-what にあり、外してよい条件を書いている`, () => {
+      const reason = (pkg[t.reasons] as Record<string, string>)["css-what"];
+      expect(reason).toBeTruthy();
+      expect(reason).toContain("#862");
+      expect(reason).toContain("GHSA-2xp8-p559-r942");
+      expect(reason).toContain("外してよい");
+    });
+  }
+});
+
 describe("Issue #815: JRA への取得の中継(JraFetchProxy)は、開催日の DO の馬場・オッズ・拠点の確認だけが通り、許可リストは JRA とトレースだけで、var で戻せる", () => {
   const raceDayDo = stripCode(readTextLf("cloud", "src", "race-day-do.ts"));
   const core = stripCode(readTextLf("cloud", "src", "jra-fetch-proxy-core.ts"));
