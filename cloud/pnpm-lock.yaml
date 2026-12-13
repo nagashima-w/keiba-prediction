@@ -25,8 +25,8 @@ importers:
         specifier: 0.7.3
         version: 0.7.3
       jose:
-        specifier: 6.2.19
-        version: 6.2.19
+        specifier: 6.3.0
+        version: 6.3.0
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261201.1
@@ -973,8 +973,8 @@ packages:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
 
-  jose@6.2.19:
-    resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
+  jose@6.3.0:
+    resolution: {integrity: sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg==}
 
   json-schema-to-ts@3.1.1:
     resolution: {integrity: sha512-+DWg8jCJG2TEnpy7kOm/7/AxaYoaRbjVB4LFZLySZlWn8exGs3A4OLJR966cVvU26N7X9TWxl+Jsw7dzAqKT6g==}
@@ -2064,7 +2064,7 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
-  jose@6.2.19: {}
+  jose@6.3.0: {}
 
   json-schema-to-ts@3.1.1:
     dependencies:
