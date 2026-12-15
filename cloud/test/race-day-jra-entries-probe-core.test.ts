@@ -126,7 +126,6 @@ async function tick(h: Harness): Promise<string> {
   return label(await h.core.runNextStep());
 }
 
-const meta = (h: Harness, key: string): string | null => (h.sql.exec("SELECT value FROM race_day_meta WHERE key = ?", key).toArray() as { value: string }[])[0]?.value ?? null;
 
 /** 前夜 21:00 の計画を確定まで進める(アラームが 23:59 までのもの)。 */
 async function plan2100(h: Harness): Promise<void> {
