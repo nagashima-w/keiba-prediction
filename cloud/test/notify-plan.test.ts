@@ -364,5 +364,44 @@ describe("見出しを読めなかったレースの通知(Issue #522)。最初�
     expect(checked).toBe(5 * 5 * 5 * 5 * 2); // 前提: 組み合わせの数
     expect(sentHeader).toBeGreaterThan(10); // 空振り防止: 見出しの通知を送る組み合わせが多数ある
   });
+describe("JRA の出馬表の取得の失敗の通知(Issue #874): jra-entries-probe(前夜)・jra-entries-morning(朝)", () => {
+  const KEYS = ["jra-entries-probe", "jra-entries-morning"] as const;
+  const jraRow = (key: (typeof KEYS)[number], state: NotifyRowState["state"]): [string, NotifyRowState] => [key, { kind: "jra-entries-failure", state }];
+
+  it.each(KEYS)("%s の材料(ready)があれば送る。1 日 1 通(sending・sent・failed は二度と候補にならない。I3)", (key) => {
+    const ready = planNotifications(input({ rows: new Map([jraRow(key, "ready")]) }));
+    expect(ready.sendNow).toEqual({ key, kind: "jra-entries-failure" });
+    for (const state of ["sending", "sent", "failed"] as const) {
+      const plan = planNotifications(input({ rows: new Map([jraRow(key, state)]) }));
+      expect(plan.sendNow === null || plan.sendNow.kind !== "jra-entries-failure", state).toBe(true);
+    }
+  });
+
+  it("webhook が無効なら、材料があっても何も出さない(I2)", () => {
+    expect(planNotifications(input({ enabled: false, rows: new Map([jraRow("jra-entries-probe", "ready")]) }))).toEqual({ sendNow: null, nextAtMs: null });
+  });
+
+  it("材料が無ければ(行なし)送らない。種類が違う行(analysis)が同じキーでも送らない", () => {
+    expect(planNotifications(input()).sendNow?.kind).not.toBe("jra-entries-failure");
+    expect(planNotifications(input({ rows: new Map([["jra-entries-probe", { kind: "analysis", state: "ready" }]]) })).sendNow?.kind).not.toBe("jra-entries-failure");
+  });
+
+  it("順序: レースごと → 23 時の失敗 → JRA の出馬表(前夜 → 朝)→ 見出し → まとめ。1 回に 1 件", () => {
+    const failed = result("a", { kind: "failed", reason: "started", message: null });
+    const base = { nowMs: NOW + HOUR, headerUnread: { firstAtMs: FIRST }, progress: progress({ morningAllTerminal: true }) };
+    const pf = row("plan-failure", "plan-failure", "ready");
+    const both = [jraRow("jra-entries-probe", "ready"), jraRow("jra-entries-morning", "ready")];
+    expect(planNotifications(input({ ...base, auto: withResults(failed), rows: new Map([pf, ...both]) })).sendNow).toEqual({ key: "race:a", kind: "failed", raceId: "a" });
+    expect(planNotifications(input({ ...base, rows: new Map([pf, ...both]) })).sendNow).toEqual({ key: "plan-failure", kind: "plan-failure" });
+    expect(planNotifications(input({ ...base, rows: new Map(both) })).sendNow).toEqual({ key: "jra-entries-probe", kind: "jra-entries-failure" });
+    expect(planNotifications(input({ ...base, rows: new Map([both[1]!]) })).sendNow).toEqual({ key: "jra-entries-morning", kind: "jra-entries-failure" });
+    expect(planNotifications(input({ ...base })).sendNow).toEqual(headerKey);
+  });
+
+  it("ペース: 送れる項目があっても、ペースの時刻までは送らず、nextAtMs はペースの時刻(I1)", () => {
+    const plan = planNotifications(input({ paceUntilMs: NOW + 5 * MIN, rows: new Map([jraRow("jra-entries-probe", "ready")]) }));
+    expect(plan).toEqual({ sendNow: null, nextAtMs: NOW + 5 * MIN });
+  });
+});
 });
 
