@@ -100,6 +100,8 @@ describe("buildJraEntriesFailureEmbed", () => {
     });
     expect(embed.title).toContain("取得できませんでした");
     expect(embed.description).toContain("本日");
+    expect(embed.description).toContain("初めて出る馬の血統などが発走前に入らず、それを使う画面(新モデルの印)の材料が欠けることがあります。");
+    expect(JSON.stringify(embed)).not.toContain("影響しません"); // 言い切らない(新モデルの画面は horse_profiles を発走前に読む)
     expect(embed.fields).toHaveLength(3);
     const text = JSON.stringify(embed.fields);
     expect(text).toContain("中山");

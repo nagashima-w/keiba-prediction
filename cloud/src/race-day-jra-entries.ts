@@ -338,6 +338,12 @@ export class JraEntriesStage {
       session = (fetcher as JraEntriesFetcher).open();
       work = venue === undefined ? await this.discover(session, state, date) : await this.fetchVenue(session, state, venue, date);
     } catch {
+      // 想定外の例外。通知で time-limit(時間までに取りに行けなかった)と読まれないよう、最後の失敗を other にする(Issue #874)。
+      if (venue === undefined) {
+        state.discoveryLast = { step: "venues", word: "other" };
+      } else {
+        venue.last = { step: venue.last?.step ?? "race", word: "other" };
+      }
       work = { result: "other", racesTotal: 0, racesSaved: 0, horsesSkipped: 0, complete: false, failed: true };
     }
     const requests = session?.requestCount ?? 0;

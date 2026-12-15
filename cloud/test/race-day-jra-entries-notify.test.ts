@@ -179,6 +179,37 @@ describe("通知を積まない・積む条件", () => {
   });
 });
 
+describe("想定外の例外で使い切った場は other(想定外の失敗)と出る。time-limit は本当に着手できなかった場だけ", () => {
+  it("開催の選択の回が毎回、想定外の例外 → 全体の項目が (other)。time-limit は出ない", async () => {
+    const h = harness();
+    h.w.throwOnOpen = true;
+    await runAll(h);
+    expect(h.puts).toHaveLength(1);
+    expect(h.puts[0]!.payload).toContain("(other)");
+    expect(h.puts[0]!.payload).toContain("想定外の失敗");
+    expect(h.puts[0]!.payload).not.toContain("time-limit");
+    expect(h.puts[0]!.payload).not.toContain("15:00");
+  });
+  it("場ごとの回が毎回、想定外の例外 → どの場も (other)。time-limit は出ない", async () => {
+    const h = harness();
+    await runAll(h, 1); // 開催の選択だけは読めた
+    h.w.throwOnOpen = true;
+    await runAll(h);
+    expect(h.puts).toHaveLength(1);
+    for (const name of ["東京", "中山", "阪神"]) expect(h.puts[0]!.payload).toContain(name); // 前提: 3 場とも載っている
+    expect(h.puts[0]!.payload.split("(other)").length - 1).toBe(3);
+    expect(h.puts[0]!.payload).not.toContain("time-limit");
+  });
+  it("対照: 本当に 15:00 までに着手できなかった場は time-limit のまま", async () => {
+    const h = harness({ now: jst("2026-12-19T14:55:00") });
+    failAllRaces(h.w, "race-mismatch", ["05"]);
+    await h.stage.run();
+    await runAll(h, 1);
+    expect(h.puts[0]!.payload).toContain("(time-limit)");
+    expect(h.puts[0]!.payload).toContain("(race-mismatch)");
+  });
+});
+
 describe("取得の時間(15:00)", () => {
   it("次の取り直しが 15:00 以降になる失敗は、その時点で知らせる(使い切るのを待たない)。着手できなかった場は time-limit として載る", async () => {
     const h = harness({ now: jst("2026-12-19T14:55:00") });

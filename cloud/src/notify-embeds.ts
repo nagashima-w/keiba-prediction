@@ -974,7 +974,7 @@ export function buildJraEntriesFailureEmbed(input: JraEntriesFailureInput): Clou
       ]
     : [
         `【要確認】本日(${label}開催分)の JRA の出馬表を、取りきれませんでした(取り直しの回数を使い切るか、取得の時間が過ぎました)。`,
-        "取れなかった馬の血統・馬主などは、今日の分が保存されていません。発走前の分析には影響しません。",
+        "取れなかった場では、初めて出る馬の血統などが発走前に入らず、それを使う画面(新モデルの印)の材料が欠けることがあります。",
       ];
   lines.push("この通知は 1 日に 1 回です。");
   const shown = input.items.slice(0, 24);
