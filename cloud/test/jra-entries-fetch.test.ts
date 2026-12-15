@@ -18,6 +18,8 @@ const DLI = bytes("jra_639_dli00_top_20261106.html");
 const DRL = bytes("jra_639_drl_tokyo_20261108.html");
 const DDE = bytes("jra_639_dde_tokyo11R_20261108.html");
 const DDE_02R = bytes("jra_639_dde_tokyo02R_20261107.html");
+const DLI_1212 = bytes("jra_872_dli10_top_20261215.html");
+const DRL_1212 = bytes("jra_872_drl10_nakayama_20261212.html");
 const PARAM_ERROR = bytes("jra_639_param_error.html");
 
 const DRL_CNAME = "pw01drl00052026050220261108/30";
@@ -190,5 +192,26 @@ describe("失敗の分類(固定の語だけ)", () => {
     expect(await h.session().listRaces(DRL_CNAME, "2026-11-08", "05")).toEqual({ status: "shape-mismatch" });
     expect(await h.session().listVenues("not-a-date")).toEqual({ status: "shape-mismatch" });
     expect(h.calls).toHaveLength(0);
+  });
+});
+
+describe("Issue #872: 馬番確定後の drl10 の CNAME も通る", () => {
+  it("開催の選択: drl10 だけのページでも shape-mismatch にせず、12/12 の 3 場を返す", async () => {
+    const r = await harness(() => html(DLI_1212)).session().listVenues("20261212");
+    expect(r.status).toBe("ok");
+    if (r.status === "ok") {
+      expect(r.value.map((v) => v.venueCode)).toEqual(["06", "07", "09"]);
+    }
+  });
+  it("レースの選択: drl10 の CNAME を形の検査で弾かず、POST して 12 レースを読む", async () => {
+    const cname = "pw01drl10062026050320261212/43";
+    const h = harness(() => html(DRL_1212));
+    const r = await h.session().listRaces(cname, "20261212", "06");
+    expect(h.calls).toHaveLength(1);
+    expect(h.calls[0]).toMatchObject({ method: "POST", body: `cname=${cname}` });
+    expect(r.status).toBe("ok");
+    if (r.status === "ok") {
+      expect(r.value).toHaveLength(12);
+    }
   });
 });
