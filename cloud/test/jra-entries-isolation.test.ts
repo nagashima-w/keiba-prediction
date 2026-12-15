@@ -38,7 +38,7 @@ describe("保存するだけ(読む側に足さない)", () => {
   });
 
   it("取得の段・取得口・保存先を import するのは、日単位の DO の core と DO のラッパだけ(分析の経路は import しない)", () => {
-    const importer = /from\s+"[^"]*\/(race-day-jra-entries|jra-entries-fetch|jra-entries-repository|jra-entries-parse)"/;
+    const importer = /from\s+"[^"]*\/(race-day-jra-entries|race-day-jra-entries-probe|jra-entries-fetch|jra-entries-repository|jra-entries-parse)"/;
     const hits = SRC.filter((f) => importer.test(read(f))).map(rel).sort();
     expect(hits).toEqual(
       [
@@ -47,6 +47,7 @@ describe("保存するだけ(読む側に足さない)", () => {
         "cloud/src/race-day-core.ts",
         "cloud/src/race-day-do.ts",
         "cloud/src/race-day-jra-entries.ts", // → jra-entries-fetch・jra-entries-repository(型)
+        "cloud/src/race-day-jra-entries-probe.ts", // → race-day-jra-entries(定数)・jra-entries-fetch・jra-entries-repository(型)。前夜の試し読み(Issue #874)
       ].sort(),
     );
   });
@@ -57,5 +58,21 @@ describe("保存するだけ(読む側に足さない)", () => {
     for (const f of analysisPath) {
       expect(read(f), rel(f)).not.toMatch(/jra-entries|JraEntries|race_horse_entries|horse_profiles|horse_owner_history/);
     }
+  });
+
+  it("前夜の試し読み(race-day-jra-entries-probe.ts。Issue #874)は何も保存しない: saveRaces・馬の表・出馬表の保存の型を名指ししない。試しの記録の先は claim と finish だけ", () => {
+    const probe = SRC.find((f) => rel(f) === "cloud/src/race-day-jra-entries-probe.ts");
+    expect(probe).toBeDefined(); // 空振りでない
+    const code = read(probe!);
+    expect(code).not.toMatch(/saveRaces|SavedRace|horse_profiles|horse_owner_history|race_horse_entries|jra-entries-parse/);
+    const calls = [...code.matchAll(/\(store as JraEntriesStoreLike\)\.(\w+)\(/g)].map((m) => m[1]);
+    expect(calls.length).toBeGreaterThan(0); // 前提: 記録の先を実際に使っている
+    expect([...new Set(calls)].sort()).toEqual(["claim", "finish"]);
+  });
+
+  it("失敗の語の部品(jra-entries-failure.ts)は何も import しない(純関数。取得・保存に触れない)", () => {
+    const f = SRC.find((x) => rel(x) === "cloud/src/jra-entries-failure.ts");
+    expect(f).toBeDefined();
+    expect(read(f!)).not.toMatch(/^\s*import\s/m);
   });
 });

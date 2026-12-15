@@ -24,9 +24,10 @@ import type { AutoRunResults, PlanProgress } from "./race-day-core";
 /**
  * 通知の種類。`analysis` = 分析の embed(緑・灰)/ `failed` = 赤 / `skipped-manual` = 灰色 / `summary` = 事前分析のまとめ(旧「朝のまとめ」)/
  * `plan-failure` = 23 時の再実行の後も翌日の事前分析に失敗が残っているときの通知(Issue #249。1 日に高々 1 通。材料は判定の時点で積む)/
- * `header-unread` = 出馬表の見出しから馬場状態か芝の柵を読めなかった中央のレースがあったときの通知(Issue #522。1 日に高々 1 通。送る時点の表から作る)。
+ * `header-unread` = 出馬表の見出しから馬場状態か芝の柵を読めなかった中央のレースがあったときの通知(Issue #522。1 日に高々 1 通。送る時点の表から作る)/
+ * `jra-entries-failure` = JRA の出馬表を取れなかったときの通知(Issue #874)。キーは前夜の試し読みが `jra-entries-probe`、朝の本番の取得が `jra-entries-morning`(どちらも 1 日に高々 1 通。材料は失敗の時点で積む)。
  */
-export type NotifyKind = "analysis" | "failed" | "skipped-manual" | "summary" | "plan-failure" | "header-unread";
+export type NotifyKind = "analysis" | "failed" | "skipped-manual" | "summary" | "plan-failure" | "header-unread" | "jra-entries-failure";
 /** 通知の状態。`ready` = 材料だけ積んである(送る前)/ `sending` = 送信中(送る前に書く)/ `sent` / `failed`。 */
 export type NotifyState = "ready" | "sending" | "sent" | "failed";
 
@@ -40,7 +41,12 @@ export type NotifyItem =
   | { readonly key: `race:${string}`; readonly kind: "analysis" | "failed" | "skipped-manual"; readonly raceId: string }
   | { readonly key: "summary"; readonly kind: "summary" }
   | { readonly key: "plan-failure"; readonly kind: "plan-failure" }
-  | { readonly key: "header-unread"; readonly kind: "header-unread" };
+  | { readonly key: "header-unread"; readonly kind: "header-unread" }
+  | { readonly key: JraEntriesFailureKey; readonly kind: "jra-entries-failure" };
+
+/** JRA の出馬表の失敗の通知のキー(前夜の試し読み・朝の本番の取得。Issue #874)。 */
+export const JRA_ENTRIES_FAILURE_KEYS = ["jra-entries-probe", "jra-entries-morning"] as const;
+export type JraEntriesFailureKey = (typeof JRA_ENTRIES_FAILURE_KEYS)[number];
 
 /** 送信の間隔(ミリ秒)。連続する通知を 1 秒空ける(Discord の Webhook のレート制限に当たりにくくし、その間にタスクの step が走る余地を残す)。 */
 export const SEND_SPACING_MS = 1000;
@@ -138,6 +144,13 @@ export function planNotifications(input: PlanNotificationsInput): NotificationPl
   const planFailureRow = rows.get("plan-failure");
   if (planFailureRow !== undefined && planFailureRow.kind === "plan-failure" && planFailureRow.state === "ready") {
     eligible.push({ key: "plan-failure", kind: "plan-failure" });
+  }
+  // JRA の出馬表を取れなかった通知(Issue #874)。材料(`ready`)が積まれているときだけ(前夜の試し → 朝の順)。sending・sent・failed は二度と候補にならない(I3)。
+  for (const key of JRA_ENTRIES_FAILURE_KEYS) {
+    const jraRow = rows.get(key);
+    if (jraRow !== undefined && jraRow.kind === "jra-entries-failure" && jraRow.state === "ready") {
+      eligible.push({ key, kind: "jra-entries-failure" });
+    }
   }
   // 見出しを読めなかったレースの通知(Issue #522)。記録があり、行が無い(1 日 1 回)あいだ、最初の記録 + 待ち時間から送る。待ち時間のあいだは、その時刻が次のアラームの候補。
   let headerDueMs: number | null = null;

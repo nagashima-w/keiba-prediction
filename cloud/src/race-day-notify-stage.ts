@@ -36,7 +36,7 @@ import type { PlanRowRecord } from "./race-day-plan";
 import { errorMessage } from "./race-day-support";
 import type { AutoRunResults, PlanProgress, TaskMode } from "./race-day-core";
 
-/** 1 ステップの結果(`StepOutcome` の 1 種)。`raceId` は、レースごとの通知ではそのレース、事前分析のまとめでは `summary`、23 時の失敗の通知では `plan-failure`、見出しの通知では `header-unread`。`failed` は送信の失敗か送る内容を作れなかったこと(再送しない)。 */
+/** 1 ステップの結果(`StepOutcome` の 1 種)。`raceId` は、レースごとの通知ではそのレース、事前分析のまとめでは `summary`、23 時の失敗の通知では `plan-failure`、見出しの通知では `header-unread`、JRA の出馬表の失敗の通知では `jra-entries-probe`・`jra-entries-morning`。`failed` は送信の失敗か送る内容を作れなかったこと(再送しない)。 */
 export interface NotifyStepOutcome {
   readonly kind: "ran";
   readonly raceId: string;
@@ -120,13 +120,13 @@ export class NotifyStage {
    * **URL・例外のメッセージ・応答の本文は、状態にもログにも出さない**(`classifyNotifyError` の分類だけ)。
    */
   async runStep(item: NotifyItem): Promise<NotifyStepOutcome> {
-    const raceId = item.kind === "summary" || item.kind === "plan-failure" || item.kind === "header-unread" ? item.kind : item.raceId;
+    const raceId = item.kind === "summary" || item.kind === "plan-failure" || item.kind === "header-unread" ? item.kind : item.kind === "jra-entries-failure" ? item.key : item.raceId;
     const outcomeOf_ = (result: "ok" | "failed"): NotifyStepOutcome => ({ kind: "ran", raceId, mode: "notify", step: "send", result });
     let payloadJson: string;
     let analysisId: number | null = null;
     try {
-      if (item.kind === "analysis" || item.kind === "plan-failure") {
-        // 材料(`ready` の行)から送る。分析は計算ステップが、23 時の失敗の通知は救済の段階の `RescueStage.judge` が、積んだもの。
+      if (item.kind === "analysis" || item.kind === "plan-failure" || item.kind === "jra-entries-failure") {
+        // 材料(`ready` の行)から送る。分析は計算ステップが、23 時の失敗の通知は救済の段階の `RescueStage.judge` が、JRA の出馬表の失敗の通知(Issue #874)は前夜の試し読み・朝の取得の段が、積んだもの。
         const row = this.store.row(item.key);
         if (row === null || row.payload_json === null) {
           throw new Error("通知の材料がありません");
