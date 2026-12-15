@@ -24,7 +24,8 @@ import { isUsableOdds } from "../../packages/core/src/ev/allocation-primitives";
 import { estimateFairWinOdds } from "../../packages/core/src/ev/win-odds-estimate";
 import { parseComboOddsKey } from "../../packages/core/src/scraper/combo-odds-key";
 import { isJpnGrade } from "../../packages/core/src/scraper/jpn-grade";
-import { venueNameFromRaceId } from "../../packages/core/src/analysis/venue-codes";
+import { VENUE_BY_TRACK_CODE, venueNameFromRaceId } from "../../packages/core/src/analysis/venue-codes";
+import { describeJraFailure, JRA_FAILURE_STEP_LABEL, type JraFailureStep } from "./jra-entries-failure";
 import { formatYen } from "../../packages/core/src/view/verify-format";
 import { isRecord } from "../../packages/core/src/common/guards";
 import { markRank, PREDICTION_MARKS } from "../../packages/core/src/common/prediction-marks";
@@ -937,5 +938,58 @@ export function buildHeaderUnreadMinimalEmbed(kaisaiDate: string): CloudEmbed {
     title: `${HEADER_UNREAD_TITLE} ${slashDateWithWeekday(kaisaiDate)}`,
     description: "【要確認】出馬表の見出しから馬場状態か芝の柵を読めなかった中央のレースがあります。画面で確認してください。",
     color: COLOR_ORANGE,
+  });
+}
+
+// ---- JRA の出馬表の取得の失敗の通知(Issue #874)----
+
+/** 失敗した 1 か所。`venue` は JRA の場コード(2 桁。無ければ全体)、`left` は取り残したレース数(朝の段だけ)。 */
+export interface JraEntriesFailureItem {
+  readonly venue?: string;
+  readonly step: JraFailureStep;
+  readonly word: string;
+  readonly left?: number;
+}
+
+export interface JraEntriesFailureInput {
+  /** 取りに行く(行った)開催日(YYYYMMDD)。 */
+  readonly kaisaiDate: string;
+  /** `eve` = 開催日の前夜の試し読み / `morning` = 開催日の朝の本番の取得。 */
+  readonly phase: "eve" | "morning";
+  readonly items: readonly JraEntriesFailureItem[];
+}
+
+/**
+ * JRA の出馬表を取れなかったときの通知(Issue #874)。前夜の試し読みと、朝の本番の取得が同じ部品を使う(見出しと冒頭の文だけが違う)。
+ * **日本語の説明を主にして、内部の語は括弧で添える。** URL・例外の文面は載せない(語は {@link sanitizeJraFailureWord} を通る。場コードは 2 桁の数字だけ)。
+ * 色(橙)に頼らず、文字(【要確認】)でも伝える。項目は 24 まで(超えた分は件数だけ)。長さの保証は {@link fitEmbed}。
+ */
+export function buildJraEntriesFailureEmbed(input: JraEntriesFailureInput): CloudEmbed {
+  const label = slashDateWithWeekday(input.kaisaiDate);
+  const eve = input.phase === "eve";
+  const lines = eve
+    ? [
+        `【要確認】翌日(${label}開催分)の JRA の出馬表を、前夜のうちに 1 レース分だけ試しに取りましたが、読めませんでした。`,
+        "このままだと、当日の朝の取得も失敗する可能性があります。",
+      ]
+    : [
+        `【要確認】本日(${label}開催分)の JRA の出馬表を、取りきれませんでした(取り直しの回数を使い切るか、取得の時間が過ぎました)。`,
+        "取れなかった場では、初めて出る馬の血統などが発走前に入らず、それを使う画面(新モデルの印)の材料が欠けることがあります。",
+      ];
+  lines.push("この通知は 1 日に 1 回です。");
+  const shown = input.items.slice(0, 24);
+  const fields: EmbedField[] = shown.map((item) => {
+    const venueName = item.venue !== undefined && /^\d{2}$/.test(item.venue) ? (VENUE_BY_TRACK_CODE.get(item.venue) ?? `場コード${item.venue}`) : "全体";
+    const left = item.left !== undefined && Number.isInteger(item.left) && item.left > 0 ? ` 取り残し ${item.left} レース。` : "";
+    return { name: venueName, value: `${JRA_FAILURE_STEP_LABEL[item.step]}: ${describeJraFailure(item.word, item.step)}${left}` };
+  });
+  if (input.items.length > shown.length) {
+    lines.push(`ほか ${input.items.length - shown.length} 件。`);
+  }
+  return fitEmbed({
+    title: eve ? `JRA の出馬表を試し読みできませんでした ${label}` : `JRA の出馬表を取得できませんでした ${label}`,
+    description: lines.join("\n"),
+    color: COLOR_ORANGE,
+    fields,
   });
 }

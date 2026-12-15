@@ -140,8 +140,10 @@ import {
 import type { ResultRepository } from "./result-repository";
 import { requireCacheKeyForPost } from "./post-cache-guard";
 import { BabaStage, type BabaFetcher, type BabaReader, type BabaStepOutcome, type BabaStore } from "./race-day-baba";
-import { JraEntriesStage, type JraEntriesStepOutcome } from "./race-day-jra-entries";
+import { JraEntriesStage, type JraEntriesFacts, type JraEntriesStepOutcome } from "./race-day-jra-entries";
+import { JraEntriesProbeStage, type JraProbeStepOutcome } from "./race-day-jra-entries-probe";
 import type { JraEntriesFetcher } from "./jra-entries-fetch";
+import type { JraFailureNotifier } from "./jra-entries-failure";
 import type { JraEntriesStoreLike } from "./jra-entries-repository";
 import { NAR_TRIFECTA_AXES_PER_STEP, NarTrifectaStore } from "./race-day-nar-trifecta";
 import { JraOddsStageStore, jraOddsPagesFor } from "./race-day-jra-odds";
@@ -262,6 +264,11 @@ export interface AlarmInputs {
    */
   readonly jraEntriesAtMs?: number | null;
   /**
+   * JRA の出馬表の前夜の試し読み(Issue #874)の期限({@link JraEntriesProbeStage.dueAtMs}。開催日の前日 21:00 JST から 00:00 の手前まで)。**動けるとき**({@link RaceDayCore.backgroundIdle})だけ入れる
+   * (`jraEntriesAtMs` と同じ理由)。省略・null は候補なし。
+   */
+  readonly jraProbeAtMs?: number | null;
+  /**
    * 日報の時刻の下限(Issue #291)。**未来のときだけ**候補にする(下限の時刻に起きて、日報を依頼する)。過去・now・null・省略は候補なし
    * (他の候補と違い「過去は now」にしない: 下限を過ぎたあとに候補に残ると、即時のアラームのループになる)。
    */
@@ -322,6 +329,9 @@ export function nextAlarmAt(i: AlarmInputs): number | null {
   }
   if (i.jraEntriesAtMs !== undefined && i.jraEntriesAtMs !== null) {
     candidates.push(Math.max(i.jraEntriesAtMs, i.nowMs));
+  }
+  if (i.jraProbeAtMs !== undefined && i.jraProbeAtMs !== null) {
+    candidates.push(Math.max(i.jraProbeAtMs, i.nowMs));
   }
   if (i.reportHoldAtMs !== undefined && i.reportHoldAtMs !== null && i.reportHoldAtMs > i.nowMs) {
     candidates.push(i.reportHoldAtMs);
@@ -580,11 +590,13 @@ export type StepOutcome =
   /** 馬場の取得(Issue #294。`mode: "baba"`)。`raceId` は開催日。`ok` は当日の競馬場の値を D1 に保存した(その日の分が全部そろっていなくてもよい)、`retry` は試みの記録(D1)の失敗で再試行待ち、`failed` はこの枠は取得しない(同じ枠では再試行しない。次の枠で取り直す。Issue #480)。 */
   | BabaStepOutcome
   /** JRA の出馬表の取得(Issue #639。`mode: "jra-entries"`)。`raceId` は開催日。`ok` はその回の取得が済んだ(失敗がなかった)、`retry` は試みの記録(D1)の失敗、`failed` は一部または全部の失敗(10 分後に取り直す)。形は {@link JraEntriesStepOutcome}。 */
-  | JraEntriesStepOutcome;
+  | JraEntriesStepOutcome
+  /** JRA の出馬表の前夜の試し読み(Issue #874。`mode: "jra-entries-probe"`)。`raceId` は開催日。形は {@link JraProbeStepOutcome}。 */
+  | JraProbeStepOutcome;
 
 /** 通知の1件の状態(状態から読める。失敗の分類だけで、URL・メッセージ・本文は持たない。`getNotifications`)。 */
 export interface NotificationRecord {
-  /** `race:<raceId>`・`summary`・`plan-failure`・`header-unread`。 */
+  /** `race:<raceId>`・`summary`・`plan-failure`・`header-unread`・`jra-entries-probe`・`jra-entries-morning`。 */
   readonly key: string;
   readonly kind: NotifyKind;
   readonly state: NotifyState;
@@ -876,6 +888,8 @@ export class RaceDayCore {
   private readonly results: ResultImportStore;
   private readonly baba: BabaStage;
   private readonly jraEntries: JraEntriesStage;
+  /** JRA の出馬表の前夜の試し読み(Issue #874)。保存はしない。コンストラクタで作る。 */
+  private readonly jraProbe: JraEntriesProbeStage;
   private readonly babaReader: BabaReader | undefined;
   private readonly kaisaiDaysStore: KaisaiDaysStore | undefined;
   private readonly jockeyNamesStore: JockeyNamesStore | undefined;
@@ -972,6 +986,15 @@ export class RaceDayCore {
       maxClaimAttempts: MAX_ATTEMPTS,
     });
     // JRA の出馬表の取得(Issue #639)。メタは既存の race_day_meta。取得口・保存先が無ければ段階全体が無効。保存するだけ(分析には使わない)。
+    // 取れなかったときの通知の材料を積む口(Issue #874)。webhook が無効なら渡さない(朝の段は何も積まず、前夜の試しは動かない)。送るのは `NotifyStage`(1 日 1 通)。
+    const jraFailureNotify: JraFailureNotifier | undefined =
+      this.notifier === undefined ? undefined : { putReady: (key, payloadJson, nowMs) => this.notifyStore.putReady(key, payloadJson, null, nowMs, "jra-entries-failure") };
+    const jraFacts = (): JraEntriesFacts => ({
+      kaisaiDate: this.metaGet("kaisai_date"),
+      planFinalized: this.plan.finalizedAt() !== null,
+      centralListed: this.plan.centralListed(),
+      venueCodes: this.plan.centralVenueCodes(),
+    });
     this.jraEntries = new JraEntriesStage({
       sql: this.sql,
       now: this.now,
@@ -979,12 +1002,18 @@ export class RaceDayCore {
       store: deps.jraEntriesStore,
       onWarn,
       ...(deps.onInfo === undefined ? {} : { onInfo: deps.onInfo }),
-      facts: () => ({
-        kaisaiDate: this.metaGet("kaisai_date"),
-        planFinalized: this.plan.finalizedAt() !== null,
-        centralListed: this.plan.centralListed(),
-        venueCodes: this.plan.centralVenueCodes(),
-      }),
+      facts: jraFacts,
+      ...(jraFailureNotify === undefined ? {} : { notify: jraFailureNotify }),
+    });
+    this.jraProbe = new JraEntriesProbeStage({
+      sql: this.sql,
+      now: this.now,
+      fetcher: deps.fetchJraEntries,
+      store: deps.jraEntriesStore,
+      notify: jraFailureNotify,
+      onWarn,
+      ...(deps.onInfo === undefined ? {} : { onInfo: deps.onInfo }),
+      facts: jraFacts,
     });
     this.cache = new DoSqlCacheStore({ sql: this.sql, now: this.now, onWarn: this.onWarn });
     if (this.oddsSnapStore !== undefined && deps.fetchJraOdds !== undefined && deps.oddsSnapshotSink !== undefined) {
@@ -1669,6 +1698,12 @@ export class RaceDayCore {
         await this.armAlarm();
         return outcome;
       }
+      // JRA の出馬表の前夜の試し読み(Issue #874)。開催日の前日 21:00 JST から 00:00 まで。何も保存せず、読めなければ Discord の材料を積む。朝の取得と同じ優先度(タスクが無いときだけ)。
+      if (this.backgroundIdle() && this.jraProbe.runnable()) {
+        const outcome = await this.jraProbe.run();
+        await this.armAlarm();
+        return outcome;
+      }
       // 結果の取り込み(Issue #208。最も低い優先度)。動けるとき({@link resultsRunnable})だけ、時刻が来ている 1 レース。
       const due = this.resultsRunnable() ? this.results.nextDue(this.now()) : null;
       if (due !== null) {
@@ -1854,6 +1889,7 @@ export class RaceDayCore {
       resultAtMs: this.resultsRunnable() ? this.results.nextTryAtMs() : null,
       babaAtMs: this.baba.dueAtMs(),
       jraEntriesAtMs: this.backgroundIdle() ? this.jraEntries.dueAtMs() : null,
+      jraProbeAtMs: this.backgroundIdle() ? this.jraProbe.dueAtMs() : null,
       reportHoldAtMs: this.reportHold.pendingAlarmAt(),
       reportJudgePending: rows.length === 0 && this.reportHold.judgePending(),
       closeAtMs: this.close.nextAtMs(),

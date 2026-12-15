@@ -30,6 +30,8 @@ import { jstKaisaiDate } from "./auto-run-plan";
 import type { SqlLike } from "./sql-like";
 import type { JraEntriesFetcher, JraEntriesSession, JraPageFailure } from "./jra-entries-fetch";
 import type { JraEntriesFinish, JraEntriesStoreLike, SavedRace } from "./jra-entries-repository";
+import { buildJraEntriesFailureEmbed, type JraEntriesFailureItem } from "./notify-embeds";
+import { sanitizeJraFailureWord, type JraFailureNotifier, type JraFailureStep } from "./jra-entries-failure";
 
 /** 動き始める時刻(開催日の朝)と、これ以降は動かない時刻。 */
 export const JRA_ENTRIES_START_JST = "07:00";
@@ -46,6 +48,11 @@ export const JRA_ENTRIES_STEP_GAP_MS = 5_000;
 const MAX_VENUES = 4;
 /** 開催の選択・レースの選択をたどる回の「場コード」。 */
 const DISCOVERY = "00";
+/**
+ * 前夜の試し読み(`race-day-jra-entries-probe.ts`。Issue #874)が `jra_entry_fetches` に試行を残すときの場コード。**本物の場ではない**(JRA の場は 01〜10)。
+ * 朝の段は、この値を場として数えない(開催の選択に出ても除く)。状態は DO の meta が持つので、D1 の行から場を復元することも無い。
+ */
+export const JRA_ENTRIES_PROBE_VENUE = "99";
 
 /** DO の meta のキー: 場ごとの CNAME・試行の回数・済みの印(JSON)。 */
 export const JRA_ENTRIES_META_STATE = "jra_entries_state";
@@ -79,6 +86,11 @@ export interface JraEntriesStageDeps {
   /** 1 起床ごとの固定の語のログ(所要時間の観測)。省略時は出さない。 */
   readonly onInfo?: (message: string) => void;
   readonly facts: () => JraEntriesFacts;
+  /**
+   * 取りきれなかったときの通知の材料を積む口(Issue #874)。webhook が無効なら渡さない(何も積まない)。通知は 1 日に高々 1 通(キー `jra-entries-morning`)で、
+   * 積むのは「これ以上取り直せない」とき(全部の場が済むか試行を使い切った・次の取り直しが {@link JRA_ENTRIES_LAST_JST} 以降)に、取り残した場をまとめて 1 通。
+   */
+  readonly notify?: JraFailureNotifier;
 }
 
 /** 出馬表の取得ステップの結果(`StepOutcome` の 1 種)。`raceId` は開催日。 */
@@ -90,9 +102,17 @@ export interface JraEntriesStepOutcome {
   readonly result: "ok" | "retry" | "failed";
 }
 
+/** 最後の失敗(どの本の、どの語か)。通知の材料(Issue #874)。 */
+interface LastFailure {
+  readonly step: JraFailureStep;
+  readonly word: string;
+}
+
 interface VenueState {
   readonly code: string;
   readonly drl: string;
+  /** 最後の失敗。無い(まだ失敗していない・直近の回に失敗が無かった)なら null。古い保存形式には無い。 */
+  last: LastFailure | null;
   /** 取り残しているレースの詳細の CNAME。null = レースの選択をまだ読めていない。 */
   races: string[] | null;
   attempts: number;
@@ -105,10 +125,22 @@ interface State {
   discoveryLimit: number;
   discovered: boolean;
   rediscovered: boolean;
+  /** 開催の選択・レースの選択をたどる回の最後の失敗(Issue #874。古い保存形式には無い)。 */
+  discoveryLast: LastFailure | null;
   venues: VenueState[];
 }
 
-const freshState = (): State => ({ discoveryAttempts: 0, discoveryLimit: JRA_ENTRIES_MAX_ATTEMPTS, discovered: false, rediscovered: false, venues: [] });
+const freshState = (): State => ({ discoveryAttempts: 0, discoveryLimit: JRA_ENTRIES_MAX_ATTEMPTS, discovered: false, rediscovered: false, discoveryLast: null, venues: [] });
+
+const STEPS: readonly string[] = ["venues", "races", "race", "save"];
+/** 保存した最後の失敗を読む。形が違えば null(通知の材料が欠けるだけ)。 */
+function parseLast(raw: unknown): LastFailure | null {
+  if (typeof raw !== "object" || raw === null) {
+    return null;
+  }
+  const o = raw as Record<string, unknown>;
+  return typeof o["step"] === "string" && STEPS.includes(o["step"]) && typeof o["word"] === "string" ? { step: o["step"] as JraFailureStep, word: sanitizeJraFailureWord(o["word"]) } : null;
+}
 
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
@@ -141,9 +173,9 @@ function parseState(text: string | null): State | null {
       if (typeof v["code"] !== "string" || typeof v["drl"] !== "string" || typeof v["attempts"] !== "number" || typeof v["done"] !== "boolean" || !(v["races"] === null || isStringArray(v["races"]))) {
         return null;
       }
-      venues.push({ code: v["code"], drl: v["drl"], races: v["races"] as string[] | null, attempts: v["attempts"], done: v["done"] });
+      venues.push({ code: v["code"], drl: v["drl"], races: v["races"] as string[] | null, attempts: v["attempts"], done: v["done"], last: parseLast(v["last"]) });
     }
-    return { discoveryAttempts: o["discoveryAttempts"], discoveryLimit: o["discoveryLimit"], discovered: o["discovered"], rediscovered: o["rediscovered"], venues };
+    return { discoveryAttempts: o["discoveryAttempts"], discoveryLimit: o["discoveryLimit"], discovered: o["discovered"], rediscovered: o["rediscovered"], discoveryLast: parseLast(o["discoveryLast"]), venues };
   } catch {
     return null;
   }
@@ -290,13 +322,13 @@ export class JraEntriesStage {
     if (claim === "done" && venue !== undefined) {
       venue.done = true;
       venue.races = [];
-      return this.finishStep(state, startedAt + JRA_ENTRIES_STEP_GAP_MS, "ok");
+      return this.finishStep(state, startedAt + JRA_ENTRIES_STEP_GAP_MS, "ok", date);
     }
     if (claim !== "claimed") {
       // exists(その試みは既に行った)。開催の選択の回の done も同じ扱い(D1 の complete を使わないので来ない)。
       this.metaSet(JRA_ENTRIES_META_RESULT, "exists");
       this.deps.onWarn(`JRA の出馬表の取得: この試みは既に行われています(場=${unit} 試行=${attempt}。JRA には送っていません)`);
-      return this.finishStep(state, startedAt + JRA_ENTRIES_STEP_GAP_MS, "failed");
+      return this.finishStep(state, startedAt + JRA_ENTRIES_STEP_GAP_MS, "failed", date);
     }
 
     // 3. 取得と保存。取得口は投げない契約だが、どんな例外でも分類だけを残す。
@@ -306,6 +338,12 @@ export class JraEntriesStage {
       session = (fetcher as JraEntriesFetcher).open();
       work = venue === undefined ? await this.discover(session, state, date) : await this.fetchVenue(session, state, venue, date);
     } catch {
+      // 想定外の例外。通知で time-limit(時間までに取りに行けなかった)と読まれないよう、最後の失敗を other にする(Issue #874)。
+      if (venue === undefined) {
+        state.discoveryLast = { step: "venues", word: "other" };
+      } else {
+        venue.last = { step: venue.last?.step ?? "race", word: "other" };
+      }
       work = { result: "other", racesTotal: 0, racesSaved: 0, horsesSkipped: 0, complete: false, failed: true };
     }
     const requests = session?.requestCount ?? 0;
@@ -338,17 +376,49 @@ export class JraEntriesStage {
       );
     }
     const nextAt = this.deps.now() + (work.failed ? JRA_ENTRIES_RETRY_MS : JRA_ENTRIES_STEP_GAP_MS);
-    return this.finishStep(state, nextAt, work.failed ? "failed" : "ok");
+    return this.finishStep(state, nextAt, work.failed ? "failed" : "ok", date);
   }
 
-  /** 状態と次の時刻を書き、済んだら印を書く。 */
-  private finishStep(state: State, nextAt: number, result: JraEntriesStepOutcome["result"]): JraEntriesStepOutcome["result"] {
+  /**
+   * 状態と次の時刻を書き、済んだら印を書く。**これ以上取り直せない**(全部の場が済んだ・試行を使い切った・次の起床が {@link JRA_ENTRIES_LAST_JST} 以降)ときに、
+   * 取り残した場があれば、通知の材料を 1 通だけ積む(Issue #874)。
+   */
+  private finishStep(state: State, nextAt: number, result: JraEntriesStepOutcome["result"], date: string): JraEntriesStepOutcome["result"] {
     this.saveState(state);
     this.metaSet(JRA_ENTRIES_META_NEXT_AT, String(nextAt));
-    if (!this.pending(state)) {
+    const settled = !this.pending(state);
+    if (settled) {
       this.metaSet(JRA_ENTRIES_META_DONE, "1");
     }
+    if (settled || nextAt >= startTimeEpochMs(date, JRA_ENTRIES_LAST_JST)) {
+      this.notifyUnfinished(state, date);
+    }
     return result;
+  }
+
+  /** 取り残した場(と、開催の選択を読めなかったこと)を、通知の材料として積む。例外は握る。1 日 1 通は通知の表のキーが守る。 */
+  private notifyUnfinished(state: State, date: string): void {
+    const notify = this.deps.notify;
+    if (notify === undefined) {
+      return;
+    }
+    const items: JraEntriesFailureItem[] = [];
+    if (!state.discovered) {
+      items.push({ step: state.discoveryLast?.step ?? "venues", word: state.discoveryLast?.word ?? "time-limit" });
+    }
+    for (const v of state.venues) {
+      if (!v.done) {
+        items.push({ venue: v.code, step: v.last?.step ?? "race", word: v.last?.word ?? "time-limit", ...(v.races !== null && v.races.length > 0 ? { left: v.races.length } : {}) });
+      }
+    }
+    if (items.length === 0) {
+      return;
+    }
+    try {
+      notify.putReady("jra-entries-morning", JSON.stringify(buildJraEntriesFailureEmbed({ kaisaiDate: date, phase: "morning", items })), this.deps.now());
+    } catch {
+      this.deps.onWarn("JRA の出馬表の取得: 通知の材料を積めませんでした");
+    }
   }
 
   /** 開催の選択 → 場ごとのレースの選択。 */
@@ -357,10 +427,15 @@ export class JraEntriesStage {
     const failed = (result: string): Work => ({ result, racesTotal: 0, racesSaved: 0, horsesSkipped: 0, complete: false, failed: true });
     const venues = await session.listVenues(date);
     if (venues.status !== "ok") {
+      state.discoveryLast = { step: "venues", word: sanitizeJraFailureWord(venues.status) };
       return failed(venues.status);
     }
-    const wanted = venues.value.filter((v) => facts.venueCodes.length === 0 || facts.venueCodes.includes(v.venueCode)).slice(0, MAX_VENUES);
+    const wanted = venues.value
+      .filter((v) => v.venueCode !== JRA_ENTRIES_PROBE_VENUE && v.venueCode !== DISCOVERY)
+      .filter((v) => facts.venueCodes.length === 0 || facts.venueCodes.includes(v.venueCode))
+      .slice(0, MAX_VENUES);
     if (wanted.length === 0) {
+      state.discoveryLast = { step: "venues", word: "no-venues" };
       return failed("no-venues");
     }
     const previous = new Map(state.venues.map((v) => [v.code, v]));
@@ -379,10 +454,12 @@ export class JraEntriesStage {
         races: old?.done === true ? [] : races.status === "ok" ? [...races.value] : null,
         attempts: old?.attempts ?? 0,
         done: old?.done ?? false,
+        last: old?.done === true || races.status === "ok" ? null : { step: "races", word: sanitizeJraFailureWord(races.status) },
       });
     }
     state.venues = next;
     state.discovered = true;
+    state.discoveryLast = null;
     return { result: "ok", racesTotal: wanted.length, racesSaved: listed, horsesSkipped: 0, complete: false, failed: false };
   }
 
@@ -402,6 +479,7 @@ export class JraEntriesStage {
     if (venue.races === null) {
       const listed = await session.listRaces(venue.drl, date, venue.code);
       if (listed.status !== "ok") {
+        venue.last = { step: "races", word: sanitizeJraFailureWord(listed.status) };
         rediscover(listed.status);
         return bail(listed.status);
       }
@@ -447,6 +525,7 @@ export class JraEntriesStage {
     venue.done = remaining.length === 0;
     const racesSaved = saveFailed ? 0 : saved.length;
     const failure = saveFailed ? "save-failed" : firstFailure;
+    venue.last = venue.done || failure === null ? null : { step: saveFailed ? "save" : "race", word: sanitizeJraFailureWord(failure) };
     return {
       result: venue.done ? "ok" : failure !== null ? (racesSaved > 0 ? "partial" : failure) : "partial",
       racesTotal: visited,
