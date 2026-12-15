@@ -47,6 +47,15 @@ async function all(sql: string, ...binds: unknown[]): Promise<Record<string, unk
 }
 
 describe("claim(試みの先行記録)", () => {
+  it("前夜の試しの場コード 99(Issue #874)で complete になっても、同じ開催日の本物の場の claim は done にならない(場ごとに独立)", async () => {
+    const store = new D1JraEntriesStore({ db: local.db });
+    expect(await store.claim(DATE, "99", 1, 1_000)).toBe("claimed");
+    await store.finish(DATE, "99", 1, { finishedAt: 2_000, result: "ok", racesTotal: 1, racesSaved: 0, horsesSkipped: 0, requests: 3, elapsedMs: 5, complete: true });
+    expect(await store.claim(DATE, "99", 2, 3_000)).toBe("done");
+    expect(await store.claim(DATE, "00", 1, 3_000)).toBe("claimed");
+    expect(await store.claim(DATE, "06", 1, 3_000)).toBe("claimed");
+    expect(await store.claim(DATE, "09", 1, 3_000)).toBe("claimed");
+  });
   it("同じ試みの 2 回目は exists、別の試みは claimed。結果の列は NULL・complete は 0", async () => {
     const store = new D1JraEntriesStore({ db: local.db });
     expect(await store.claim(DATE, "05", 1, 1_000)).toBe("claimed");
