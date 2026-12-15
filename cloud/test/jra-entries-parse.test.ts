@@ -19,6 +19,11 @@ const DRL_1108 = page("jra_639_drl_tokyo_20261108.html");
 const DRL_1107 = page("jra_639_drl_tokyo_20261107.html");
 const DDE_TOKYO11R = page("jra_639_dde_tokyo11R_20261108.html");
 const DDE_TOKYO02R = page("jra_639_dde_tokyo02R_20261107.html");
+// Issue #872: 12/12 の実物(馬番確定後の形。CNAME の先頭が drl10・dde10、見出しが race_header mt20)。
+const DLI_1212 = page("jra_872_dli10_top_20261215.html");
+const DRL_NAKAYAMA_1212 = page("jra_872_drl10_nakayama_20261212.html");
+const DDE_NAKAYAMA_01R = page("jra_872_dde_nakayama01R_20261212.html");
+const CNAME_NAKAYAMA_01R = "pw01dde1006202605030120261212/16";
 const PARAM_ERROR = page("jra_639_param_error.html");
 const RESULT_PAGE = page("jra_639_result_kyoto11R_20261004.html");
 
@@ -189,5 +194,45 @@ describe("parseEntryPage の失敗の判定", () => {
   it("馬の行がすべて読めないなら shape-mismatch(0 頭を ok にしない)", () => {
     const mutated = DDE_TOKYO11R.replaceAll("CNAME=pw01dud00", "CNAME=pw01dud0X");
     expect(parseEntryPage(mutated, expected)).toEqual({ status: "shape-mismatch" });
+  });
+});
+
+describe("Issue #872: 馬番確定後の形(12/12 中山。drl10・dde10・見出しの class に mt20)", () => {
+  const expected = parseRaceCname(CNAME_NAKAYAMA_01R)!;
+  it("開催の選択: drl10 の CNAME も、指定の日の場ごとに読む(12/12 は 06・07・09、12/13 も別に読む)", () => {
+    expect(parseVenueListPage(DLI_1212, "20261212")).toEqual([
+      { venueCode: "06", drlCname: "pw01drl10062026050320261212/43" },
+      { venueCode: "07", drlCname: "pw01drl10072026040320261212/5C" },
+      { venueCode: "09", drlCname: "pw01drl10092026050320261212/21" },
+    ]);
+    expect(parseVenueListPage(DLI_1212, "20261213").map((v) => v.venueCode)).toEqual(["06", "07", "09"]);
+  });
+  it("レースの選択: 中山 12/12 の 12 レースを R の順に読む", () => {
+    const races = parseRaceListPage(DRL_NAKAYAMA_1212, "20261212", "06");
+    expect(races).toHaveLength(12);
+    expect(races[0]).toBe(CNAME_NAKAYAMA_01R);
+  });
+  it("詳細: 見出しが class=\"race_header mt20\" でも、期待どおりなら ok(16 頭)", () => {
+    expect(DDE_NAKAYAMA_01R).toContain('<div class="race_header mt20">');
+    const r = parseEntryPage(DDE_NAKAYAMA_01R, expected);
+    expect(r.status).toBe("ok");
+    if (r.status === "ok") {
+      expect(r.horses).toHaveLength(16);
+    }
+  });
+  it("旧の見出し(class=\"race_header\" だけ)に戻しても ok のまま(11/8 の既存の形を壊さない)", () => {
+    const old = DDE_NAKAYAMA_01R.replace('<div class="race_header mt20">', '<div class="race_header">');
+    expect(old).not.toBe(DDE_NAKAYAMA_01R);
+    expect(parseEntryPage(old, expected).status).toBe("ok");
+  });
+  // 見出しの探し方を緩めても、取り違え防止の 5 つの突合(R・日付・回・日目・場)は 1 つも落とさない。
+  it.each([
+    ["R", { race: "02" }],
+    ["日付", { date: "20261213" }],
+    ["回", { kai: "04" }],
+    ["日目", { day: "04" }],
+    ["場", { venueCode: "09" }],
+  ] as const)("新しい見出しでも、%s だけが違う期待値は race-mismatch", (_name, diff) => {
+    expect(parseEntryPage(DDE_NAKAYAMA_01R, { ...expected, ...diff })).toEqual({ status: "race-mismatch" });
   });
 });

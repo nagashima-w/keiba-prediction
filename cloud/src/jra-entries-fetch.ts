@@ -63,7 +63,7 @@ const defaultWait = (ms: number): Promise<void> => new Promise((resolve) => setT
 
 const DATE_PATTERN = /^\d{8}$/;
 const VENUE_PATTERN = /^\d{2}$/;
-const DRL_CNAME_PATTERN = /^pw01drl00\d{2}\d{4}\d{2}\d{2}\d{8}\/[0-9A-F]{2}$/;
+const DRL_CNAME_PATTERN = /^pw01drl\d{2}\d{2}\d{4}\d{2}\d{2}\d{8}\/[0-9A-F]{2}$/;
 
 /** 取得口を作る。グローバルの `fetch` を呼ぶのは、`deps.fetch` を省いたときの既定の 1 箇所だけ。 */
 export function createJraEntriesFetcher(deps: CreateJraEntriesFetcherDeps = {}): JraEntriesFetcher {
@@ -112,7 +112,7 @@ export function createJraEntriesFetcher(deps: CreateJraEntriesFetcherDeps = {}):
             return { status: p.status };
           }
           // 開催の選択のページには、開催している週のレースの選択が必ずある。1 つも読めなければ形が違う(指定の日だけが無いのとは別)。
-          const anyDay = /pw01drl00\d{2}\d{4}\d{2}\d{2}\d{8}\/[0-9A-F]{2}/.test(p.text);
+          const anyDay = /pw01drl\d{2}\d{2}\d{4}\d{2}\d{2}\d{8}\/[0-9A-F]{2}/.test(p.text);
           return anyDay ? { status: "ok", value: parseVenueListPage(p.text, date) } : { status: "shape-mismatch" };
         },
         async listRaces(drlCname, date, venueCode) {

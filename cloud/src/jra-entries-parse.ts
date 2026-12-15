@@ -57,8 +57,8 @@ export interface JraVenueLink {
   readonly drlCname: string;
 }
 
-/** `pw01drl00` + 場 2 桁 + 年 4 桁 + 回 2 桁 + 日目 2 桁 + 開催日 8 桁 + `/` + 符号。 */
-const DRL_CNAME_GLOBAL = /pw01drl00(\d{2})\d{4}\d{2}\d{2}(\d{8})\/[0-9A-F]{2}/g;
+/** `pw01drl` + 状態 2 桁(実物で見たのは `00`〈11/6 の馬番確定前〉と `10`〈12/15 の馬番確定表示〉。意味は推測。Issue #872)+ 場 2 桁 + 年 4 桁 + 回 2 桁 + 日目 2 桁 + 開催日 8 桁 + `/` + 符号。 */
+const DRL_CNAME_GLOBAL = /pw01drl\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\/[0-9A-F]{2}/g;
 
 /** 開催の選択のページから、指定の日の場ごとの CNAME を、場コードの順に返す(重複は 1 つ)。 */
 export function parseVenueListPage(html: string, date: string): readonly JraVenueLink[] {
@@ -176,7 +176,7 @@ function readRow(row: string): JraEntryHorse | null {
 
 /** ページの日付・場・回・日目・R が、取りに行ったレースと合うか。 */
 function matchesRace(html: string, expected: JraRaceCname): boolean {
-  const head = /<div class="race_header">[\s\S]*?<div class="race_title">[\s\S]*?<div class="race_number"><img [^>]*alt="(\d+)レース"/.exec(html);
+  const head = /<div class="(?:[^"]*\s)?race_header(?:\s[^"]*)?">[\s\S]*?<div class="race_title">[\s\S]*?<div class="race_number"><img [^>]*alt="(\d+)レース"/.exec(html);
   const when = /<div class="cell date">\s*(\d{4})年(\d{1,2})月(\d{1,2})日[^<]*?(\d+)回(\S+?)(\d+)日\s*<\/div>/.exec(html);
   if (head === null || when === null) {
     return false;
