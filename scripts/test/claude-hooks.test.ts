@@ -788,7 +788,9 @@ describe("C-D: .claude/settings.json の登録", () => {
     const s = JSON.parse(readFileSync(path.join(ROOT, ".claude/settings.json"), "utf8")) as {
       hooks: Record<string, { matcher?: string; hooks: { command: string; timeout?: number }[] }[]>;
     };
-    const find = (ev: string, matcher: string) => s.hooks[ev]?.find((e) => e.matcher === matcher);
+    // 同じ matcher の項が複数ありうる(Bash には fetch-pace-hook の項もある。#889)ので、ja-lint-hook の項を探す
+    const find = (ev: string, matcher: string) =>
+      s.hooks[ev]?.find((e) => e.matcher === matcher && e.hooks.some((h) => h.command.includes("ja-lint-hook.mjs")));
     const post = find("PostToolUse", "Edit|Write|MultiEdit");
     expect(post?.hooks.map((h) => h.command.match(/scripts\/hooks\/([\w-]+\.mjs)/)?.[1])).toEqual([
       "md-lint-hook.mjs",
