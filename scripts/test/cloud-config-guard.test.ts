@@ -1076,6 +1076,13 @@ describe("core の取り込み(Issue #162 段階2。alias の3か所の対応)",
     }
   });
 
+  /** importers の `specifier: X` と `version: X`(pnpm の添え字 `(…)` は許す)を照合する正規表現。 */
+  const lockPinRegExp = (name: string, version: string): RegExp => {
+    const escaped = version.replace(/\./g, "\\.");
+    const key = name.replace(/[/@]/g, (c) => `\\${c}`);
+    return new RegExp(`\n {6}'?${key}'?:\n\\s+specifier: ${escaped}\n\\s+version: ${escaped}(?:\\([^)\n]*\\))?\n`);
+  };
+
   // Issue #324: 以前は SDK だけを検査していた。Dependabot が core 側だけを上げて cloud を上げなかった(#321)ので、core と cloud が版を揃えている 3 つ全部を同じ形で検査する。
   it.each(["@anthropic-ai/sdk", "iconv-lite", "cheerio"])(
     "%s は core と同じ版(core の範囲 `^X.Y.Z` の X.Y.Z)で、cloud/pnpm-lock.yaml にその版で固定されている(CI の --frozen-lockfile が通る前提)",
@@ -1088,11 +1095,22 @@ describe("core の取り込み(Issue #162 段階2。alias の3か所の対応)",
       expect(corePkg.dependencies[name], `core の ${name}`).toMatch(/^\^\d+\.\d+\.\d+$/);
       expect(corePkg.dependencies[name]).toBe(`^${version}`);
       const lock = readTextLf("cloud", "pnpm-lock.yaml");
-      const escaped = version.replace(/\./g, "\\.");
-      const key = name.replace(/[/@]/g, (c) => `\\${c}`);
-      expect(lock).toMatch(new RegExp(`\n {6}'?${key}'?:\n\\s+specifier: ${escaped}\n\\s+version: ${escaped}\n`));
+      expect(lock).toMatch(lockPinRegExp(name, version));
     },
   );
+
+  // Issue #886: optional peer(zod)が lockfile に入ると、pnpm は `version: 1.20.0(zod@4.6.6)` と添え字を付ける。添え字だけを許し、版の取り違え(1.20.01 など)は許さない。
+  it.each([
+    { version: "1.20.0", line: "1.20.0", ok: true },
+    { version: "1.20.0", line: "1.20.0(zod@4.6.6)", ok: true },
+    { version: "1.20.0", line: "1.20.01", ok: false },
+    { version: "1.20.0", line: "1.20.0x", ok: false },
+    { version: "1.20.0", line: "1.20.0(zod@4.6.6", ok: false },
+    { version: "1.20.0", line: "1.19.0(zod@4.6.6)", ok: false },
+  ])("lockfile の版の照合: version 行 `$line` は $ok", ({ version, line, ok }) => {
+    const lock = `\n      '@anthropic-ai/sdk':\n        specifier: ${version}\n        version: ${line}\n`;
+    expect(lockPinRegExp("@anthropic-ai/sdk", version).test(lock)).toBe(ok);
+  });
 });
 
 describe("cloud/ はワークスペースの外(既存の CI のインストールを重くしない)", () => {
