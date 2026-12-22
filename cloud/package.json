@@ -21,7 +21,7 @@
     "jose": "6.3.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261210.1",
+    "@cloudflare/workers-types": "5.20261211.1",
     "@types/node": "^24.19.5",
     "esbuild": "0.28.2",
     "tsx": "^4.23.16",
@@ -43,7 +43,8 @@
     "undici": "Issue #483: 直接の依存ではなく、pnpm.overrides の `miniflare>undici` と `cheerio>undici` の理由。wrangler → miniflare が undici 7.29.1 を固定で引き(wrangler 4.152.0 の miniflare も 7.29.1 のため、wrangler を上げても直らない)、cheerio 1.2.0 も undici(指定は ^7.19.0)を引き、lock では同じ 7.29.1 だった。7.30.1 未満には high 1 件・moderate 2 件の脆弱性がある(GHSA-xjj6-f33q-929c・GHSA-4qv8-2p9j-2685・GHSA-f72v-6w45-q472。`pnpm audit --ignore-workspace`)。2 つの親は別々に undici を引くので、miniflare だけの指定では cheerio 側が 7.29.1 のまま残る(`miniflare>undici` だけにして lock を作り直して確かめた)。どちらかが 7.30.1 以上を引くようになったら、その親の指定を外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。miniflare はローカルの検証とスモークテストの道具で、本番の Worker の束には入らない。undici は wrangler.toml の [alias] で src/undici-stub.ts に置換される。scripts/test/cloud-config-guard.test.ts が指定を固定する",
     "vite": "Issue #778: 直接の依存ではなく、pnpm.overrides の `vite` の理由。vitest が引く vite(推移的)に GHSA-p4f5-76q4-ffq7(Critical。直った版は 8.3.7)があり、lockfile の更新だけでは vite が 8.3.3 から動かなかったため、下限を 8.3.7 にした(vitest の vite の範囲は ^8.0.0 まで許す)。vitest が 8.3.7 以上を要求するようになったら外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。",
     "ws": "Issue #849: 直接の依存ではなく、pnpm.overrides の `ws` の理由。wrangler → miniflare が引く ws(推移的)に GHSA-37g9-w4hg-h9qr(影響は >=8.0.0 <8.23.0、直った版は 8.23.0)があり、lock は 8.21.0 だった。メジャーを跨がないよう 8 系の中で下限を 8.23.0 にした(`>=8.23.0 <9`)。miniflare はローカルの検証とスモークテストの道具で、本番の Worker の束には入らない。miniflare が 8.23.0 以上を要求するようになったら外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定する。",
-    "css-what": "Issue #862: 直接の依存ではなく、pnpm.overrides の `css-what` の理由。cheerio 1.2.0 → cheerio-select → css-select 5.2.2 が引く css-what(css-select 5 の指定は ^6)に、GHSA-2xp8-p559-r942(深い入れ子のセレクタの構文解析でスタックが溢れる)・GHSA-9j36-46c5-8qff(深い入れ子の構文木を文字列に戻すときにスタックが溢れる)・GHSA-4x64-245j-54h4(区切りの文字をそのまま出力し直す)があり、lock は 6.2.2 だった。直った版は 8.1.0 から(6 系・7 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。css-what 8 は ESM だけだが、css-select 5 が使う parse・isTraversal・SelectorType・AttributeAction は残っている(パーサのテストとクライアントのバンドルで確かめた)。メジャーを跨いで 9 以降を巻き込まないよう `>=8.1.0 <9`。うちのパーサが css-what に渡すセレクタは、コードに書いた固定の文字列だけ。cheerio か css-select が、css-what 8 以上を要求する版を出したら外してよい(外したあとに `pnpm audit` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定する。"
+    "css-what": "Issue #862: 直接の依存ではなく、pnpm.overrides の `css-what` の理由。cheerio 1.2.0 → cheerio-select → css-select 5.2.2 が引く css-what(css-select 5 の指定は ^6)に、GHSA-2xp8-p559-r942(深い入れ子のセレクタの構文解析でスタックが溢れる)・GHSA-9j36-46c5-8qff(深い入れ子の構文木を文字列に戻すときにスタックが溢れる)・GHSA-4x64-245j-54h4(区切りの文字をそのまま出力し直す)があり、lock は 6.2.2 だった。直った版は 8.1.0 から(6 系・7 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。css-what 8 は ESM だけだが、css-select 5 が使う parse・isTraversal・SelectorType・AttributeAction は残っている(パーサのテストとクライアントのバンドルで確かめた)。メジャーを跨いで 9 以降を巻き込まないよう `>=8.1.0 <9`。うちのパーサが css-what に渡すセレクタは、コードに書いた固定の文字列だけ。cheerio か css-select が、css-what 8 以上を要求する版を出したら外してよい(外したあとに `pnpm audit` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定する。",
+    "parse5": "Issue #892: 直接の依存ではなく、pnpm.overrides の `parse5`・`parse5-htmlparser2-tree-adapter`・`parse5-parser-stream` の理由。cheerio 1.2.0 が引く parse5(指定は ^7.3.0。lock は 7.3.0)に GHSA-wp8c-jm64-5g84(下位サロゲートが 2 つ続く入力の構文解析が RangeError を投げる)があり、直った版は 8.1.1 から(7 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。parse5 に渡るのは cheerio で読む netkeiba・JRA の HTML。メジャーを跨いで 9 以降を巻き込まないよう `>=8.1.1 <9`。parse5-parser-stream も parse5 8 を指定する版(8.1.1 以上)にそろえる。parse5-htmlparser2-tree-adapter は 8.0.0 に固定する(8.0.1 以降は domhandler ^6 を要求し、cheerio が使う domhandler 5 と食い違う)。出力の差: parse5 8 は属性値の中の `<` `>` をエスケープして直列化するため、fixtures の NAR の結果の 2 ファイルで `$.html()` の属性値の `>` が `&gt;` に変わる。本文のテキストは同じで、払戻の値には影響しない(直列化を使うのは packages/core の parse-race-result.ts で、払戻は <br> で分けたあと text() を読み、もう 1 か所は警告に添える生の HTML)。cheerio が parse5 ^8.1.1 以上を要求する版を出したら 3 つとも外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定し、cloud/test/parse5-surrogate.test.ts が再現の入力を固定する。"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -54,6 +55,9 @@
       "cheerio>undici": "^7.30.1",
       "css-what": ">=8.1.0 <9",
       "miniflare>undici": "^7.30.1",
+      "parse5": ">=8.1.1 <9",
+      "parse5-htmlparser2-tree-adapter": "8.0.0",
+      "parse5-parser-stream": ">=8.1.1 <9",
       "vite": ">=8.3.7",
       "ws": ">=8.23.0 <9"
     }
