@@ -1705,8 +1705,11 @@ describe("Issue #642: 騎手・調教師の指標の毎晩の計算(RaceMarketEd
     expect(Object.keys(sites(/\bmarket_version\b/g)).sort()).toEqual(["market-edge-repository.ts", "race-archive-repository.ts"]);
   });
 
-  it("Issue #649: 統計モデルの並走の表(analysis_shadow_horses・analysis_shadow_probs)に触れるのは analysis-shadow-repository.ts だけ(書き込みは D1AnalysisStore がそこの saveShadow を呼ぶ)。買い目・配分・画面・LLM の経路からは読まない", () => {
-    expect(Object.keys(sites(/\b(analysis_shadow_horses|analysis_shadow_probs)\b/g)).sort()).toEqual(["analysis-shadow-repository.ts"]);
+  it("Issue #893: 統計モデルの並走の表(analysis_shadow_horses・analysis_shadow_probs)に触れる cloud/src のファイルは 0(記録を止めた。表と過去の行は残す)", () => {
+    const pattern = /\b(analysis_shadow_horses|analysis_shadow_probs)\b/g;
+    // 対照(空振り防止): 同じ正規表現が、表を作る migration には当たる。
+    expect(readTextLf("cloud", "migrations", "0040_analysis_shadow.sql").match(pattern)?.length ?? 0).toBeGreaterThan(1);
+    expect(Object.keys(sites(pattern))).toEqual([]);
   });
 });
 
