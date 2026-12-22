@@ -3174,3 +3174,55 @@ describe("Issue #815: JRA への取得の中継(JraFetchProxy)は、開催日の
     expect(core).toContain('redirect: "manual"');
   });
 });
+
+describe("間接依存の parse5 と周辺の overrides(Issue #892。ルートと cloud の両方)", () => {
+  type Pkg = { pnpm?: { overrides?: Record<string, string> }; [key: string]: unknown };
+  const PARSE5_VALUE = ">=8.1.1 <9";
+  // adapter は 8.0.1 以降が domhandler 6 を要求し cheerio の domhandler 5 と食い違うため、8.0.0 に固定する
+  const ADAPTER_VALUE = "8.0.0";
+  const STREAM_VALUE = ">=8.1.1 <9";
+  const targets = [
+    { name: "ルート", dir: [] as string[], reasons: "//pnpm" },
+    { name: "cloud", dir: ["cloud"], reasons: "//deps" },
+  ];
+
+  for (const t of targets) {
+    const pkg = JSON.parse(readTextLf(...t.dir, "package.json")) as Pkg;
+    const lock = readTextLf(...t.dir, "pnpm-lock.yaml");
+    const lockVersions = (name: string) => [...lock.matchAll(new RegExp(`^ {2}${name}@([^:(]+):`, "gm"))].map((m) => m[1]!);
+    const atLeast811 = (v: string) => {
+      const [major, minor, patch] = v.split(".").map(Number) as [number, number, number];
+      return major === 8 && (minor > 1 || (minor === 1 && patch >= 1));
+    };
+
+    it(`${t.name}: package.json の pnpm.overrides が parse5・adapter・stream を指定する(GHSA-wp8c-jm64-5g84。直った版は 8.1.1 から)`, () => {
+      expect(pkg.pnpm?.overrides?.["parse5"]).toBe(PARSE5_VALUE);
+      expect(pkg.pnpm?.overrides?.["parse5-htmlparser2-tree-adapter"]).toBe(ADAPTER_VALUE);
+      expect(pkg.pnpm?.overrides?.["parse5-parser-stream"]).toBe(STREAM_VALUE);
+    });
+
+    it(`${t.name}: pnpm-lock.yaml の overrides の節に 3 つがあり、版は parse5・stream が 8.1.1 以上 9 未満、adapter は 8.0.0 だけ`, () => {
+      const section = /^overrides:\n((?: {2}.*\n)+)/m.exec(lock)?.[1] ?? "";
+      expect(section).toContain(`  parse5: '${PARSE5_VALUE}'\n`);
+      expect(section).toContain(`  parse5-htmlparser2-tree-adapter: ${ADAPTER_VALUE}\n`);
+      expect(section).toContain(`  parse5-parser-stream: '${STREAM_VALUE}'\n`);
+      for (const name of ["parse5", "parse5-parser-stream"]) {
+        const versions = lockVersions(name);
+        expect(versions.length, `${name} が lock にある(空振りでない)`).toBeGreaterThan(0);
+        for (const v of versions) expect(atLeast811(v), `${name}@${v} は 8.1.1 以上 9 未満`).toBe(true);
+      }
+      expect([...new Set(lockVersions("parse5-htmlparser2-tree-adapter"))]).toEqual([ADAPTER_VALUE]);
+    });
+
+    it(`${t.name}: 理由が ${t.reasons}.parse5 にあり、adapter を固定する理由・出力の差・外してよい条件を書いている`, () => {
+      const reason = (pkg[t.reasons] as Record<string, string>)["parse5"];
+      expect(reason).toBeTruthy();
+      expect(reason).toContain("#892");
+      expect(reason).toContain("GHSA-wp8c-jm64-5g84");
+      expect(reason).toContain("domhandler");
+      expect(reason).toContain("&gt;");
+      expect(reason).toContain("払戻の値");
+      expect(reason).toContain("外してよい");
+    });
+  }
+});
