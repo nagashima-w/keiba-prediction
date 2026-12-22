@@ -13,6 +13,7 @@ import {
   parseModelResponse,
   type ModelColumn,
 } from "../src/model-result";
+import { hangUntilAbort, HUNG, newAbortProbe, settleOrHung } from "./force-gc";
 
 /**
  * Issue #796: 別の Worker が計算した確率の読み取り(`GET /v1/races/{race_id}`)の検証と、確率 × 5 分前の単勝の掛け算。
@@ -153,11 +154,14 @@ describe("attachModel", () => {
 
 describe("loadModelColumn", () => {
   function fetcherOf(handler: (req: Request) => Promise<Response> | Response): { fetcher: Fetcher; urls: string[]; signals: boolean[] } {
+    // 作った Request は保持する。参照が切れると GC で回収され、abort が届かなくなる(Issue #882。force-gc.ts)。
+    const requests: Request[] = [];
     const urls: string[] = [];
     const signals: boolean[] = [];
     const fetcher = {
       async fetch(input: RequestInfo | URL, init?: RequestInit) {
         const req = new Request(input as string, init);
+        requests.push(req);
         urls.push(`${req.method} ${new URL(req.url).pathname}`);
         signals.push(init?.signal !== undefined && init.signal !== null);
         return handler(req);
@@ -207,8 +211,13 @@ describe("loadModelColumn", () => {
   });
 
   it("時間切れは unavailable(既定は 2 秒)", async () => {
-    const { fetcher } = fetcherOf((req) => new Promise<Response>((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason))));
-    const col = await loadModelColumn({ model: fetcher, readWinOdds: winOdds, timeoutMs: 20 }, RACE, () => undefined);
+    // 強制 GC を挟んでも abort が届くこと(Issue #882)。
+    const probe = newAbortProbe();
+    const { fetcher } = fetcherOf(hangUntilAbort(probe));
+    const col = await settleOrHung(loadModelColumn({ model: fetcher, readWinOdds: winOdds, timeoutMs: 200 }, RACE, () => undefined));
+    expect(probe.gcRanBeforeAbort).toBe(true);
+    expect(col).not.toBe(HUNG);
+    if (col === HUNG) return;
     expect(col!.status).toBe("none");
     expect(MODEL_READ_TIMEOUT_MS).toBe(2000);
   });

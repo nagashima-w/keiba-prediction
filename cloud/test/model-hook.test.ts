@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createModelHook, MODEL_HOOK_TIMEOUT_MS } from "../src/model-hook";
+import { hangUntilAbort, HUNG, newAbortProbe, settleOrHung } from "./force-gc";
 
 /**
  * Issue #796: 別の Worker(service binding `MODEL`)への「計算を頼む口」。応答は見ない。失敗・例外・時間切れ・非 2xx は警告 1 行にして握る(投げない)。
@@ -14,10 +15,13 @@ interface Call {
 }
 
 function fakeFetcher(handler: (req: Request) => Promise<Response> | Response): { fetcher: Fetcher; calls: Call[] } {
+  // 作った Request は保持する。参照が切れると GC で回収され、abort が届かなくなる(Issue #882。force-gc.ts)。
+  const requests: Request[] = [];
   const calls: Call[] = [];
   const fetcher = {
     async fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
       const req = new Request(input as string, init);
+      requests.push(req);
       calls.push({ url: req.url, method: req.method, body: await req.clone().text(), hasSignal: init?.signal !== undefined && init.signal !== null });
       return handler(req);
     },
@@ -78,11 +82,13 @@ describe("createModelHook", () => {
 
   it("時間切れ(AbortSignal)でも投げず、警告 1 行", async () => {
     const warns: string[] = [];
-    const { fetcher } = fakeFetcher(
-      (req) => new Promise<Response>((_, reject) => req.signal.addEventListener("abort", () => reject(req.signal.reason))),
-    );
-    const hook = createModelHook(fetcher, (m) => warns.push(m), 20)!;
-    await hook.card("202603020211");
+    // 強制 GC を挟んでも abort が届くこと(Issue #882)。
+    const probe = newAbortProbe();
+    const { fetcher } = fakeFetcher(hangUntilAbort(probe));
+    const hook = createModelHook(fetcher, (m) => warns.push(m), 200)!;
+    const result = await settleOrHung(hook.card("202603020211"));
+    expect(probe.gcRanBeforeAbort).toBe(true);
+    expect(result).not.toBe(HUNG);
     expect(warns).toHaveLength(1);
   });
 
