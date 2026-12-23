@@ -44,7 +44,8 @@
     "vite": "Issue #778: 直接の依存ではなく、pnpm.overrides の `vite` の理由。vitest が引く vite(推移的)に GHSA-p4f5-76q4-ffq7(Critical。直った版は 8.3.7)があり、lockfile の更新だけでは vite が 8.3.3 から動かなかったため、下限を 8.3.7 にした(vitest の vite の範囲は ^8.0.0 まで許す)。vitest が 8.3.7 以上を要求するようになったら外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。",
     "ws": "Issue #849: 直接の依存ではなく、pnpm.overrides の `ws` の理由。wrangler → miniflare が引く ws(推移的)に GHSA-37g9-w4hg-h9qr(影響は >=8.0.0 <8.23.0、直った版は 8.23.0)があり、lock は 8.21.0 だった。メジャーを跨がないよう 8 系の中で下限を 8.23.0 にした(`>=8.23.0 <9`)。miniflare はローカルの検証とスモークテストの道具で、本番の Worker の束には入らない。miniflare が 8.23.0 以上を要求するようになったら外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定する。",
     "css-what": "Issue #862: 直接の依存ではなく、pnpm.overrides の `css-what` の理由。cheerio 1.2.0 → cheerio-select → css-select 5.2.2 が引く css-what(css-select 5 の指定は ^6)に、GHSA-2xp8-p559-r942(深い入れ子のセレクタの構文解析でスタックが溢れる)・GHSA-9j36-46c5-8qff(深い入れ子の構文木を文字列に戻すときにスタックが溢れる)・GHSA-4x64-245j-54h4(区切りの文字をそのまま出力し直す)があり、lock は 6.2.2 だった。直った版は 8.1.0 から(6 系・7 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。css-what 8 は ESM だけだが、css-select 5 が使う parse・isTraversal・SelectorType・AttributeAction は残っている(パーサのテストとクライアントのバンドルで確かめた)。メジャーを跨いで 9 以降を巻き込まないよう `>=8.1.0 <9`。うちのパーサが css-what に渡すセレクタは、コードに書いた固定の文字列だけ。cheerio か css-select が、css-what 8 以上を要求する版を出したら外してよい(外したあとに `pnpm audit` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定する。",
-    "parse5": "Issue #892: 直接の依存ではなく、pnpm.overrides の `parse5`・`parse5-htmlparser2-tree-adapter`・`parse5-parser-stream` の理由。cheerio 1.2.0 が引く parse5(指定は ^7.3.0。lock は 7.3.0)に GHSA-wp8c-jm64-5g84(下位サロゲートが 2 つ続く入力の構文解析が RangeError を投げる)があり、直った版は 8.1.1 から(7 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。parse5 に渡るのは cheerio で読む netkeiba・JRA の HTML。メジャーを跨いで 9 以降を巻き込まないよう `>=8.1.1 <9`。parse5-parser-stream も parse5 8 を指定する版(8.1.1 以上)にそろえる。parse5-htmlparser2-tree-adapter は 8.0.0 に固定する(8.0.1 以降は domhandler ^6 を要求し、cheerio が使う domhandler 5 と食い違う)。出力の差: parse5 8 は属性値の中の `<` `>` をエスケープして直列化するため、fixtures の NAR の結果の 2 ファイルで `$.html()` の属性値の `>` が `&gt;` に変わる。本文のテキストは同じで、払戻の値には影響しない(直列化を使うのは packages/core の parse-race-result.ts で、払戻は <br> で分けたあと text() を読み、もう 1 か所は警告に添える生の HTML)。cheerio が parse5 ^8.1.1 以上を要求する版を出したら 3 つとも外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定し、cloud/test/parse5-surrogate.test.ts が再現の入力を固定する。"
+    "parse5": "Issue #892: 直接の依存ではなく、pnpm.overrides の `parse5`・`parse5-htmlparser2-tree-adapter`・`parse5-parser-stream` の理由。cheerio 1.2.0 が引く parse5(指定は ^7.3.0。lock は 7.3.0)に GHSA-wp8c-jm64-5g84(下位サロゲートが 2 つ続く入力の構文解析が RangeError を投げる)があり、直った版は 8.1.1 から(7 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。parse5 に渡るのは cheerio で読む netkeiba・JRA の HTML。メジャーを跨いで 9 以降を巻き込まないよう `>=8.1.1 <9`。parse5-parser-stream も parse5 8 を指定する版(8.1.1 以上)にそろえる。parse5-htmlparser2-tree-adapter は 8.0.0 に固定する(8.0.1 以降は domhandler ^6 を要求し、cheerio が使う domhandler 5 と食い違う)。出力の差: parse5 8 は属性値の中の `<` `>` をエスケープして直列化するため、fixtures の NAR の結果の 2 ファイルで `$.html()` の属性値の `>` が `&gt;` に変わる。本文のテキストは同じで、払戻の値には影響しない(直列化を使うのは packages/core の parse-race-result.ts で、払戻は <br> で分けたあと text() を読み、もう 1 か所は警告に添える生の HTML)。cheerio が parse5 ^8.1.1 以上を要求する版を出したら 3 つとも外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定を固定し、cloud/test/parse5-surrogate.test.ts が再現の入力を固定する。",
+    "domutils": "Issue #898: 直接の依存ではなく、pnpm.overrides の `domutils` と pnpm.patchedDependencies の理由。cheerio 1.2.0(cheerio-select・css-select 5・htmlparser2 10 を含む)が引く domutils(指定は ^3。lock は 3.2.2)に、GHSA-42h4-gpjh-8xhf・GHSA-67qx-9g9r-35qr(high)と GHSA-qx47-vpjg-465w・GHSA-f3vc-4w2g-4762・GHSA-5pwf-qwq7-cwxj・GHSA-pvqx-4ghw-x6gp(moderate)がある(深い・幅の広い文書で CPU を使い切る、スタックが溢れるなど)。直った版は 4.1.0 から(3 系に修正版は無く、cheerio の最新 1.2.0 でも直らない)。4.x は `isTag`・`isCDATA`・`isText`・`isComment`・`isDocument`・`hasChildren` の export を削ったため、版を上げるだけだと cheerio のセレクタが `adapter.isTag is not a function` で全部動かなくなる。patches/domutils@4.1.2.patch が、この 6 つを domhandler から再び export する(削られたもう 1 つの findOneChild は、cheerio・cheerio-select・css-select・htmlparser2 に使う箇所が無いので戻さない)。パッチは版に固定なので、overrides は 4.1.2 の完全一致にする(版を上げるときはパッチを作り直す)。cheerio が domutils 4.1 以上を使う版を出したら、overrides・patchedDependencies・patches/ を外してよい(外したあとに `pnpm audit --ignore-workspace` で確かめる)。scripts/test/cloud-config-guard.test.ts が指定とパッチを固定し、cloud/test/domutils-deep-nesting.test.ts が再現の入力とセレクタの動きを固定する。"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -54,12 +55,16 @@
     "overrides": {
       "cheerio>undici": "^7.30.1",
       "css-what": ">=8.1.0 <9",
+      "domutils": "4.1.2",
       "miniflare>undici": "^7.30.1",
       "parse5": ">=8.1.1 <9",
       "parse5-htmlparser2-tree-adapter": "8.0.0",
       "parse5-parser-stream": ">=8.1.1 <9",
       "vite": ">=8.3.7",
       "ws": ">=8.23.0 <9"
+    },
+    "patchedDependencies": {
+      "domutils@4.1.2": "patches/domutils@4.1.2.patch"
     }
   }
 }

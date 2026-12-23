@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -1324,6 +1325,18 @@ const AUD_LIKE_RE = /\b[0-9a-f]{64}\b/gi;
 
 describe("公開リポジトリへの値の混入(実在のメール・チーム名・AUD を cloud/ 配下の全ファイルとワークフローに書かない)", () => {
   const targets = scanTargets();
+  /**
+   * Issue #898: pnpm のパッチの指定(`domutils@4.1.2` と、そのパッチのファイル名)は、メールの形に一致する。
+   * cloud/package.json の、この 2 つの完全一致だけを除く。
+   */
+  const PATCH_SPECS = new Set(["cloud/package.json: domutils@4.1.2", "cloud/package.json: domutils@4.1.2.patch"]);
+  /**
+   * Issue #898: pnpm は lockfile にパッチの sha256(64 桁の 16 進)を書く。cloud/pnpm-lock.yaml の中の、
+   * cloud/patches のファイルから計算した値だけを除く(ほかの 64 桁は、lockfile の中でも引き続き赤になる)。
+   */
+  const patchHash = createHash("sha256")
+    .update(readTextLf("cloud", "patches", "domutils@4.1.2.patch"))
+    .digest("hex");
   /** pnpm-lock.yaml は生成物で `名前@版数` がメールの形に見えるため、メールの検査からだけ除く。 */
   const emailTargets = targets.filter((t) => t !== "cloud/pnpm-lock.yaml");
 
@@ -1364,7 +1377,7 @@ describe("公開リポジトリへの値の混入(実在のメール・チーム
     expect(found.length).toBeGreaterThan(0);
     expect("someone@gmail.com".match(EMAIL_RE)).not.toBeNull();
     // 許可するドメイン: example.com と、部分一致の拒否テストが使う文書用のダミー2つ(example.com.evil / example.co)だけ
-    const bad = found.filter((f) => !/@example\.(com|com\.evil|co)$/i.test(f));
+    const bad = found.filter((f) => !/@example\.(com|com\.evil|co)$/i.test(f) && !PATCH_SPECS.has(f));
     expect(bad).toEqual([]);
   });
 
@@ -1386,6 +1399,7 @@ describe("公開リポジトリへの値の混入(実在のメール・チーム
     const bad: string[] = [];
     for (const rel of targets) {
       for (const m of readTextLf(...rel.split("/")).matchAll(AUD_LIKE_RE)) {
+        if (rel === "cloud/pnpm-lock.yaml" && m[0] === patchHash) continue;
         bad.push(`${rel}: ${m[0].slice(0, 8)}…`);
       }
     }
@@ -3140,6 +3154,63 @@ describe("間接依存の css-what の overrides(Issue #862。ルートと cloud
       expect(reason).toContain("外してよい");
     });
   }
+});
+
+describe("間接依存の domutils の overrides とパッチ(Issue #898。ルートと cloud の両方)", () => {
+  type Pkg = {
+    pnpm?: { overrides?: Record<string, string>; patchedDependencies?: Record<string, string> };
+    [key: string]: unknown;
+  };
+  const VERSION = "4.1.2";
+  const PATCH_PATH = `patches/domutils@${VERSION}.patch`;
+  const EXPORT_LINE = '+export { isTag, isCDATA, isText, isComment, isDocument, hasChildren } from "domhandler";';
+  const targets = [
+    { name: "ルート", dir: [] as string[], reasons: "//pnpm" },
+    { name: "cloud", dir: ["cloud"], reasons: "//deps" },
+  ];
+
+  for (const t of targets) {
+    const pkg = JSON.parse(readTextLf(...t.dir, "package.json")) as Pkg;
+    const lock = readTextLf(...t.dir, "pnpm-lock.yaml");
+
+    it(`${t.name}: pnpm.overrides が domutils を ${VERSION} の完全一致にする(版がずれるとパッチが当たらない)`, () => {
+      expect(pkg.pnpm?.overrides?.["domutils"]).toBe(VERSION);
+    });
+
+    it(`${t.name}: pnpm.patchedDependencies が domutils@${VERSION} のパッチを指し、lockfile にも記録される`, () => {
+      expect(pkg.pnpm?.patchedDependencies?.[`domutils@${VERSION}`]).toBe(PATCH_PATH);
+      const section = /^patchedDependencies:\n((?:(?: {2}.*)?\n)+?)(?=\S)/m.exec(lock)?.[1] ?? "";
+      expect(section).toContain(`domutils@${VERSION}:`);
+      expect(section).toContain(PATCH_PATH);
+    });
+
+    it(`${t.name}: lockfile の domutils は ${VERSION} の 1 版だけ`, () => {
+      // `packages:` と `snapshots:` の両方の行を拾う(snapshots の行にはパッチのハッシュの添え字が付く)。
+      const versions = [...lock.matchAll(/^ {2}domutils@(\d+\.\d+\.\d+)(?:\(.*\))?:$/gm)].map((m) => m[1]);
+      expect(versions.length, "domutils が lock にある(空振りでない)").toBeGreaterThan(0);
+      expect([...new Set(versions)]).toEqual([VERSION]);
+    });
+
+    it(`${t.name}: パッチが index.js と index.d.ts の両方に、6 つの export を domhandler から戻す`, () => {
+      const patch = readTextLf(...t.dir, "patches", `domutils@${VERSION}.patch`);
+      expect(patch).toContain("diff --git a/dist/index.js b/dist/index.js");
+      expect(patch).toContain("diff --git a/dist/index.d.ts b/dist/index.d.ts");
+      expect(patch.split("\n").filter((l) => l === EXPORT_LINE)).toHaveLength(2);
+    });
+
+    it(`${t.name}: 理由が ${t.reasons}.domutils にあり、外してよい条件を書いている`, () => {
+      const reason = (pkg[t.reasons] as Record<string, string>)["domutils"];
+      expect(reason).toBeTruthy();
+      expect(reason).toContain("#898");
+      expect(reason).toContain("GHSA-42h4-gpjh-8xhf");
+      expect(reason).toContain("外してよい");
+    });
+  }
+
+  it("ルートと cloud のパッチは同じ内容", () => {
+    const name = `domutils@${VERSION}.patch`;
+    expect(readTextLf("cloud", "patches", name)).toBe(readTextLf("patches", name));
+  });
 });
 
 describe("Issue #815: JRA への取得の中継(JraFetchProxy)は、開催日の DO の馬場・オッズ・拠点の確認だけが通り、許可リストは JRA とトレースだけで、var で戻せる", () => {
