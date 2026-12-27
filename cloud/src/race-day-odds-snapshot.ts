@@ -25,7 +25,7 @@ export const ODDS_SNAPSHOT_EARLY_LEAD_MS = 10 * 60_000;
 export const ODDS_SNAPSHOT_FINAL_LEAD_MS = 2 * 60_000;
 /**
  * 時点。D1 の `lead_min`。**正の値は発走の何分前か(10・5・2。2 は #824。単勝・複勝の頁 1 本だけで、組合せは取らない)。負の値(#787)は発走からの分数ではなく、時点の種類の符号**:
- * `-1` = 前日の夜(前日 21:00 JST 以降の最初の起床。単勝・複勝だけ)/ `-2` = 当日の朝(09:30 JST 以降。単勝・複勝だけ)。
+ * `-1` = 前日の夜(前日 21:00 JST 以降の最初の起床。単勝・複勝だけ)/ `-2` = 当日の朝(09:30 JST と発走の 15 分前の早いほう以降。単勝・複勝だけ。#903)。
  * 実際に取った時刻は `taken_at_ms`、発走までの残りは `start_ms - taken_at_ms`。
  */
 export type OddsSnapshotLeadMin = 10 | 5 | 2 | -1 | -2;
@@ -37,19 +37,25 @@ export const ODDS_SNAPSHOT_LEAD_MINS: readonly OddsSnapshotLeadMin[] = [10, 5, 2
 /** 前日の夜の行を取り始める時刻(前日の JST)と、最後の時刻(開催日の JST)の時。 */
 export const ODDS_SNAPSHOT_EVENING_DUE_HOUR_JST = 21;
 export const ODDS_SNAPSHOT_EVENING_LAST_HOUR_JST = 5;
-/** 当日の朝の行を取り始める時刻(開催日の 09:30 JST)。 */
+/** 当日の朝の行を取り始める時刻(開催日の 09:30 JST)。発走が早いレースは、{@link ODDS_SNAPSHOT_MORNING_LATEST_LEAD_MS} 前に早める。 */
 export const ODDS_SNAPSHOT_MORNING_DUE_JST = "09:30";
+/**
+ * 当日の朝の行を、遅くとも発走の何ミリ秒前に取り始めるか(#903。15 分)。
+ * 取りに行ける最後の時刻は発走の 10 分前({@link oddsSnapshotSupersedeMs})なので、それより前にして、再試行の余地を 5 分残す。
+ * 09:30 固定だと、発走が 09:40 以前のレースは起きた時点で最後の時刻を過ぎ、必ず `too-late` になった。
+ */
+export const ODDS_SNAPSHOT_MORNING_LATEST_LEAD_MS = 15 * 60_000;
 export const oddsSnapshotLeadMs = (leadMin: 10 | 5 | 2): number =>
   leadMin === 10 ? ODDS_SNAPSHOT_EARLY_LEAD_MS : leadMin === 2 ? ODDS_SNAPSHOT_FINAL_LEAD_MS : ODDS_SNAPSHOT_LEAD_MS;
 /** 開催日(YYYYMMDD)の JST の時刻(HH:MM)のエポックミリ秒。 */
 const jstMs = (kaisaiDate: string, hhmm: string): number => Date.parse(`${kaisaiDate.slice(0, 4)}-${kaisaiDate.slice(4, 6)}-${kaisaiDate.slice(6, 8)}T${hhmm}:00+09:00`);
 const DAY_MS = 86_400_000;
-/** 取る予定の時刻(`due_ms`)。10・5・2 は発走から逆算、-1 は前日 21:00 JST、-2 は開催日 09:30 JST。 */
+/** 取る予定の時刻(`due_ms`)。10・5・2 は発走から逆算、-1 は前日 21:00 JST、-2 は開催日 09:30 JST と発走の 15 分前の早いほう(#903)。 */
 export const oddsSnapshotDueMs = (leadMin: OddsSnapshotLeadMin, startMs: number, kaisaiDate: string): number =>
   leadMin === ODDS_SNAPSHOT_EVENING
     ? jstMs(kaisaiDate, `${String(ODDS_SNAPSHOT_EVENING_DUE_HOUR_JST).padStart(2, "0")}:00`) - DAY_MS
     : leadMin === ODDS_SNAPSHOT_MORNING
-      ? jstMs(kaisaiDate, ODDS_SNAPSHOT_MORNING_DUE_JST)
+      ? Math.min(jstMs(kaisaiDate, ODDS_SNAPSHOT_MORNING_DUE_JST), startMs - ODDS_SNAPSHOT_MORNING_LATEST_LEAD_MS)
       : startMs - oddsSnapshotLeadMs(leadMin);
 /**
  * その時点の取得が意味を持つ最後の時刻(これ以降に起きたら取りに行かない)。**5 分前と 2 分前(#824)は発走、10 分前は 5 分前の時刻**(5 分前を優先する)、
