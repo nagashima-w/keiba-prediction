@@ -66,7 +66,7 @@ describe("時点(10 分前・5 分前)", () => {
     expect(oddsSnapshotSupersedeMs(START, 5, "20261115")).toBe(START);
     expect(oddsSnapshotSupersedeMs(START, 10, "20261115")).toBe(DUE5);
   });
-  it("#787: 前日の夜(-1)は前日 21:00 JST から、最後の時刻は開催日の 05:00 JST。当日の朝(-2)は 09:30 JST から、最後の時刻は発走の 10 分前", () => {
+  it("#787: 前日の夜(-1)は前日 21:00 JST から、最後の時刻は開催日の 05:00 JST。当日の朝(-2)は 09:30 JST(発走が遅いレース)から、最後の時刻は発走の 10 分前", () => {
     expect(oddsSnapshotDueMs(-1, START, "20261115")).toBe(Date.parse("2026-11-14T21:00:00+09:00"));
     expect(oddsSnapshotDueMs(-2, START, "20261115")).toBe(Date.parse("2026-11-15T09:30:00+09:00"));
     expect(oddsSnapshotDueMs(10, START, "20261115")).toBe(DUE10);
@@ -74,6 +74,27 @@ describe("時点(10 分前・5 分前)", () => {
     expect(oddsSnapshotSupersedeMs(START, -1, "20261115")).toBe(Date.parse("2026-11-15T05:00:00+09:00"));
     expect(oddsSnapshotSupersedeMs(START, -2, "20261115")).toBe(DUE10);
     expect(oddsSnapshotDueMs(-1, START, "20261101")).toBe(Date.parse("2026-10-31T21:00:00+09:00")); // 月をまたぐ
+  });
+});
+
+describe("#903: 当日の朝(-2)の取る時刻は「開催日の 09:30 JST」と「発走の 15 分前」の早いほう", () => {
+  const at = (hhmm: string): number => Date.parse(`2026-11-15T${hhmm}:00+09:00`);
+  it.each([
+    ["09:30", "09:15"],
+    ["09:35", "09:20"],
+    ["09:40", "09:25"],
+    ["09:45", "09:30"], // 境目: 15 分前がちょうど 09:30
+    ["09:50", "09:30"],
+    ["15:00", "09:30"],
+  ])("発走 %s のレースの due は %s", (start, due) => {
+    expect(oddsSnapshotDueMs(-2, at(start), "20261115")).toBe(at(due));
+  });
+  it("どの発走時刻(09:00〜17:00 の 1 分刻み)でも、due は最後の時刻(発走の 10 分前)より前", () => {
+    const starts = Array.from({ length: 8 * 60 + 1 }, (_, i) => at("09:00") + i * 60_000);
+    expect(starts).toHaveLength(481);
+    for (const start of starts) {
+      expect(oddsSnapshotDueMs(-2, start, "20261115"), new Date(start).toISOString()).toBeLessThan(oddsSnapshotSupersedeMs(start, -2, "20261115"));
+    }
   });
 });
 
