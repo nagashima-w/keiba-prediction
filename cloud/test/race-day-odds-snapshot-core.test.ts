@@ -228,7 +228,7 @@ describe("計画の確定が予定を積む", () => {
     expect(new Set(rows.map((r) => r.race_id))).toEqual(new Set(["202606040901", "202606040902"]));
   });
   it("次のアラームの候補に、記録の予定の時刻(最も早い pending の行)が入る(core のアラームの配線。#756)", async () => {
-    const h = harness([central(1, "09:25"), central(2, "11:35")]); // 1 レース目の 10 分前(9:15)が、他の候補(9:20 ごろ)より早い
+    const h = harness([central(1, "09:25"), central(2, "11:35")]); // 1 レース目の当日の朝(9:10。#903)と 10 分前(9:15)が、他の候補(9:20 ごろ)より早い
     await planThrough(h);
     // 時計を進めずに、いま動ける仕事(アラームが now 以前)を片付ける。以降の候補は未来だけになる
     for (let i = 0; i < 20 && h.alarm.at !== null && h.alarm.at <= h.clock.now; i += 1) {
@@ -323,6 +323,17 @@ describe("#787: 前日の夜(-1)・当日の朝(-2)の記録", () => {
     expect(await step(h)).toEqual(["202606040901", 5, "ok"]);
     expect(await step(h)).toEqual(["202606040901", 10, "failed"]);
     expect(await step(h)).toEqual(["202606040902", -2, "ok"]);
+  });
+  it("#903: 発走 09:35 のレースは、当日の朝(-2)の due が 09:20 になり、その時刻に起きると ok で記録される(skipped にならない)", async () => {
+    const h = harness([central(1, "09:35")], { now: jst("21:10") - 86_400_000 });
+    await planThrough(h);
+    expect(snapRows(h).find((r) => r.lead_min === -2)!.due_ms).toBe(jst("09:20"));
+    expect(await step(h)).toEqual(["202606040901", -1, "ok"]);
+    expect(h.alarm.at, "前提: アラームは張り直されている").not.toBeNull();
+    expect(h.alarm.at!).toBeLessThanOrEqual(jst("09:20"));
+    h.clock.now = jst("09:20");
+    expect(await step(h)).toEqual(["202606040901", -2, "ok"]);
+    expect(h.saved.filter((p) => p.leadMin === -2)).toMatchObject([{ status: "ok", dueMs: jst("09:20"), takenAtMs: jst("09:20"), reason: null }]);
   });
   it("当日の朝(-2)の時刻に 1R の 10 分前を過ぎていれば、-2 は too-late(skipped)で、JRA に出ない", async () => {
     const h = harness([central(1, "09:38")], { now: jst("21:10") - 86_400_000 });
