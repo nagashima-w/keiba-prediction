@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "//undici": "Issue #305: 範囲を ^7.19.0 → ^7.29.1 に上げた(7.29.1 未満に high を含む脆弱性が複数ある。`pnpm audit`)。その後 Dependabot(#322)で ^8.11.2 に上がった(Electron を削除して、^7 に留める理由が無くなった。engines は Node22+)。cloud の Worker には入らない(cloud/wrangler.toml の [alias] で src/undici-stub.ts に置換される)。",
