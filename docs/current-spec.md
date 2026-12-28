@@ -1511,7 +1511,7 @@ HTTP 400 になるため(#160)、DO の中の TCP ソケット(`cloudflare:socke
 - **まだ確かめていないこと**: 本番の `meta.size_after` の意味(読めなければ `db-size-unknown` で最初の保存で止まり、Discord に出る)/ 本番の gate・netkeiba での 5 秒間隔の取得が止められずに続くか(#532 では 1 晩に 1,000 件取った翌日に 5 件で HTTP 400 になった前例がある。件数の制限の可能性)/ 上の無料枠の見積もり。
 
 ### 地方の交流重賞(Jpn)の過去の結果の取得(#635。**版数は 1.44.0 のまま**〈凍結〉)
-地方の交流重賞(Jpn1・Jpn2・Jpn3 と、国際 G1〜G3)の過去の結果を、2021-01 から今月まで、中央と同じ R2 の目録(`race_archive`。`kind = 'nar'`)に取る。地方の交流重賞以外のレースは対象外。国際 G1〜G3 を対象に足したのは #907 で、それより前に取り終えた開催日は取り直さない。
+地方の交流重賞(Jpn1・Jpn2・Jpn3 と、国際 G1〜G3)の過去の結果を、2021-01 から今月まで、中央と同じ R2 の目録(`race_archive`。`kind = 'nar'`)に取る。地方の交流重賞以外のレースは対象外。国際 G1〜G3(表記は "GI" などの英字の I と "G1" などの数字の両方を受ける)を対象に足したのは #907 で、それより前に取り終えた開催日は取り直さない。
 
 - **担当は `RaceArchiveNarFetchDO`**(`RaceArchiveFetchDO` の子クラス。binding `RACE_ARCHIVE_FETCH_NAR`・migration v16・単一インスタンス `nar`)。別のクラス・別の SQLite・別のアラームなので、中央の取得の表・状態・停止とは混ざらない。純ロジックは中央と同じ `RaceArchiveFetchCore` を `kind: "nar"` で動かす(`cloud/src/race-archive-fetch-core.ts`)。
 - **取り方**: `nar.netkeiba.com` から、カレンダー(月ごと。新しい月から)→ 開催日の一覧(新しい日から)→ **一覧のうち Jpn のレースの結果ページ**の順に取る。一覧の Jpn の判定は `parseJpnListRaceIds`(`packages/core/src/scraper/history-pages.ts`。`parseRaceList` → `filterJpnOnlyEntries`。ローマ数字の表記も受ける)で、Jpn と国際 G(#907)の race_id だけを `ra_race` に入れる(1 日 40 件前後のうち数件)。Jpn が 0 件の日は、結果を取らずに完了にする。地方のカレンダーに Jpn の印は無い。

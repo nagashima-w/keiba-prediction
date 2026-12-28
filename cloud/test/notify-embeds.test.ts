@@ -796,8 +796,8 @@ describe("buildSummaryEmbed(AC-D3・AC-D5: 事前分析のまとめ)", () => {
       expect(out.fields![3]!.value).toBe("船橋 6R 船橋6 16:00 事前分析OK");
     });
 
-    it("地方の国際 G1(Issue #907): grade が「G1」の地方の行は「地方 交流重賞」に入り、件数は交流重賞に数える。重賞は普通のレースの側のまま", () => {
-      const rows = [funabashi(11, { grade: "G1", raceName: "国際G一" }), funabashi(12, { grade: "重賞", raceName: "地方重賞" })];
+    it("地方の国際 G1(Issue #907): grade が「GI」の地方の行は「地方 交流重賞」に入り、件数は交流重賞に数える。重賞は普通のレースの側のまま", () => {
+      const rows = [funabashi(11, { grade: "GI", raceName: "国際G一" }), funabashi(12, { grade: "重賞", raceName: "地方重賞" })];
       const out = buildSummaryEmbed({ kaisaiDate: "20261229", progress: progress({ rows, venues: [centralVenueEmpty, venue({ venue: "nar", listed: 12, targeted: 1 })] }) });
       expect(out.description!.split("\n")[0]).toBe("対象 2 件(中央 0・地方 2〈うち交流重賞 1〉)");
       expect(out.fields!.map((f) => f.name)).toEqual(["中央", "地方 交流重賞", "地方(事前分析済み)"]);
@@ -806,7 +806,7 @@ describe("buildSummaryEmbed(AC-D3・AC-D5: 事前分析のまとめ)", () => {
     });
 
     it("地方の国際 G1 の行が 1 件だけでも「地方 交流重賞」にそのレースが載り、「交流重賞はありません」は出ない(Issue #907。東京大賞典)", () => {
-      const rows = [funabashi(11, { grade: "G1", raceName: "東京大賞典" })];
+      const rows = [funabashi(11, { grade: "GI", raceName: "東京大賞典" })];
       const out = buildSummaryEmbed({ kaisaiDate: "20261229", progress: progress({ rows, venues: [centralVenueEmpty, venue({ venue: "nar", listed: 12, targeted: 1 })] }) });
       expect(out.fields!.map((f) => f.name)).toEqual(["中央", "地方 交流重賞"]);
       expect(out.fields![1]!.value).toBe("船橋 11R 東京大賞典 21:00 事前分析OK");

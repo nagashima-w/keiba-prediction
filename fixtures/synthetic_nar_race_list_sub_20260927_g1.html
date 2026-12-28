@@ -1,9 +1,9 @@
 <!-- 【合成フィクスチャ】実在の netkeiba の HTML ではない(Issue #907)。
      元: fixtures/nar_race_list_sub_20260927.html(実測)。違いは、水沢 10R(race_id=202636092710)のレース名の直後に、
-     grade の span(`G1`)を1つ足した点だけ。地方の国際 G1 の一覧の表記が "G1" になるのはユーザーの確認によるもので、
-     class(Icon_GradeType19)を含む実物の HTML は取れていない(パーサは内テキストだけを見る)。
-     用途: 地方の国際 G1 が交流重賞として拾われることの確認(2026-12-29 の大井の国際 G1 が漏れた)。
-     この日に実際に G1 があったわけではない。 -->
+     grade の span(`GI`。英字の大文字の I)を1つ足した点だけ。表記の根拠は、本番の D1 の race_entry_races にある
+     出馬表の grade(2026-12-29 大井の東京大賞典が "GI")。一覧の実物の表記は未確認。
+     class(Icon_GradeType19)は実測の Jpn1 の写し(パーサは内テキストだけを見る)。
+     用途: 地方の国際 G1 が交流重賞として拾われることの確認。この日に実際に G1 があったわけではない。 -->
 <meta charset="UTF-8">
 <!-- block=race_list_sub (d) -->
 <div class="RaceList_Body RaceList_Top">
@@ -333,7 +333,7 @@ style="vertical-align: -2px;" class="FavHorse_Icon"/>
 <div class="RaceList_ItemContent">
 <div class="RaceList_ItemTitle">
 <span class="ItemTitle">花巻から至高の音を...(C1)</span>
-<span class="Icon_Grade_None_Text Icon_GradeType Icon_GradeType19 Icon_GradePos01">G1</span>
+<span class="Icon_Grade_None_Text Icon_GradeType Icon_GradeType19 Icon_GradePos01">GI</span>
 
 </div>
 <div class="RaceData">

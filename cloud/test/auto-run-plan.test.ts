@@ -109,17 +109,19 @@ describe("selectAutoRunTargets(中央は全件・地方は Jpn1〜3 と国際 G1
       ["202642062413", "GⅢ", true],
       ["202642062414", "G4", false],
       ["202642062415", "G１", false],
+      ["202642062416", "GI", true], // 本番の出馬表の表記(英字の I)
+      ["202642062417", "GIV", false],
     ];
     const narEntries = narGrades.map(([id, grade]) => withGrade(id, grade));
     const targets = selectAutoRunTargets({ central: centralEntries, nar: narEntries });
     expect(targets.filter((t) => t.venue === "central")).toHaveLength(3);
     expect(targets.filter((t) => t.venue === "nar").map((t) => t.entry.raceId)).toEqual(narGrades.filter(([, , expected]) => expected).map(([id]) => id));
-    expect(targets).toHaveLength(3 + 7);
+    expect(targets).toHaveLength(3 + 8);
   });
 
-  it("地方の国際 G1(合成: 水沢 10R の表記を G1 にしたもの)は、地方からその1件だけが対象(Issue #907)", () => {
+  it("地方の国際 G1(合成: 水沢 10R の表記を GI にしたもの)は、地方からその1件だけが対象(Issue #907)", () => {
     const targets = selectAutoRunTargets({ central: [], nar: parseRaceList(fixture("synthetic_nar_race_list_sub_20260927_g1.html")) });
-    expect(targets.map((t) => [t.entry.raceId, t.entry.grade, t.venue])).toEqual([["202636092710", "G1", "nar"]]);
+    expect(targets.map((t) => [t.entry.raceId, t.entry.grade, t.venue])).toEqual([["202636092710", "GI", "nar"]]);
   });
 
   it("入力の entry をそのまま運ぶ(発走時刻 startTime・レース名・会場名を落とさない)。入力は書き換えない", () => {
