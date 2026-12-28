@@ -12,7 +12,7 @@ import { parseRaceList } from "../../src/scraper/parse-race-list.js";
 import type { RaceListEntry } from "../../src/scraper/types.js";
 import { loadFixture } from "../support/fixtures.js";
 
-describe("isJpnGrade(交流重賞Jpn1/2/3判定)", () => {
+describe("isJpnGrade(交流重賞〈Jpn1〜3 と地方の国際 G1〜G3〉の判定)", () => {
   const cases: Array<[string | undefined, boolean]> = [
     ["Jpn1", true],
     ["Jpn2", true],
@@ -21,6 +21,38 @@ describe("isJpnGrade(交流重賞Jpn1/2/3判定)", () => {
     ["JpnⅡ", true],
     ["JpnⅢ", true],
     [" Jpn1 ", true],
+    // 地方の国際競走は一覧の格付けが "G1" などになる(Issue #907。2026-12-29 の大井の国際 G1)。
+    ["G1", true],
+    ["G2", true],
+    ["G3", true],
+    ["GⅠ", true],
+    ["GⅡ", true],
+    ["GⅢ", true],
+    ["  G1 ", true],
+    // 本番の出馬表の表記は英字の I の並び(2026-12-29 大井の東京大賞典は "GI")。
+    ["GI", true],
+    ["GII", true],
+    ["GIII", true],
+    ["JpnI", true],
+    ["JpnII", true],
+    ["JpnIII", true],
+    ["  GI ", true],
+    ["GIV", false],
+    ["GIIII", false],
+    ["Gi", false],
+    ["GI1", false],
+    ["G1I", false],
+    ["JpnIV", false],
+    ["G4", false], // 範囲外の数字
+    ["G", false], // 数字なし
+    ["Ｇ1", false], // 全角の G は不受理
+    ["G１", false], // 全角数字は不受理
+    ["G10", false],
+    ["JG1", false], // 障害の格(中央の表記)
+    ["J・G1", false],
+    ["Jpn", false],
+    ["g1", false], // 小文字
+    ["G1G", false],
     ["重賞", false],
     ["OP", false],
     ["L", false],
@@ -42,7 +74,7 @@ describe("isJpnGrade(交流重賞Jpn1/2/3判定)", () => {
   });
 });
 
-describe("filterJpnOnlyEntries(Jpnのみ抽出)", () => {
+describe("filterJpnOnlyEntries(交流重賞のみ抽出)", () => {
   /** grade違いの3件(Jpn1・重賞・undefined)を用意する共通ヘルパ。 */
   function makeEntry(
     raceId: string,
@@ -68,6 +100,18 @@ describe("filterJpnOnlyEntries(Jpnのみ抽出)", () => {
     ];
     const result = filterJpnOnlyEntries(entries);
     expect(result.map((e) => e.raceId)).toEqual(["A", "C"]);
+  });
+
+  it("地方の国際 G1〜G3 の行も残すこと(Issue #907)", () => {
+    const entries = [makeEntry("A", "G1"), makeEntry("B", "重賞"), makeEntry("C", "Jpn2"), makeEntry("D", "G3")];
+    expect(filterJpnOnlyEntries(entries).map((e) => e.raceId)).toEqual(["A", "C", "D"]);
+  });
+
+  it("合成フィクスチャ(地方の水沢 10R を GI にしたもの)を parseRaceList に通すと、その1件だけが残ること", () => {
+    const entries = parseRaceList(loadFixture("synthetic_nar_race_list_sub_20260927_g1.html"));
+    expect(entries).toHaveLength(33);
+    const result = filterJpnOnlyEntries(entries);
+    expect(result.map((e) => [e.raceId, e.grade])).toEqual([["202636092710", "GI"]]);
   });
 
   it("grade=undefinedの行は除外すること", () => {
