@@ -4,7 +4,7 @@
  *
  *  - {@link jstKaisaiDate}: cron の `scheduledTime`(UTC のエポックミリ秒)から、**JST の開催日**(YYYYMMDD)を求める。cron は UTC で動く(21:00 JST = UTC 12:00・23:00 JST = UTC 14:00。Issue #249)ので、
  *    UTC の日付をそのまま使うと、UTC 15:00〜23:59(= JST の翌日 0:00〜8:59)で1日ずれる。`Date.now()` ではなく `scheduledTime` を使うのは、cron の重複配信(at-least-once)でも同じ日になるため。
- *  - {@link selectAutoRunTargets}: 自動実行の対象。**中央は全件、地方は交流重賞(Jpn1/2/3)だけ**(`filterJpnOnlyEntries`。地方の重賞・OP・L は対象外)。
+ *  - {@link selectAutoRunTargets}: 自動実行の対象。**中央は全件、地方は交流重賞(Jpn1〜3 と国際 G1〜G3)だけ**(`filterJpnOnlyEntries`。地方の重賞・OP・L は対象外)。
  *  - {@link planPreRaceDue}: 発走前の分析の期限(発走 − offset 分)と、期限を過ぎていたときの判定(すぐ実行 / スキップ)。
  */
 import { filterJpnOnlyEntries } from "../../packages/core/src/scraper/jpn-grade";
@@ -87,7 +87,7 @@ export interface AutoRunTarget {
 }
 
 /**
- * 自動実行の対象を選ぶ。**中央は全件**(中央の `grade` は G1〜G3 などの重賞だけに付くが〈Issue #250〉、中央は grade で絞らない)、**地方は交流重賞(Jpn1/2/3)だけ**(地方の重賞・OP・L・グレードなしは除く)。
+ * 自動実行の対象を選ぶ。**中央は全件**(中央の `grade` は G1〜G3 などの重賞だけに付くが〈Issue #250〉、中央は grade で絞らない)、**地方は交流重賞(Jpn1〜3 と国際 G1〜G3)だけ**(地方の重賞・OP・L・グレードなしは除く)。
  * 並びは、**中央(入力の順のまま)→ 地方(入力の順のまま)**。入力は書き換えない。
  * どちらの一覧も、取得できなかった側は空配列で渡す(片方の取得失敗の扱いは呼び出し側〈#203〉)。
  * 中央と地方の race_id は場コード(中央 01〜10・地方 30〜64)で分かれるので、同じ開催日の1つの DO に入れても衝突しない。

@@ -750,7 +750,7 @@ export interface SummaryInput {
 
 /**
  * 事前分析のまとめ(AC-D3・AC-D5)。中央は場ごとの field、地方は「地方 交流重賞」と「地方(事前分析済み)」の 2 つの field。一覧の取得に失敗した会場は、description と field に出す。
- * **地方の交流重賞の判定は、自動実行の対象の判定〈`selectAutoRunTargets` の `filterJpnOnlyEntries`〉と同じ関数 `isJpnGrade`**(計画の行の `grade` が Jpn1〜3)。
+ * **地方の交流重賞の判定は、自動実行の対象の判定〈`selectAutoRunTargets` の `filterJpnOnlyEntries`〉と同じ関数 `isJpnGrade`**(計画の行の `grade` が Jpn1〜3 か国際 G1〜G3)。
  * 計画に載る地方は、交流重賞のほかに、事前分析が完了した地方の普通のレース(Issue #566)もある。後者は「地方(事前分析済み)」に出す(行があるときだけ。Issue #568)。
  * 準備の成否は morning タスクの状態(done=事前分析OK・failed=事前分析失敗・それ以外=未完了)。上限超過(cap)のスキップは失敗として数える。
  * 長さの保証は {@link fitEmbed}。
