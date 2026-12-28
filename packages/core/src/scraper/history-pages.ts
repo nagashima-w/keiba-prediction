@@ -74,7 +74,7 @@ export function parseListRaceIds(html: string, kind: HistoryKind): string[] {
 }
 
 /**
- * 地方の一覧から、**交流重賞(Jpn1・Jpn2・Jpn3。ローマ数字の表記も)のレースだけ**の race_id を文書の順に重複なしで返す(Issue #635)。
+ * 地方の一覧から、**交流重賞(Jpn1・Jpn2・Jpn3 と、地方の国際 G1〜G3。ローマ数字の表記も)のレースだけ**の race_id を文書の順に重複なしで返す(Issue #635)。
  * 地方の過去の結果は交流重賞に限って取るので、一覧の 1 日 40 件前後のうち Jpn だけを結果ページの取得の対象にする。
  * Jpn の判定は `parseRaceList` → `filterJpnOnlyEntries`(`isJpnGrade`)に任せ、地方の race_id だけを通す。入れ物が無いページ・Jpn が 0 件のページは空配列。
  */

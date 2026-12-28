@@ -96,6 +96,11 @@ describe("parseJpnListRaceIds(地方の一覧から交流重賞〈Jpn〉の race
     expect(roman).not.toBe(nar);
     expect(parseJpnListRaceIds(roman)).toHaveLength(4);
   });
+  it("地方の国際 G1 の表記(G1)も拾う(Issue #907)", () => {
+    const international = nar.replaceAll(">Jpn1<", ">G1<");
+    expect(international).not.toBe(nar);
+    expect(parseJpnListRaceIds(international)).toEqual(["202130110305", "202146110308", "202146110309", "202146110310"]);
+  });
   it("Jpn の表記を 1 つも含まない一覧(Jpn が 0 件の日)は空配列", () => {
     const none = nar.replaceAll(">Jpn1<", ">重賞<").replaceAll(">Jpn3<", ">重賞<");
     expect(none).not.toBe(nar);

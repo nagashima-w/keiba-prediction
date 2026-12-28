@@ -51,7 +51,7 @@ const NAR_0927 = parseRaceList(fixture("nar_race_list_sub_20260927.html"));
 const NAR_0927_SYNTHETIC = parseRaceList(fixture("synthetic_nar_race_list_sub_20260927_jpn3.html"));
 const NAR_0624 = parseRaceList(fixture("nar_race_list_sub_20260624.html"));
 
-describe("selectAutoRunTargets(中央は全件・地方は Jpn1/2/3 だけ)", () => {
+describe("selectAutoRunTargets(中央は全件・地方は Jpn1〜3 と国際 G1〜G3 だけ)", () => {
   it("前提: フィクスチャの行数(中央 20260927=24・地方 20260927=33・合成=33・地方 20260624=48)", () => {
     expect(CENTRAL_0927).toHaveLength(24);
     expect(NAR_0927).toHaveLength(33);
@@ -89,7 +89,7 @@ describe("selectAutoRunTargets(中央は全件・地方は Jpn1/2/3 だけ)", ()
     expect(targets[0]!.venue).toBe("nar");
   });
 
-  it("中央は grade に関係なく全件(中央の grade が付いている行〈合成〉も除かない)。地方は Jpn1/2/3・ローマ数字のみ、重賞・OP・L・全角数字・未指定は除く", () => {
+  it("中央は grade に関係なく全件(中央の grade が付いている行〈合成〉も除かない)。地方は Jpn1/2/3 と G1〜G3(ローマ数字も)のみ、重賞・OP・L・全角数字・未指定は除く", () => {
     const base = CENTRAL_0927[0]!;
     const withGrade = (raceId: string, grade: string | undefined): RaceListEntry => ({ ...base, raceId: raceId as RaceListEntry["raceId"], ...(grade === undefined ? {} : { grade }) });
     const centralEntries = [withGrade("202606040901", "重賞"), withGrade("202606040902", "OP"), withGrade("202606040903", undefined)];
@@ -105,12 +105,21 @@ describe("selectAutoRunTargets(中央は全件・地方は Jpn1/2/3 だけ)", ()
       ["202642062409", "Jpn１", false], // 全角数字は不受理
       ["202642062410", "Jpn4", false],
       ["202642062411", undefined, false],
+      ["202642062412", "G1", true], // 地方の国際 G1(Issue #907)
+      ["202642062413", "GⅢ", true],
+      ["202642062414", "G4", false],
+      ["202642062415", "G１", false],
     ];
     const narEntries = narGrades.map(([id, grade]) => withGrade(id, grade));
     const targets = selectAutoRunTargets({ central: centralEntries, nar: narEntries });
     expect(targets.filter((t) => t.venue === "central")).toHaveLength(3);
     expect(targets.filter((t) => t.venue === "nar").map((t) => t.entry.raceId)).toEqual(narGrades.filter(([, , expected]) => expected).map(([id]) => id));
-    expect(targets).toHaveLength(3 + 5);
+    expect(targets).toHaveLength(3 + 7);
+  });
+
+  it("地方の国際 G1(合成: 水沢 10R の表記を G1 にしたもの)は、地方からその1件だけが対象(Issue #907)", () => {
+    const targets = selectAutoRunTargets({ central: [], nar: parseRaceList(fixture("synthetic_nar_race_list_sub_20260927_g1.html")) });
+    expect(targets.map((t) => [t.entry.raceId, t.entry.grade, t.venue])).toEqual([["202636092710", "G1", "nar"]]);
   });
 
   it("入力の entry をそのまま運ぶ(発走時刻 startTime・レース名・会場名を落とさない)。入力は書き換えない", () => {
