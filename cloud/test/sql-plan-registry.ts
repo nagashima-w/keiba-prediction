@@ -98,6 +98,8 @@ export const HERE: Record<string, PlanEntry> = {
     "person-stats-repository.ts::SELECT_PERSON_ROWS_PAGE_SQL",
     "person-stats-repository.ts::UPSERT_PERSON_YEAR_SQL",
     "person-stats-repository.ts::savePersonRowsSql",
+    // 中央の分析が読む年度別成績(Issue #729 段階 B)。json_each から person_year の主キー (person_kind, person_id) の引き。読む行数は person-year-stats-store.integration.test.ts が固定する。
+    "person-year-stats-store.ts::SELECT_PERSON_YEARS_SQL",
     // 組み立て関数(サンプルの引数 ids=1,2 で SQL にしたもの)
     "targets-repository.ts::targetsSql.bets",
     "targets-repository.ts::targetsSql.marks",
