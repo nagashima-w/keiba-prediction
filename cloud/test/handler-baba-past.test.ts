@@ -125,14 +125,14 @@ describe("GET /api/baba-past: 進み具合", () => {
     expect(h.binds).toEqual([["2021pdf/", "2021pdf0"], ["2022pdf/", "2022pdf0"]]);
   });
 
-  it("DO の binding が無い構成(ローカルなど)は status が null。D1 の集計(年の範囲は既定の 2021〜2024)は返す", async () => {
+  it("DO の binding が無い構成(ローカルなど)は status が null。D1 の集計(年の範囲は既定の 2018〜2025)は返す", async () => {
     const { deps, token } = await setup();
     const h = harness();
     const res = await handle(get(token), h.env(false), {}, deps);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { status: unknown; pdfs: Record<string, unknown> };
     expect(body.status).toBeNull();
-    expect(Object.keys(body.pdfs)).toEqual(["2021", "2022", "2023", "2024"]);
+    expect(Object.keys(body.pdfs)).toEqual(["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"]);
   });
 
   it("閲覧者(admin でない)には開かない。認証なしは 401 か 403。POST などは 405", async () => {

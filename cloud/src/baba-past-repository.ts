@@ -2,6 +2,10 @@
  * 過去の馬場の公表値(JRA の過去の PDF から取ったもの)の D1 への保存と、取り終えた PDF の確認(Issue #769)。表は migration 0049 の `baba_past`・`baba_past_pdfs`。
  * 読み書きはこのファイルだけ。**D1 に書くのは本番の Worker の DO(`JraBabaPastBackfillDO`)だけ**。
  *
+ * ## 年の頁の控え {@link D1BabaPastStore.saveYearPage}
+ * 取れた年の頁(Shift_JIS のバイト列のまま)を R2 の `baba-past/{年}.html` に置く(取得のたびに上書き)。読めなかった理由を、あとで本番の R2 を読んで調べるため。柵・失敗の扱いは PDF の控えと同じ。
+ * 表の行は書かない(置いたときだけ `r2_ops` の Class A を +1)。
+ *
  * ## 保存 {@link D1BabaPastStore.savePdf}: R2 → D1 の順(`race-archive-repository.ts` と同じ流儀)
  * 1. PDF のバイト列があれば、R2 に控えを置く(`baba-past/{PDF の名前}`)。**パーサを直したときに JRA へ取り直さないため**。
  *    今月の R2 の Class A(PUT)が柵(`r2-fence.ts`。無料枠の 10%)に達していれば置かない。put が失敗(例外・上限時間)しても、**D1 は書く**(`r2_key` は NULL)。
@@ -81,6 +85,8 @@ export interface BabaPastStoreLike {
   /** 渡した PDF のうち、取り終えているもの(渡した順)。 */
   filterDone(paths: readonly string[]): Promise<string[]>;
   savePdf(input: BabaPastSaveInput): Promise<BabaPastSaved>;
+  /** 年の頁の控えを R2 に置く。置けなくても投げない(`r2_ops` の書き込みの失敗は投げる)。 */
+  saveYearPage(year: number, bytes: Uint8Array, nowMs: number): Promise<BabaPastSaved>;
   /** 年ごとの記録(主キーの範囲読み)。読み直し・取り直しの対象を探す(Issue #789)。 */
   listPdfsByYear(year: number): Promise<BabaPastPdfRecord[]>;
   /** R2 の控えの PDF を読む。無ければ null(読み直しで、JRA へは行かない)。 */
@@ -120,22 +126,32 @@ export class D1BabaPastStore implements BabaPastStoreLike {
     return object === null ? null : new Uint8Array(await object.arrayBuffer());
   }
 
-  async savePdf(input: BabaPastSaveInput): Promise<BabaPastSaved> {
+  /** 控えを R2 に置く。柵に達した月・put の失敗では置かない(null)。`r2_ops` の加算は呼び出し側。 */
+  private async putCopy(path: string, bytes: Uint8Array, contentType: string, ym: number): Promise<string | null> {
     const { db, bucket } = this.deps;
-    const ym = monthKey(new Date(input.nowMs));
-    let r2Key: string | null = null;
-    if (input.pdf !== null) {
-      const usage = await db.prepare(SELECT_R2_USAGE_SQL).bind(ym).first<R2Usage>();
-      if (isWriteAllowed(usage ?? { classA: 0, classB: 0 })) {
-        const key = `${BABA_PAST_R2_PREFIX}${input.path}`;
-        try {
-          await withPutTimeout(bucket, R2_PUT_TIMEOUT_MS).put(key, input.pdf, { httpMetadata: { contentType: "application/pdf" } });
-          r2Key = key;
-        } catch {
-          r2Key = null; // 置けなくても D1 は書く(失敗した put は数えない)
-        }
-      }
+    const usage = await db.prepare(SELECT_R2_USAGE_SQL).bind(ym).first<R2Usage>();
+    if (!isWriteAllowed(usage ?? { classA: 0, classB: 0 })) return null;
+    const key = `${BABA_PAST_R2_PREFIX}${path}`;
+    try {
+      await withPutTimeout(bucket, R2_PUT_TIMEOUT_MS).put(key, bytes, { httpMetadata: { contentType } });
+      return key;
+    } catch {
+      return null; // 置けなくても呼び出し側は先へ進む(失敗した put は数えない)
     }
+  }
+
+  async saveYearPage(year: number, bytes: Uint8Array, nowMs: number): Promise<BabaPastSaved> {
+    const ym = monthKey(new Date(nowMs));
+    const r2Key = await this.putCopy(`${year}.html`, bytes, "text/html; charset=Shift_JIS", ym);
+    if (r2Key === null) return { written: 0, r2Key };
+    const result = await this.deps.db.prepare(COUNT_WRITE_SQL).bind(ym).run();
+    return { written: result.meta.changes ?? 0, r2Key };
+  }
+
+  async savePdf(input: BabaPastSaveInput): Promise<BabaPastSaved> {
+    const { db } = this.deps;
+    const ym = monthKey(new Date(input.nowMs));
+    const r2Key = input.pdf === null ? null : await this.putCopy(input.path, input.pdf, "application/pdf", ym);
     const statements: D1PreparedStatement[] = [];
     if (r2Key !== null) statements.push(db.prepare(COUNT_WRITE_SQL).bind(ym));
     if (input.rows.length > 0) {

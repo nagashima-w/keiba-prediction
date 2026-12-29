@@ -26,6 +26,7 @@ describe("fetchYear", () => {
     expect(calls).toEqual([{ url: "https://www.jra.go.jp/keiba/baba/archive/2021.html", method: undefined, redirect: "manual" }]);
     expect(out.kind).toBe("page");
     if (out.kind === "page") {
+      expect(Array.from(out.bytes)).toEqual(Array.from(yearBytes)); // 控えに置くため、読む前のバイト列も返す
       const parsed = parseBabaPastYearPage(out.html, 2021);
       expect(parsed.ok && parsed.links.length).toBe(36);
     }

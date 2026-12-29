@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await local.reset();
-  for (const name of ["2021pdf/tokyo01.pdf", "2018pdf/sapporo01.pdf", "2021pdf/tokyo03.pdf"]) await local.r2.delete(`${BABA_PAST_R2_PREFIX}${name}`);
+  for (const name of ["2021pdf/tokyo01.pdf", "2018pdf/sapporo01.pdf", "2021pdf/tokyo03.pdf", "2018.html"]) await local.r2.delete(`${BABA_PAST_R2_PREFIX}${name}`);
 });
 
 const FIXTURES = pathFromMeta("../../fixtures/", import.meta.url);
@@ -229,5 +229,34 @@ describe("実行計画(全走査をしない)", () => {
       const d = await plan(sql, ...binds);
       expect(d.filter((x) => /SCAN (baba_past|baba_past_pdfs)\b/.test(x)), d.join(" / ")).toEqual([]);
     }
+  });
+});
+
+describe("saveYearPage(年の頁の控え)", () => {
+  const key = `${BABA_PAST_R2_PREFIX}2018.html`;
+  const html = new Uint8Array([0x3c, 0x68, 0x74, 0x6d, 0x6c, 0x3e, 0x82, 0xa0]); // Shift_JIS のまま置く
+
+  it("R2 の baba-past/{年}.html にバイト列のまま置き、r2_ops の Class A を +1 する(書いた行数 1)。表の行は書かない。もう一度置くと上書きする", async () => {
+    expect(await store().saveYearPage(2018, html, NOW)).toEqual({ written: 1, r2Key: key });
+    const obj = await local.r2.get(key);
+    expect(Array.from(new Uint8Array(await obj!.arrayBuffer()))).toEqual(Array.from(html));
+    expect(obj!.httpMetadata?.contentType).toBe("text/html; charset=Shift_JIS");
+    await store().saveYearPage(2018, new Uint8Array([0x41]), NOW);
+    expect(Array.from(new Uint8Array(await (await local.r2.get(key))!.arrayBuffer()))).toEqual([0x41]);
+    expect(await all("SELECT class_a FROM r2_ops")).toEqual([{ class_a: 2 }]);
+    expect(await all("SELECT COUNT(*) AS n FROM baba_past_pdfs")).toEqual([{ n: 0 }]);
+    expect(await all("SELECT COUNT(*) AS n FROM baba_past")).toEqual([{ n: 0 }]);
+  });
+
+  it("今月の Class A が柵に達していれば置かない(何も書かない)", async () => {
+    await local.db.prepare("INSERT INTO r2_ops (ym, class_a, class_b) VALUES (?, ?, 0)").bind(monthKey(new Date(NOW)), R2_FENCE_LIMITS.classA).run();
+    expect(await store().saveYearPage(2018, html, NOW)).toEqual({ written: 0, r2Key: null });
+    expect(await local.r2.get(key)).toBeNull();
+  });
+
+  it("put が失敗しても投げず、r2_ops も増やさない", async () => {
+    const broken = { get: async () => null, put: async () => Promise.reject(new Error("down")) } as unknown as BabaPastBucket;
+    expect(await store(broken).saveYearPage(2018, html, NOW)).toEqual({ written: 0, r2Key: null });
+    expect(await all("SELECT COUNT(*) AS n FROM r2_ops")).toEqual([{ n: 0 }]);
   });
 });
