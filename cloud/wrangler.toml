@@ -102,8 +102,8 @@ class_name = "AllocationExportDO"
 name = "RACE_ARCHIVE_FETCH"
 class_name = "RaceArchiveFetchDO"
 
-# 地方の交流重賞(Jpn1・Jpn2・Jpn3)の過去の結果(2021-01 から)を毎晩取得する Durable Object(Issue #635)。`idFromName("nar")` の単一インスタンス。中央の DO の子クラスで、SQLite・アラーム・停止の状態は中央と別。
-# nar.netkeiba.com から、カレンダー → 開催日の一覧(Jpn のレースだけ選ぶ)→ 結果ページの順に、JST 0:00〜8:30 の間だけ、20 秒に 1 件、gate 経由で取る。開催日の朝を休む判定は行わない。今日以降の開催日は取らない。
+# 地方の交流重賞(Jpn1〜3 と地方の国際 G1〜G3)の過去の結果(2021-01 から)を毎晩取得する Durable Object(Issue #635)。`idFromName("nar")` の単一インスタンス。中央の DO の子クラスで、SQLite・アラーム・停止の状態は中央と別。
+# nar.netkeiba.com から、カレンダー → 開催日の一覧(交流重賞のレースだけ選ぶ)→ 結果ページの順に、JST 0:00〜8:30 の間だけ、20 秒に 1 件、gate 経由で取る。開催日の朝を休む判定は行わない。今日以降の開催日は取らない。
 # 止める・件数を下げる var(中央の RACE_ARCHIVE_* とは別名。★binding と同じ名前の var は衝突するので使わない): `RACE_ARCHIVE_NAR_NIGHTLY_LIMIT`("0" で止める。1 以上の整数で 1 晩のリクエスト数を下げる。本番の値は 1000。2026-11-16 に 150 から上げた)・
 # `RACE_ARCHIVE_NAR_WINDOW_END_MIN`・`RACE_ARCHIVE_NAR_MIN_INTERVAL_MS`・`RACE_ARCHIVE_NAR_NIGHTLY_ROWS_LIMIT`。管理者の口は `GET /api/race-archive/nar`・`POST /api/race-archive/nar/resume`。クラス名は migration(v16)に固定される。
 [[durable_objects.bindings]]

@@ -494,6 +494,18 @@ describe("レース単位の拒否", () => {
   });
 });
 
+describe("地方の国際 G1 の結果ページ(合成フィクスチャ。Issue #910)", () => {
+  it("title が (GI) の結果は、戦績の行のレース名に \"(GI)\" が付く(格の無い名前にならない)", () => {
+    const rec = record("synthetic_history_nar_result_20211103_g1.html", "202146110310", "nar");
+    expect(rec.grade).toBe("G1");
+    const out = convertOk(rec);
+    expect(out.runs.length).toBeGreaterThan(0); // 前提: 空振りにしない
+    for (const r of out.runs) {
+      expect(r.run.raceName).toBe("JBCクラシック(GI)");
+    }
+  });
+});
+
 describe("フィクスチャ全体の往復", () => {
   const files: ReadonlyArray<readonly [string, Kind]> = [
     ["history_central_result_202105040811.html", "central"],
