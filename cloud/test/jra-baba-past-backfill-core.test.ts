@@ -18,6 +18,7 @@ import type { BabaPastPdfRecord, BabaPastSaveInput, BabaPastStoreLike } from "..
 import { buildPdf, layoutLines, type SynthBlock } from "./jra-baba-past-synth";
 import { VENUE_BY_TRACK_CODE } from "../../packages/core/src/analysis/venue-codes";
 import { openNodeSql, type NodeSql } from "./node-sql";
+import { fixtureBytes, syntheticYearHtml } from "./jra-baba-past-samples";
 
 /**
  * Issue #769: 過去の馬場の埋め戻しの段取り(`JraBabaPastBackfillCore`)。時計・アラーム・JRA への取得・D1 は偽物。DO の SQLite は本物の SQLite(node:sqlite)。
@@ -28,6 +29,9 @@ import { openNodeSql, type NodeSql } from "./node-sql";
 const jst = (day: number, h: number, mi = 0, s = 0): number => Date.UTC(2026, 10, day, h - 9, mi, s);
 
 const SLUG_BY_CODE: Record<string, string> = { "05": "tokyo", "06": "nakayama", "09": "hanshin" };
+
+const bytesOf = (html: string): Uint8Array => new TextEncoder().encode(html);
+const page = (html: string): BabaPastYearOutcome => ({ kind: "page", html, bytes: bytesOf(html) });
 
 const yearPage = (year: number, paths: readonly string[]): string =>
   `<html><head><title>${year}年の含水率・クッション値（馬場情報）　JRA</title></head><body>${paths.map((p) => `<li><a href="/keiba/baba/archive/${p}">第1回</a></li>`).join("")}</body></html>`;
@@ -55,6 +59,14 @@ class FakeStore implements BabaPastStoreLike {
   r2 = new Map<string, Uint8Array>();
   failGet = false;
   listCalls: number[] = [];
+  /** 年の頁の控え(呼ばれた順)。 */
+  yearCopies: { year: number; bytes: Uint8Array }[] = [];
+  failYearCopy = false;
+  async saveYearPage(year: number, bytes: Uint8Array): Promise<{ written: number; r2Key: string | null }> {
+    if (this.failYearCopy) throw new Error("D1 down");
+    this.yearCopies.push({ year, bytes });
+    return { written: 1, r2Key: `baba-past/${year}.html` };
+  }
   getCalls: string[] = [];
   async listPdfsByYear(year: number): Promise<BabaPastPdfRecord[]> {
     this.listCalls.push(year);
@@ -121,7 +133,7 @@ class Harness {
   }
   addYear(year: number, venueCodes: readonly string[], blocks?: readonly SynthBlock[]): string[] {
     const paths = venueCodes.map((code, i) => `${year}pdf/${SLUG_BY_CODE[code]}${String(i + 1).padStart(2, "0")}.pdf`);
-    this.years.set(year, [{ kind: "page", html: yearPage(year, paths) }]);
+    this.years.set(year, [page(yearPage(year, paths))]);
     venueCodes.forEach((code, i) => this.pdfs.set(paths[i]!, [{ kind: "pdf", bytes: pdfOf(year, code, i + 1, blocks) }]));
     return paths;
   }
@@ -240,7 +252,7 @@ describe("1 回の起床で 1 本だけ取る(年の頁 → PDF を 1 本ずつ)
     expect(s.rows.map((r) => [r.kaisaiDate, r.weekday, r.cushion])).toEqual([["20210129", "金", 8.4], ["20210130", "土", 8.8], ["20210131", "日", 9.3]]);
     expect(s.pdf).not.toBeNull();
     expect(s.nowMs).toBe(h.now);
-    expect((await h.core.status()).dayRows).toBe(3 + 2);
+    expect((await h.core.status()).dayRows).toBe(1 + 3 + 2); // 年の頁の控え 1 行 + PDF の 3 行 + 記録と R2 の 2 行
   });
 
   it("取り終えた PDF(保存済み)は積まず、取らない。全部取り終えていれば、次の年へ進む", async () => {
@@ -295,13 +307,13 @@ describe("1 回の起床で 1 本だけ取る(年の頁 → PDF を 1 本ずつ)
     expect(h.fetchedWhat()).toEqual(["year:2018", "2018pdf/tokyo01.pdf", "year:2019", "2019pdf/tokyo01.pdf", "year:2020", "2020pdf/tokyo01.pdf"]);
   });
 
-  it("年の範囲の既定は 2021〜2024", async () => {
+  it("年の範囲の既定は 2018〜2025(2017 と 2026 は取らない)", async () => {
     h = new Harness({ enabled: true });
+    for (let y = 2018; y <= 2025; y++) h.addYear(y, ["05"]);
     h.start();
     await h.wake();
-    for (let i = 0; i < 6; i++) await h.tick();
-    expect(h.fetchedWhat().filter((w) => w.startsWith("year:")).slice(0, 4)).toEqual(["year:2021", "year:2022", "year:2023", "year:2024"]);
-    expect(h.fetchedWhat()).not.toContain("year:2025");
+    for (let i = 0; i < 20; i++) await h.tick();
+    expect(h.fetchedWhat().filter((w) => w.startsWith("year:"))).toEqual([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y) => `year:${y}`));
   });
 });
 
@@ -456,7 +468,7 @@ describe("読めない形・取れない PDF は分類して記録し、止め�
 describe("年の頁", () => {
   it("取れたが読めない年の頁(題名が違う)は、その年を飛ばして記録し、次の年へ進む", async () => {
     h = new Harness(opts({ firstYear: 2021, lastYear: 2022 }));
-    h.years.set(2021, [{ kind: "page", html: "<html><head><title>エラー</title></head></html>" }]);
+    h.years.set(2021, [page("<html><head><title>エラー</title></head></html>")]);
     h.addYear(2022, ["05"]);
     h.start();
     await h.wake();
@@ -468,7 +480,7 @@ describe("年の頁", () => {
 
   it("年の頁の取得の失敗: 一時的なもの(timeout・5xx)は取り直し(年は記録しない)、http-404 などは飛ばして記録する", async () => {
     h = new Harness(opts({ firstYear: 2021, lastYear: 2022 }));
-    h.years.set(2021, [{ kind: "failed", reason: "http-503" }, { kind: "page", html: yearPage(2021, ["2021pdf/tokyo01.pdf"]) }]);
+    h.years.set(2021, [{ kind: "failed", reason: "http-503" }, page(yearPage(2021, ["2021pdf/tokyo01.pdf"]))]);
     h.years.set(2022, [{ kind: "failed", reason: "http-404" }]);
     h.pdfs.set("2021pdf/tokyo01.pdf", [{ kind: "pdf", bytes: pdfOf(2021, "05", 1) }]);
     h.start();
@@ -517,9 +529,9 @@ describe("1 日の書き込み行数の上限(500 行)", () => {
     h.addYear(2021, ["05", "06", "09"]);
     h.start();
     await h.wake(); // 年の頁
-    await h.tick(); // 1 本目: 3 行 + 2 = 5 行
-    expect((await h.core.status()).dayRows).toBe(5);
-    await h.tick(); // 残り 59 + 4 - 5 ... 残りが 1 PDF の最大 (60) 未満 → 休む
+    await h.tick(); // 1 本目: 3 行 + 2 = 5 行(年の頁の 1 行と合わせて 6 行)
+    expect((await h.core.status()).dayRows).toBe(1 + 5); // 年の頁の控え 1 行も数える
+    await h.tick(); // 残り 62 + 4 - 6 = 60 が 1 PDF の最大(62)未満 → 休む
     expect((await h.core.status()).waitReason).toBe("daily-limit");
     expect(h.alarm).toBe(jst(11, 18));
     expect(h.store.saves).toHaveLength(1);
@@ -535,7 +547,7 @@ describe("1 日の書き込み行数の上限(500 行)", () => {
     h.start();
     await h.wake();
     await h.tick(); // 23:59:53
-    expect((await h.core.status()).dayRows).toBe(5);
+    expect((await h.core.status()).dayRows).toBe(1 + 5); // 年の頁の控え 1 行も数える
     h.now = jst(11, 0, 0, 10);
     await h.wake();
     expect((await h.core.status()).day).toBe("20261111");
@@ -562,14 +574,14 @@ describe("ログ", () => {
 describe("Issue #789: 世代の食い違いでの再開(読み直し・取り直しの走査)", () => {
   const rec = (path: string, result: string, r2Key: string | null = null): BabaPastPdfRecord => ({ sourcePdf: path, result, rowsSaved: 0, r2Key });
 
-  it("世代は 2(今回)。最初の起床で bp_meta に書く", async () => {
-    expect(BABA_PAST_GEN).toBe(2);
+  it("世代は 3(今回)。最初の起床で bp_meta に書く", async () => {
+    expect(BABA_PAST_GEN).toBe(3);
     h = new Harness(opts());
     h.addYear(2021, ["05"]);
     h.start();
     await h.wake();
     const row = h.sql.exec("SELECT value FROM bp_meta WHERE key = 'gen'").toArray() as { value: string }[];
-    expect(row.map((r) => r.value)).toEqual(["2"]);
+    expect(row.map((r) => r.value)).toEqual(["3"]);
   });
 
   it("finished まで進んだあと、gen が古い(1)・無い DO は、finished を解いて再開する。同じ世代なら、今までどおり動かない", async () => {
@@ -794,5 +806,93 @@ describe("Issue #789: 取り直し(http-403)", () => {
     await h.tick(); // 新しい PDF(nakayama02)
     expect(h.store.saves.map((s) => s.path)).toEqual([paths[0], paths[2], paths[1]]);
     expect(h.fetchedWhat()).toEqual([paths[2], "year:2021", paths[1]]);
+  });
+});
+
+/** 前の世代(2)で、与えた年の頁の状態を持ち、終わりまで進んだ DO の状態を作る。 */
+function seedFinished(target: Harness, years: Readonly<Record<number, string>>, gen = "2"): void {
+  target.makeCore(); // 表を作る
+  for (const [year, state] of Object.entries(years)) target.sql.exec("INSERT INTO bp_years (year, state) VALUES (?, ?)", Number(year), state);
+  for (const [key, value] of [["gen", gen], ["finished", "1"], ["redo_scanned", "1"]]) target.sql.exec("INSERT INTO bp_meta (key, value) VALUES (?, ?)", key!, value!);
+  target.start();
+}
+
+async function drain(target: Harness): Promise<void> {
+  await target.core.kick();
+  for (let i = 0; i < 40 && !(await target.core.status()).finished; i++) await target.tick();
+  expect((await target.core.status()).finished).toBe(true); // 前提: 最後まで進んだ
+}
+
+describe("Issue #769 の続き: 年の範囲を広げる(2018〜2025。世代 3)", () => {
+  it("2021〜2024 を取り終えて finished の DO は、新しい年の頁と PDF だけを取る(2021〜2024 の年の頁も PDF も取り直さない)", async () => {
+    h = new Harness({ enabled: true });
+    for (let y = 2018; y <= 2025; y++) h.addYear(y, ["05"]);
+    seedFinished(h, { 2021: "ok", 2022: "ok", 2023: "ok", 2024: "ok" });
+    h.store.records = [{ sourcePdf: "2021pdf/tokyo01.pdf", result: "ok", rowsSaved: 12, r2Key: "baba-past/2021pdf/tokyo01.pdf" }];
+    await drain(h);
+    expect(h.fetchedWhat()).toEqual([2018, 2019, 2020, 2025].flatMap((y) => [`year:${y}`, `${y}pdf/tokyo01.pdf`]));
+  });
+
+  it("世代が変わると、状態が ok でない年の行だけを消して読み直す(ok の年は読み直さない)", async () => {
+    h = new Harness(opts({ firstYear: 2018, lastYear: 2021 }));
+    for (let y = 2018; y <= 2021; y++) h.addYear(y, ["05"]);
+    seedFinished(h, { 2018: "shape-mismatch", 2019: "http-403", 2020: "ok", 2021: "ok" });
+    await drain(h);
+    expect(h.fetchedWhat()).toEqual(["year:2018", "2018pdf/tokyo01.pdf", "year:2019", "2019pdf/tokyo01.pdf"]);
+    expect((await h.core.status()).years).toEqual({ "2018": "ok", "2019": "ok", "2020": "ok", "2021": "ok" });
+  });
+
+  it("同じ世代の再起動では、ok でない年の行は消さない(取り直さない)", async () => {
+    h = new Harness(opts({ firstYear: 2018, lastYear: 2018 }));
+    h.addYear(2018, ["05"]);
+    seedFinished(h, { 2018: "shape-mismatch" }, "3");
+    await h.core.kick();
+    await h.wake();
+    expect(h.fetched).toEqual([]);
+    expect((await h.core.status()).years).toEqual({ "2018": "shape-mismatch" });
+  });
+
+  it("合成の 2018 年の頁(実物の 2021 年の頁の年を書き換え)から 36 本を積み、手持ちの 2018 札幌 1 回の PDF を読んで 9 行を保存する", async () => {
+    h = new Harness(opts({ firstYear: 2018, lastYear: 2018 }));
+    h.years.set(2018, [page(syntheticYearHtml(2018))]);
+    h.pdfs.set("2018pdf/sapporo01.pdf", [{ kind: "pdf", bytes: fixtureBytes("jra_baba_past_2018_sapporo01.pdf") }]);
+    h.start();
+    await h.wake();
+    expect((await h.core.status()).queued).toBe(36);
+    await h.tick();
+    expect(h.store.saves.map((x) => [x.path, x.result, x.rows.length])).toEqual([["2018pdf/sapporo01.pdf", "ok", 9]]);
+  });
+});
+
+describe("年の頁の控え(R2)", () => {
+  it("取れた年の頁は、そのバイト列を控えに置く(読めない頁でも置く)。取れなかった年は置かない。書いた行数は 1 日の行数に数える", async () => {
+    h = new Harness(opts({ firstYear: 2021, lastYear: 2023 }));
+    h.addYear(2021, []);
+    h.years.set(2021, [page("<html><head><title>エラー</title></head></html>")]);
+    h.years.set(2022, [{ kind: "failed", reason: "http-404" }]);
+    h.addYear(2023, ["05"]);
+    h.start();
+    await h.wake();
+    expect(h.store.yearCopies.map((c) => [c.year, new TextDecoder().decode(c.bytes)])).toEqual([[2021, "<html><head><title>エラー</title></head></html>"]]);
+    expect((await h.core.status()).years).toEqual({ "2021": "shape-mismatch" });
+    expect((await h.core.status()).dayRows).toBe(1);
+    await h.tick(); // 2022(404)
+    expect(h.store.yearCopies).toHaveLength(1);
+    await h.tick(); // 2023
+    expect(h.store.yearCopies.map((c) => c.year)).toEqual([2021, 2023]);
+    expect((await h.core.status()).dayRows).toBe(2);
+  });
+
+  it("控えの保存が例外になったら、年の状態を書かず、あとで同じ年を取り直す", async () => {
+    h = new Harness(opts());
+    h.addYear(2021, ["05"]);
+    h.store.failYearCopy = true;
+    h.start();
+    await h.wake();
+    expect((await h.core.status()).years).toEqual({});
+    h.store.failYearCopy = false;
+    await h.tick();
+    expect(h.fetchedWhat()).toEqual(["year:2021", "year:2021"]);
+    expect((await h.core.status()).years).toEqual({ "2021": "ok" });
   });
 });

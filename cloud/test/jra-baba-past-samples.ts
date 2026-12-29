@@ -3,6 +3,23 @@
  * 期待値は、`pdftotext -layout` の出力を python の正規表現で読んで得た値(パーサとは別の方法)。
  * 各行は「開催日 曜日 クッション値 芝ゴール前 芝4角 ダートゴール前 ダート4角」(無いものは -)。
  */
+import { readFileSync } from "node:fs";
+
+import { fixtureText } from "./jra-baba-samples";
+import { pathFromMeta } from "./meta-path";
+
+const FIXTURES = pathFromMeta("../../fixtures/", import.meta.url);
+
+export const fixtureBytes = (name: string): Uint8Array => new Uint8Array(readFileSync(`${FIXTURES}${name}`));
+
+/**
+ * **合成**の年の頁: 実物の 2021 年の頁(`jra_baba_past_year_2021.html`)の「2021」を指定の年に書き換えたもの。
+ * 実物の {year} 年の頁ではない(2026-12-29 に JRA から取ろうとして 403 になり、実物は手元に無い)。頁の先頭に合成と書く。
+ */
+export function syntheticYearHtml(year: number): string {
+  return `<!-- 合成: 実物の 2021 年の頁の年を ${year} に書き換えたもの。実物の ${year} 年の頁ではない -->\n${fixtureText("jra_baba_past_year_2021.html").replaceAll("2021", String(year))}`;
+}
+
 export interface PastExpected { readonly file: string; readonly year: number; readonly kai: number; readonly venue: string; readonly table: string }
 export const PAST_EXPECTED: readonly PastExpected[] = [
   {

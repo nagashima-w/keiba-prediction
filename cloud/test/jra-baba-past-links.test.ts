@@ -4,6 +4,7 @@ import iconv from "iconv-lite";
 import { babaPastPdfUrl, babaPastYearUrl } from "../src/jra-http";
 import { parseBabaPastPdfPath, parseBabaPastYearPage } from "../src/jra-baba-past-links";
 import { fixtureText } from "./jra-baba-samples";
+import { syntheticYearHtml } from "./jra-baba-past-samples";
 
 /**
  * Issue #769(段 1): 過去の含水率・クッション値の「年の頁」から PDF の一覧を取る(純関数)。
@@ -95,5 +96,16 @@ describe("parseBabaPastPdfPath(Issue #789。記録済みの PDF の名前から�
   });
   it("知らない場・開催回 0・形の違う名前は null", () => {
     for (const p of ["2021pdf/unknown01.pdf", "2021pdf/tokyo00.pdf", "2021/tokyo01.pdf", "2021pdf/tokyo1.pdf", "../2021pdf/tokyo01.pdf", "2021pdf/tokyo01.pdf?x"]) expect(parseBabaPastPdfPath(p), p).toBeNull();
+  });
+});
+
+describe("parseBabaPastYearPage(合成の頁。実物の 2021 年の頁の年を書き換えたもの)", () => {
+  it.each([2018, 2019, 2020, 2025])("%i 年の頁として読め、その年の PDF が 36 本並ぶ", (year) => {
+    const r = parseBabaPastYearPage(syntheticYearHtml(year), year);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.links).toHaveLength(36);
+    expect(r.skipped).toBe(0);
+    expect(r.links[0]).toEqual({ path: `${year}pdf/sapporo01.pdf`, year, venueCode: "01", kai: 1 });
   });
 });
