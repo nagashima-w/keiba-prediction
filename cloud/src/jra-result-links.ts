@@ -2,7 +2,7 @@
  * JRA の過去の結果への道筋(`accessS.html`。Issue #698。根拠は `docs/investigations/past-blinker-695.md` §2)で、次の頁の cname を頁から拾う(純関数)。
  *
  *  1. 過去検索の頁 {@link PAST_SEARCH_CNAME}(固定)→ `objParam["2101"]="0F"` の表(年の下 2 桁 + 月 → 月の頁の cname の末尾の 2 桁)
- *  2. 月の頁 `pw01skl10YYYYMM/<2桁>`(2026-11 以降は `pw01skl00`。{@link monthCname})→ その月の場日 `pw01srl10<場2><年4><回2><日2><開催日8>/<2桁>`
+ *  2. 月の頁 `pw01skl10YYYYMM/<2桁>`(閾値の月以降は `pw01skl00`。{@link monthCname})→ その月の場日 `pw01srl10<場2><年4><回2><日2><開催日8>/<2桁>`
  *  3. 場日の頁 → その場日の 12 レースの結果 `pw01sde10<場2><年4><回2><日2><R2><開催日8>/<2桁>`
  *
  * 場日の頁には別の場のリンクも入る(中山の頁に中京の場日)ので、拾うのは**渡された場日の接頭辞に合うものだけ**にする。
@@ -14,22 +14,28 @@ import { raceIdFromResultCname } from "./jra-result-parse";
 
 export const PAST_SEARCH_CNAME = "pw01skl00999999/B3";
 
-/** 月の頁の cname の先頭が `skl00` に変わる月(過去検索の頁の JS の `yearMonth = "202611"`)。 */
-const SKL00_FROM_YYYYMM = "202611";
+/**
+ * 月の頁の cname の先頭が `skl00` に変わる月の既定値(2026-11-09 に取った過去検索の頁の JS の `yearMonth = "202611"`)。
+ * この値は頁を作った日で決まるとみている(推測)ので、取得の側は読み直した頁の値({@link parseParamTable} の `skl00From`)を渡し、読めないときだけこの値を使う。
+ */
+export const DEFAULT_SKL00_FROM_YYYYMM = "202611";
 
-export function monthCname(yyyymm: string, code: string): string {
-  return `${yyyymm >= SKL00_FROM_YYYYMM ? "pw01skl00" : "pw01skl10"}${yyyymm}/${code}`;
+export function monthCname(yyyymm: string, code: string, skl00From: string = DEFAULT_SKL00_FROM_YYYYMM): string {
+  return `${yyyymm >= skl00From ? "pw01skl00" : "pw01skl10"}${yyyymm}/${code}`;
 }
 
 export type LinkFailure = "param-error" | "unparsable";
 
-/** 過去検索の頁の表(キーは年の下 2 桁 + 月 2 桁。値は 16 進 2 桁)。 */
-export function parseParamTable(html: string): { readonly ok: true; readonly table: ReadonlyMap<string, string> } | { readonly ok: false; readonly reason: LinkFailure } {
+/** 過去検索の頁の表(キーは年の下 2 桁 + 月 2 桁。値は 16 進 2 桁)と、`skl00` に変わる月(頁の JS の `var yearMonth`。読めなければ null)。 */
+export function parseParamTable(
+  html: string,
+): { readonly ok: true; readonly table: ReadonlyMap<string, string>; readonly skl00From: string | null } | { readonly ok: false; readonly reason: LinkFailure } {
   const title = cheerio.load(html)("title").first().text().trim();
   if (title.startsWith("パラメータエラー")) return { ok: false, reason: "param-error" };
   const table = new Map<string, string>();
   for (const m of html.matchAll(/objParam\["(\d{4})"\]\s*=\s*"([0-9A-F]{2})"/g)) table.set(m[1]!, m[2]!);
-  return table.size === 0 ? { ok: false, reason: "unparsable" } : { ok: true, table };
+  if (table.size === 0) return { ok: false, reason: "unparsable" };
+  return { ok: true, table, skl00From: /var\s+yearMonth\s*=\s*"(\d{6})"/.exec(html)?.[1] ?? null };
 }
 
 const DAY_CNAME = /pw01srl10(\d{2})(\d{4})(\d{2})(\d{2})(\d{8})\/[0-9A-F]{2}/g;

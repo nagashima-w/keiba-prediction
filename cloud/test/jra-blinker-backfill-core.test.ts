@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BLINKER_BACKFILL_DAILY_ROWS_MAX,
   BLINKER_BACKFILL_GAP_MS,
+  BLINKER_BACKFILL_LAST_DATE,
+  BLINKER_BACKFILL_LAST_MONTH,
   BLINKER_BACKFILL_PER_WAKE,
+  BLINKER_BACKFILL_REOPEN,
   BLINKER_BACKFILL_ROWS_PER_RACE_MAX,
   BLINKER_BACKFILL_SUBREQUEST_MAX,
   isJraBlinkerBackfillDisabled,
@@ -27,8 +30,8 @@ const hid = (n: number): string => `20180${String(n).padStart(5, "0")}`;
 
 // ---- 合成の頁 ----
 
-const pastSearchHtml = (months: string[]): string =>
-  `<html><head><title>過去レース結果検索　JRA</title><script>` + months.map((m) => `objParam["${m.slice(2)}"]="${(Number(m.slice(2)) % 256).toString(16).toUpperCase().padStart(2, "0")}";`).join("") + `</script></head><body></body></html>`;
+const pastSearchHtml = (months: string[], yearMonth?: string): string =>
+  `<html><head><title>過去レース結果検索　JRA</title><script>` + (yearMonth === undefined ? "" : `var yearMonth = "${yearMonth}";`) + months.map((m) => `objParam["${m.slice(2)}"]="${(Number(m.slice(2)) % 256).toString(16).toUpperCase().padStart(2, "0")}";`).join("") + `</script></head><body></body></html>`;
 const codeOf = (yyyymm: string): string => (Number(yyyymm.slice(2)) % 256).toString(16).toUpperCase().padStart(2, "0");
 
 interface RaceDef {
@@ -91,9 +94,9 @@ class World {
   }
 }
 
-// コアの範囲(202101〜202611)の全部の月に表を持たせる
+// コアの範囲(202101〜202612)の全部の月に表を持たせる
 const ALL_MONTHS: string[] = [];
-for (let y = 2021; y <= 2026; y++) for (let m = 1; m <= 12; m++) if (y * 100 + m <= 202611) ALL_MONTHS.push(`${y}${String(m).padStart(2, "0")}`);
+for (let y = 2021; y <= 2026; y++) for (let m = 1; m <= 12; m++) if (y * 100 + m <= 202612) ALL_MONTHS.push(`${y}${String(m).padStart(2, "0")}`);
 
 class FakeStore implements PastBlinkerStoreLike {
   done = new Set<string>();
@@ -241,17 +244,18 @@ describe("道筋: 過去検索 → 月 → 場日 → 結果", () => {
     expect(h.store.saveCalls[0]!.today).toBe("20261110"); // 取得日は JST の YYYYMMDD
   });
 
-  it("月は 2021-01 から 1 か月ずつ進み、2026-11 の月の cname だけ pw01skl00(それまでは pw01skl10)。範囲は 202611 まで", async () => {
+  it("月は 2021-01 から 1 か月ずつ進み、閾値が読めなければ 2026-11 以降の月の cname が pw01skl00(それまでは pw01skl10)。範囲は 202612 まで", async () => {
     h = new Harness();
     h.world.addDay("202101", races(1));
     h.world.addDay("202611", races(1), "20261101");
     h.start();
     await h.runUntilQuiet();
     const months = h.fetched.map((f) => f.cname).filter((c) => c.startsWith("pw01skl") && c !== PAST_SEARCH_CNAME);
-    expect(months).toHaveLength(71); // 2021-01〜2026-11 = 6 年 × 12 − 1
+    expect(months).toHaveLength(72); // 2021-01〜2026-12 = 6 年 × 12
     expect(months[0]).toBe("pw01skl10202101/" + codeOf("202101"));
     expect(months[69]).toBe("pw01skl10202610/" + codeOf("202610"));
     expect(months[70]).toBe("pw01skl00202611/" + codeOf("202611"));
+    expect(months[71]).toBe("pw01skl00202612/" + codeOf("202612"));
     expect(h.store.done.has(raceIdOf(h.world.days[1]!, 0))).toBe(true);
   });
 
@@ -503,7 +507,7 @@ describe("飛ばす頁・再試行", () => {
     h.overrides.set(srlOf(d), { kind: "page", html: "<html><head><title>レース結果 レース選択　JRA</title></head></html>" });
     await h.runUntilQuiet();
     const reasons = (h.sql.exec("SELECT reason FROM bb_skip").toArray() as { reason: string }[]).map((r) => r.reason);
-    expect(reasons.filter((r) => r === "no-days").length).toBe(70); // 71 か月のうち、日のある 202102 以外
+    expect(reasons.filter((r) => r === "no-days").length).toBe(71); // 72 か月のうち、日のある 202102 以外
     expect(reasons).toContain("no-races");
     expect(h.meta("finished")).toBe("1");
   });
@@ -738,7 +742,7 @@ describe("D1 の失敗", () => {
 });
 
 describe("最後まで進んだら止まる", () => {
-  it("最後の月(2026-11)まで終えると finished=1。アラームを張らず、次の kick でも何もしない(取得も書き込みも無い)", async () => {
+  it("最後の月(2026-12)まで終えると finished=1。アラームを張らず、次の kick でも何もしない(取得も書き込みも無い)", async () => {
     h = new Harness();
     h.world.addDay("202101", races(2));
     h.start();
@@ -758,6 +762,167 @@ describe("最後まで進んだら止まる", () => {
     h.core = h.makeCore();
     await h.core.kick();
     expect(h.alarm).toBeNull();
+  });
+});
+
+describe("指定した開催日の取り直し(Issue #911)", () => {
+  /** #698 の埋め戻しを取り終えた本番の DO の状態(印は無く、表は 2026-11 まで、位置は 2026-12)。 */
+  function seedFinished(x: Harness, extra: Record<string, string> = {}): void {
+    const old = Object.fromEntries(ALL_MONTHS.filter((m) => m <= "202611").map((m) => [m, codeOf(m)]));
+    for (const [k, v] of Object.entries({ finished: "1", month: "202612", param_table: JSON.stringify(old), wait_reason: "finished", ...extra })) {
+      x.sql.exec("INSERT INTO bb_meta (key, value) VALUES (?, ?)", k, v);
+    }
+    x.core = x.makeCore(); // 投入した状態を読み直す
+  }
+
+  /** 対象の 3 日と、その前後の対象でない日。 */
+  function world(): { x: Harness; done: DayDef; targets: DayDef[]; others: DayDef[] } {
+    const x = new Harness();
+    const done = x.world.addDay("202611", races(2), "20261101");
+    const n07 = x.world.addDay("202611", races(1), "20261107");
+    const n28 = x.world.addDay("202611", races(3), "20261128");
+    const n29 = x.world.addDay("202611", races(1), "20261129");
+    const d05 = x.world.addDay("202612", races(1), "20261205");
+    const d12 = x.world.addDay("202612", races(2), "20261212");
+    const d13 = x.world.addDay("202612", races(2), "20261213");
+    const d20 = x.world.addDay("202612", races(1), "20261220");
+    x.start();
+    x.store.done.add(raceIdOf(done, 0));
+    x.store.done.add(raceIdOf(done, 1));
+    return { x, done, targets: [n28, d12, d13], others: [n07, n29, d05, d20] };
+  }
+
+  it("定数: 印は 911、対象は 11/28・12/12・12/13。元の範囲は 11/06 まで、月の上限は対象日の最大の月の 202612", () => {
+    h = new Harness(); // afterEach が閉じる
+    expect(BLINKER_BACKFILL_REOPEN).toEqual({ mark: "911", dates: ["20261128", "20261212", "20261213"] });
+    expect(BLINKER_BACKFILL_LAST_DATE).toBe("20261106");
+    expect(BLINKER_BACKFILL_LAST_MONTH).toBe("202612");
+  });
+
+  it("取り終えた DO は、kick で 1 度だけ起き直し、過去検索の頁を読み直して 11・12 月だけをたどり、対象の 3 日だけを取って、また終わる", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h);
+    h.alarm = null;
+    await h.core.kick();
+    expect(h.alarm).toBe(h.now);
+    await h.runUntilQuiet();
+    const cnames = h.fetched.map((f) => f.cname);
+    expect(cnames[0]).toBe(PAST_SEARCH_CNAME);
+    expect(cnames.filter((c) => c.startsWith("pw01skl") && c !== PAST_SEARCH_CNAME)).toEqual([monthCname("202611", codeOf("202611")), monthCname("202612", codeOf("202612"))]);
+    // 場日の頁: 元の範囲の 11/01 と対象の 3 日。対象でない日は取らない
+    expect(cnames.filter((c) => c.startsWith("pw01srl")).sort()).toEqual([w.done, ...w.targets].map(srlOf).sort());
+    for (const d of w.others) expect(cnames).not.toContain(srlOf(d));
+    // 結果の頁: 対象の 7 レースだけ(取り終えた 11/01 は取らない)
+    const expected = w.targets.flatMap((d) => d.races.map((_, i) => sdeOf(d, i)));
+    expect(expected).toHaveLength(7);
+    expect(cnames.filter((c) => c.startsWith("pw01sde")).sort()).toEqual([...expected].sort());
+    expect(h.store.done.size).toBe(2 + 7);
+    expect(h.meta("finished")).toBe("1");
+    expect(h.meta("reopened")).toBe("911");
+
+    // 2 回目は起き直さない(再起動しても)
+    const fetched = h.fetched.length;
+    h.core = h.makeCore();
+    h.alarm = null;
+    await h.core.kick();
+    await h.core.runNextStep();
+    expect(h.alarm).toBeNull();
+    expect(h.fetched).toHaveLength(fetched);
+  });
+
+  it("kick を経ずにアラームで起きても、finished の判定より前に起き直す", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h);
+    await h.core.runNextStep();
+    expect(h.fetched[0]?.cname).toBe(PAST_SEARCH_CNAME);
+    expect(h.store.done.size).toBe(2 + 7);
+  });
+
+  it("違う印が残っていれば、もう一度起き直す", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h, { reopened: "000" });
+    await h.core.runNextStep();
+    expect(h.meta("reopened")).toBe("911");
+    expect(h.store.done.size).toBe(2 + 7);
+  });
+
+  it("前の起床の失敗の数えと、月の頁の誤りの記録は持ち越さない(同じ日でも月の頁を取る)", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h, { streak: "2", month_bad_days: "2", month_bad_day: "20261110" });
+    await h.core.runNextStep(); // h.now は 2026-11-10 20:00
+    expect(h.fetched.map((f) => f.cname)).toContain(monthCname("202611", codeOf("202611")));
+    expect(h.meta("streak")).toBe("0");
+    expect(h.meta("month_bad_days")).toBe("0");
+  });
+
+  it("持ち越した失敗の数え(2)は 0 に戻るので、起き直した直後の 1 回の失敗では止まらない", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h, { streak: "2" });
+    h.flaky.set(PAST_SEARCH_CNAME, 1);
+    await h.core.runNextStep();
+    expect(h.meta("streak")).toBe("1");
+    expect(h.meta("wait_reason")).toBe("active");
+  });
+
+  it("持ち越した月の誤りの日数(2)は 0 に戻るので、起き直した直後に月の頁が誤りでも、その月をすぐには飛ばさない", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h, { month_bad_days: "2" });
+    const month = monthCname("202611", codeOf("202611"));
+    h.overrides.set(month, { kind: "page", html: "<html><head><title>パラメータエラー　JRA</title></head></html>" });
+    await h.core.runNextStep();
+    expect(h.fetched.map((f) => f.cname)).toContain(month);
+    expect(h.meta("month_bad_days")).toBe("1");
+    expect(h.sql.exec("SELECT cname FROM bb_skip").toArray()).toEqual([]);
+    expect(h.meta("month")).toBe("202611");
+  });
+
+  it("無効のときは起き直さない(印も finished も変えず、取らない)", async () => {
+    const w = world();
+    h = w.x;
+    h.options = { disabled: true };
+    seedFinished(h);
+    await h.core.kick();
+    await h.core.runNextStep();
+    expect(h.meta("reopened")).toBeNull();
+    expect(h.meta("finished")).toBe("1");
+    expect(h.fetched).toEqual([]);
+    expect(h.alarm).toBeNull();
+  });
+
+  it("まだ取り終えていない DO の月の位置は、先へ進めない(2021-03 の位置はそのまま続ける)", async () => {
+    h = new Harness();
+    h.world.addDay("202103", races(1));
+    h.start();
+    h.sql.exec("INSERT INTO bb_meta (key, value) VALUES (?, ?)", "month", "202103");
+    h.core = h.makeCore();
+    await h.core.runNextStep();
+    const months = h.fetched.map((f) => f.cname).filter((c) => c.startsWith("pw01skl") && c !== PAST_SEARCH_CNAME);
+    expect(months[0]).toBe(monthCname("202103", codeOf("202103")));
+  });
+
+  it("月の頁の閾値は過去検索の頁の yearMonth から読む(202612 なら 11 月は pw01skl10、12 月は pw01skl00)。再起動しても保つ", async () => {
+    const w = world();
+    h = w.x;
+    seedFinished(h);
+    const nov = monthCname("202611", codeOf("202611"), "202612");
+    expect(nov).toBe("pw01skl10202611/" + codeOf("202611"));
+    h.world.pages.set(nov, h.world.pages.get(monthCname("202611", codeOf("202611")))!);
+    h.world.pages.delete(monthCname("202611", codeOf("202611")));
+    h.overrides.set(PAST_SEARCH_CNAME, { kind: "page", html: pastSearchHtml(ALL_MONTHS, "202612") });
+    h.flaky.set(nov, 1); // 過去検索の頁を読んだ起床は月の頁の失敗で終え、次の起床(再起動後)で同じ閾値を使う
+    await h.core.runNextStep();
+    h.core = h.makeCore();
+    await h.runUntilQuiet();
+    const months = h.fetched.map((f) => f.cname).filter((c) => c.startsWith("pw01skl") && c !== PAST_SEARCH_CNAME);
+    expect(months).toEqual([nov, nov, "pw01skl00202612/" + codeOf("202612")]);
+    expect(h.fetched.filter((f) => f.cname === PAST_SEARCH_CNAME)).toHaveLength(1);
+    expect(h.store.done.size).toBe(2 + 7);
   });
 });
 
