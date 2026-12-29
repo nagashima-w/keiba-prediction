@@ -77,10 +77,12 @@ describe.each([
     expect(out.get("99")!.years).toEqual([]);
   });
 
-  it("依頼した全員が 0 行なら、空の Map を返す(集計が空のとき netkeiba に戻す)", async () => {
+  it("依頼した全員が 0 行なら、netkeiba 側の保存先を読んで返す(集計が空のときは切り替え前と同じ動き)", async () => {
     seed(db, kind, "01", 2025, 100, 30);
-    const out = await build(fakeFallback()).loadMany(["98", "99"], "central");
-    expect(out.size).toBe(0);
+    const fallback = fakeFallback();
+    const out = await build(fallback).loadMany(["98", "99"], "central");
+    expect(out).toBe(fallback.hit);
+    expect(fallback.calls).toEqual([["load", ["98", "99"], "central"]]);
   });
 
   it("取得日時は常に新しい扱い: 翌年のレースの 1 月 1 日より後で、現在時刻との差が鮮度の上限以内", async () => {

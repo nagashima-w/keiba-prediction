@@ -1644,8 +1644,8 @@ netkeiba の集計ページから取っていた騎手・調教師の年度別�
 ### 中央の騎手・調教師の成績を自前の集計から読む(#729 段階 B。var `PERSON_YEAR_READ_ENABLED` が `"1"` のときだけ)
 中央の分析の騎手・調教師の年度別成績は、netkeiba の集計ページではなく `person_year` から読む。地方はこれまでどおり netkeiba(`jockey_results`。調教師は地方では使わない)。
 - **保存先**(`cloud/src/person-year-stats-store.ts`): core の `JockeyResultsStore`・`TrainerResultsStore` を満たすので、`scrapeRace` と scorer は変えない。窓と補正は #226・#354 のまま。`PROMPT_VERSION` は上げない。
-  - 依頼した全員ぶんを返し、行の無い人は年の一覧を空にする(「取得したが行が無い」と同じ)。取得日時は常に新しい扱いで、netkeiba には出ない。
-  - 依頼した全員が 0 行のときは空の Map を返し、netkeiba の取得に戻す。D1 の読みに失敗したときも netkeiba の取得に戻る。
+  - 依頼した全員ぶんを返し、行の無い人は年の一覧を空にする(「取得したが行が無い」と同じ)。取得日時は常に新しい扱いなので、この場合は netkeiba には出ない。
+  - 依頼した全員が 0 行のときは、netkeiba の保存先(`jockey_results`・`trainer_results`)を読んで返し、切り替え前と同じ動きになる。D1 の読みに失敗したときは netkeiba の取得に戻る。
   - 読みは主キーの引きで、依頼した人の行だけを読む。
 - **前日までの結果だけ**: `person_year` の元の `race_archive` に入るのは、今日より前の開催日だけ。過去日の分析は、年の窓に当年が入らない。
 - **更新**: 毎晩の人の段が集計する。取り込みや集計が止まると、古い値のまま使われる(古さは検知していない)。

@@ -5,7 +5,7 @@
  * ## 中央
  * 依頼した全員ぶんを返す。行が無い人は年の一覧が空(netkeiba の「取得したが行が無い」と同じ扱い)。
  * 取得日時は常に新しい扱い({@link ALWAYS_FRESH_MS}。鮮度の判定は騎手が 7 日以内、調教師がレースの年の 1 月 1 日以降で、現在時刻にすると翌年のレースの分析で調教師が古い扱いになる)。
- * **依頼した全員が 0 行なら空の Map** を返し、`scrapeRace` を netkeiba の取得へ回す(集計が空のときに全員が黙って「データなし」になるのを防ぐ)。D1 の読みの失敗も投げて、同じく netkeiba に回る。
+ * **依頼した全員が 0 行なら netkeiba の保存先(`fallback`)を読んで返す**(切り替え前と同じ動き。集計が空のときに全員が黙って「データなし」になるのを防ぎ、貯めた `jockey_results`・`trainer_results` も使う。空の Map を返すと、保存先に無い扱いで取り直し、取得の上限で調教師がそろわない)。D1 の読みの失敗は投げる(`scrapeRace` は netkeiba の取得に回る)。
  * 前日までの結果だけが入る: `person_year` の元(`race_archive`)は今日より前の開催日だけ(過去の結果の取得)。過去日の分析は、年の窓に当年が入らない。
  * 集計は 2021 年以降だけ。2022 年以前のレースを後から分析すると、窓の 2020 年以前が欠ける。
  *
@@ -36,15 +36,15 @@ export function isPersonYearReadEnabled(value: string | undefined): boolean {
 
 type Stored = { readonly fetchedAtMs: number; readonly years: readonly JockeyYearRecord[] };
 
-/** 依頼した人ごとの年度別成績(新しい年が先)。全員が 0 行なら空の Map。 */
-async function loadPersonYears(db: PersonYearDb, personKind: "jockey" | "trainer", ids: readonly string[]): Promise<ReadonlyMap<string, Stored>> {
+/** 依頼した人ごとの年度別成績(新しい年が先)。依頼があって全員が 0 行なら null(呼び出し側が netkeiba の保存先を読む)。 */
+async function loadPersonYears(db: PersonYearDb, personKind: "jockey" | "trainer", ids: readonly string[]): Promise<ReadonlyMap<string, Stored> | null> {
   const out = new Map<string, Stored>();
   if (ids.length === 0) return out;
   const { results } = await db
     .prepare(SELECT_PERSON_YEARS_SQL)
     .bind(personKind, JSON.stringify(ids))
     .all<{ personId: string; year: number; starts: number; placed: number }>();
-  if (results.length === 0) return out;
+  if (results.length === 0) return null;
   const byId = new Map<string, JockeyYearRecord[]>(ids.map((id) => [id, []]));
   for (const r of results) byId.get(r.personId)?.push({ year: r.year, starts: r.starts, placed: r.placed });
   for (const [id, years] of byId) out.set(id, { fetchedAtMs: ALWAYS_FRESH_MS, years: years.sort((a, b) => b.year - a.year) });
@@ -53,14 +53,14 @@ async function loadPersonYears(db: PersonYearDb, personKind: "jockey" | "trainer
 
 export function personYearJockeyStore(db: PersonYearDb, fallback: JockeyResultsStore): JockeyResultsStore {
   return {
-    loadMany: (ids, kind: RaceIdVenueKind) => (kind === "central" ? loadPersonYears(db, "jockey", ids) : fallback.loadMany(ids, kind)),
+    loadMany: async (ids, kind: RaceIdVenueKind) => (kind === "central" ? await loadPersonYears(db, "jockey", ids) : null) ?? fallback.loadMany(ids, kind),
     saveMany: (kind, entries) => fallback.saveMany(kind, entries),
   };
 }
 
 export function personYearTrainerStore(db: PersonYearDb, fallback: TrainerResultsStore): TrainerResultsStore {
   return {
-    loadMany: (ids, kind: RaceIdVenueKind) => (kind === "central" ? loadPersonYears(db, "trainer", ids) : fallback.loadMany(ids, kind)),
+    loadMany: async (ids, kind: RaceIdVenueKind) => (kind === "central" ? await loadPersonYears(db, "trainer", ids) : null) ?? fallback.loadMany(ids, kind),
     saveMany: (kind, entries) => fallback.saveMany(kind, entries),
   };
 }
