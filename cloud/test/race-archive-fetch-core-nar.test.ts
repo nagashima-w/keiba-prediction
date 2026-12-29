@@ -48,8 +48,13 @@ class World {
   planCalls = 0;
   core: RaceArchiveFetchCore;
 
-  constructor(options: ArchiveFetchOptions = {}) {
-    this.core = new RaceArchiveFetchCore(
+  constructor(private readonly options: ArchiveFetchOptions = {}) {
+    this.core = this.makeCore();
+  }
+
+  /** 同じ SQLite を使う新しいコア(DO が作り直されたのと同じ)。 */
+  makeCore(): RaceArchiveFetchCore {
+    return new RaceArchiveFetchCore(
       {
         sql: { exec: (q: string, ...b: unknown[]) => { const c = this.sql.exec(q, ...b); return { toArray: () => c.toArray() }; } },
         now: () => this.now,
@@ -64,11 +69,12 @@ class World {
           saveRaceArchive: async ({ record }) => { this.savedRecords.push(record); return { status: "saved", key: `race-results/${record.raceId}.json.gz`, dbSizeBytes: 24_000_000 }; },
           getCatalogEntry: async () => null,
         },
+        oikiri: { listCatalogPage: async () => [], saveRaceOikiri: async () => ({ status: "saved", dbSizeBytes: null }) },
         notify: async (n) => { this.notices.push(n); },
         log: () => undefined,
       },
       // 開始時刻は外す(2021 年の時計で動かす)。間隔は小さくして、試験が長くならないようにする。
-      { kind: "nar", fromMonth: "2021-11", notBeforeMs: 0, intervalMs: 1500, ...options },
+      { kind: "nar", fromMonth: "2021-11", notBeforeMs: 0, intervalMs: 1500, ...this.options },
     );
   }
 
@@ -286,5 +292,94 @@ describe("地方の取得でも、連続失敗は 1 時間後に失敗した行�
     await w.runUntil(T0 + 3 * HOUR);
     expect(lists().slice(10, 20)).toEqual(first); // 取り直しは失敗した行から
     expect(w.notices).toHaveLength(1); // 同じ晩の 2 回目は通知しない
+  });
+});
+
+describe("Issue #912: 過去の東京大賞典(2021〜2025 年の 12/29)の開催日を一度だけ取り直す", () => {
+  const TARGETS = ["20211229", "20221229", "20231229", "20241229", "20251229"];
+  const OTHERS = ["20201229", "20211228", "20251230"];
+  type DayRow = { date: string; status: string; nights: number; last_night: string | null; last_class: string | null };
+  const dayRows = (w: World): DayRow[] => w.sql.exec("SELECT date, status, nights, last_night, last_class FROM ra_day ORDER BY date").toArray() as DayRow[];
+  const marker = (w: World): string | undefined =>
+    (w.sql.exec("SELECT value FROM ra_meta WHERE key = 'days_reopened'").toArray() as { value: string }[])[0]?.value;
+  const seedDay = (w: World, date: string, status: string): void => {
+    w.sql.exec("INSERT INTO ra_day (date, status, nights, last_night, last_class) VALUES (?, ?, 2, '2021-12-01', 'http-404')", date, status);
+  };
+  const pristine = (date: string): DayRow => ({ date, status: "pending", nights: 0, last_night: null, last_class: null });
+  const untouched = (date: string, status = "done"): DayRow => ({ date, status, nights: 2, last_night: "2021-12-01", last_class: "http-404" });
+  const step = async (w: World): Promise<void> => {
+    await w.core.kick();
+    w.now = Math.max(w.now, w.alarm!);
+    await w.core.runNextStep();
+  };
+
+  it("5 日は、どの状態でも未取得に戻り(失敗の記録も初期値)、済みの印が付く", async () => {
+    const w = mk();
+    ["done", "dead", "listed", "pending", "done"].forEach((status, i) => seedDay(w, TARGETS[i]!, status));
+    await step(w);
+    expect(dayRows(w)).toEqual(TARGETS.map(pristine));
+    expect(marker(w)).toBe("912");
+  });
+
+  it("二度は動かない: 同じインスタンスの次の起床でも、作り直したインスタンスでも、戻さない", async () => {
+    const w = mk();
+    for (const d of TARGETS) seedDay(w, d, "done");
+    await step(w);
+    expect(dayRows(w)).toEqual(TARGETS.map(pristine)); // 前提: 1 回目は戻している
+    w.sql.exec("UPDATE ra_day SET status = 'done', nights = 2, last_night = '2021-12-01', last_class = 'http-404'");
+    w.now += HOUR;
+    await w.core.runNextStep();
+    expect(dayRows(w)).toEqual(TARGETS.map((d) => untouched(d)));
+    w.core = w.makeCore();
+    w.now += HOUR;
+    await w.core.runNextStep();
+    expect(dayRows(w)).toEqual(TARGETS.map((d) => untouched(d)));
+  });
+
+  it("対象でない日は変えず、登録されていない日の行は作らない(印は付く)", async () => {
+    const w = mk();
+    for (const d of OTHERS) seedDay(w, d, "done");
+    seedDay(w, "20251229", "done");
+    await step(w);
+    expect(dayRows(w)).toEqual([untouched("20201229"), untouched("20211228"), pristine("20251229"), untouched("20251230")]);
+    expect(marker(w)).toBe("912");
+  });
+
+  it.each<[string, ArchiveFetchOptions]>([
+    ["中央", { kind: "central", skipCentralRaceDay: false }],
+    ["追い切り", { oikiri: true }],
+  ])("%s の取得では動かない(同じ日付の行があっても変えず、印も付けない)", async (_name, options) => {
+    const w = mk(options);
+    for (const d of TARGETS) seedDay(w, d, "done");
+    await step(w);
+    w.now += HOUR; // 追い切りは最初の起床が目録の流し込みだけなので、2 回目で取得の段まで進む
+    await w.core.runNextStep();
+    expect(w.gateStatusCalls).toBeGreaterThan(0); // 前提: 取り直しの処理が置かれる位置(gate の確認の後)まで進んでいる
+    expect(dayRows(w)).toEqual(TARGETS.map((d) => untouched(d)));
+    expect(marker(w)).toBeUndefined();
+  });
+
+  it("通し: 取り終えた日の一覧を読み直し、取得済みの Jpn は取り直さず、国際 G1 の結果だけを取る", async () => {
+    // 実物の一覧(2021-11-03)の Jpn3 の 1 レースの格を GI に変えて、「#907 の前は拾われなかった国際 G1」を作る。
+    const gradeOfJpn3 = /(>JBC2歳優駿\(サ\.\.\.<\/span>\s*<span class="Icon_Grade_None_Text[^"]*">)Jpn3</;
+    expect(NAR_LIST).toMatch(gradeOfJpn3);
+    const list = NAR_LIST.replace(gradeOfJpn3, "$1GI<");
+    const w = mk({ fromMonth: "2025-12" });
+    w.now = jst(2025, 12, 31, 0);
+    w.routes.set(historyCalendarUrl("nar", "2025-12"), ok(EMPTY_CAL(["20251229"])));
+    w.routes.set(historyListUrl("nar", "20251229"), ok(list));
+    w.sql.exec("INSERT INTO ra_day (date, status) VALUES ('20251229', 'done')");
+    const fetched = ["202146110308", "202146110309", "202146110310"];
+    fetched.forEach((id, i) => w.sql.exec("INSERT INTO ra_race (race_id, date, seq, status) VALUES (?, '20251229', ?, 'done')", id, i + 1));
+
+    await w.core.kick();
+    await w.runUntil(w.now + 8 * HOUR);
+
+    expect(w.fetchLog).toEqual([
+      historyCalendarUrl("nar", "2025-12"),
+      historyListUrl("nar", "20251229"),
+      raceResultUrl(parseRaceId("202130110305")),
+    ]);
+    expect(w.raceRows().map((r) => r.race_id)).toEqual(JPN_IDS);
   });
 });

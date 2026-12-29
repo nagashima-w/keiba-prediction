@@ -1511,10 +1511,11 @@ HTTP 400 になるため(#160)、DO の中の TCP ソケット(`cloudflare:socke
 - **まだ確かめていないこと**: 本番の `meta.size_after` の意味(読めなければ `db-size-unknown` で最初の保存で止まり、Discord に出る)/ 本番の gate・netkeiba での 5 秒間隔の取得が止められずに続くか(#532 では 1 晩に 1,000 件取った翌日に 5 件で HTTP 400 になった前例がある。件数の制限の可能性)/ 上の無料枠の見積もり。
 
 ### 地方の交流重賞(Jpn)の過去の結果の取得(#635。**版数は 1.44.0 のまま**〈凍結〉)
-地方の交流重賞(Jpn1・Jpn2・Jpn3 と、国際 G1〜G3)の過去の結果を、2021-01 から今月まで、中央と同じ R2 の目録(`race_archive`。`kind = 'nar'`)に取る。地方の交流重賞以外のレースは対象外。国際 G1〜G3(表記は "GI" などの英字の I と "G1" などの数字の両方を受ける)を対象に足したのは #907 で、それより前に取り終えた開催日は取り直さない。
+地方の交流重賞(Jpn1・Jpn2・Jpn3 と、国際 G1〜G3)の過去の結果を、2021-01 から今月まで、中央と同じ R2 の目録(`race_archive`。`kind = 'nar'`)に取る。地方の交流重賞以外のレースは対象外。国際 G1〜G3(表記は "GI" などの英字の I と "G1" などの数字の両方を受ける)を対象に足したのは #907。それより前に取り終えた開催日は読み直さないが、過去の東京大賞典を取り込むため、2021〜2025 年の 12/29(`NAR_REOPEN_DAYS`)の 5 日だけは、一度に限って未取得に戻す(#912)。
 
 - **担当は `RaceArchiveNarFetchDO`**(`RaceArchiveFetchDO` の子クラス。binding `RACE_ARCHIVE_FETCH_NAR`・migration v16・単一インスタンス `nar`)。別のクラス・別の SQLite・別のアラームなので、中央の取得の表・状態・停止とは混ざらない。純ロジックは中央と同じ `RaceArchiveFetchCore` を `kind: "nar"` で動かす(`cloud/src/race-archive-fetch-core.ts`)。
 - **取り方**: `nar.netkeiba.com` から、カレンダー(月ごと。新しい月から)→ 開催日の一覧(新しい日から)→ **一覧のうち Jpn のレースの結果ページ**の順に取る。一覧の Jpn の判定は `parseJpnListRaceIds`(`packages/core/src/scraper/history-pages.ts`。`parseRaceList` → `filterJpnOnlyEntries`。ローマ数字の表記も受ける)で、Jpn と国際 G(#907)の race_id だけを `ra_race` に入れる(1 日 40 件前後のうち数件)。Jpn が 0 件の日は、結果を取らずに完了にする。地方のカレンダーに Jpn の印は無い。
+- **取り直し(#912)**: 上の 5 日の `ra_day` を未取得に戻し(失敗の記録も消す)、`ra_meta` の `days_reopened` に `912` を書く。地方の取得が起床し、時間帯と gate の確認を通ったときに一度だけ動く。`ra_day` に無い日の行は作らない。読み直した一覧のうち、`ra_race` に行が残る取得済みのレースは取り直さない。追加のリクエストは一覧 5 件と国際 G1 の結果 5 件の見込み(約 10 件)で、間隔・1 晩の上限・停止の扱いは通常の取得と同じ。
 - **中央との違い**: 開催日の朝を休む判定を行わない(地方の本番の取得は 9 時以降で、時間帯と重ならない)。時間帯は JST 0:00〜8:30、間隔は 20 秒(`NAR_ARCHIVE_REQUEST_INTERVAL_MS`)。今日以降の開催日は取らない。gate 経由・gate の 3 つの確認・HTTP 400/403/429 で止める流儀・自動再開の権利・R2 の柵・D1 の容量の守りは中央と同じ。通知(Discord)は題に「地方(交流重賞)」が付き、再開の口が `POST /api/race-archive/nar/resume` になる(通知の `scope: "nar"`)。
 - **設定(Worker の var。中央の `RACE_ARCHIVE_*` とは別名で、中央の var は読まない)**: `RACE_ARCHIVE_NAR_NIGHTLY_LIMIT`(1 晩のリクエスト数を下げる。`"0"` で止める。**本番の値は 1000**。2026-11-16 に 150 から上げた。0:00〜8:30 に 20 秒間隔なら最大約 1,530 本)・`RACE_ARCHIVE_NAR_WINDOW_END_MIN`・`RACE_ARCHIVE_NAR_MIN_INTERVAL_MS`・`RACE_ARCHIVE_NAR_NIGHTLY_ROWS_LIMIT`(後の 3 つは本番の toml には置かない)。
 - **管理者の口**: `GET /api/race-archive/nar`(状態。中央の `/api/race-archive` と同じ形)・`POST /api/race-archive/nar/resume`(手で再開)。どちらも管理者専用。
