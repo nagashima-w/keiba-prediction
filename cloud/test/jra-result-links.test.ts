@@ -41,6 +41,34 @@ describe("monthCname: 月の頁の cname", () => {
   });
 });
 
+describe("月の頁の閾値(Issue #911): 過去検索の頁の yearMonth", () => {
+  it("保存した頁(2026-11-09)の閾値は 202611", () => {
+    const r = parseParamTable(PAST);
+    expect(r.ok && r.skl00From).toBe("202611");
+  });
+
+  it("頁の閾値が 202612 なら 202612 を読む", () => {
+    const next = PAST.replace('var yearMonth = "202611"', 'var yearMonth = "202612"');
+    expect(next).not.toBe(PAST);
+    const r = parseParamTable(next);
+    expect(r.ok && r.skl00From).toBe("202612");
+  });
+
+  it("閾値が読めない頁は null(表は読める)", () => {
+    const none = PAST.replace('var yearMonth = "202611"', "var ym = 0");
+    expect(none).not.toBe(PAST);
+    const r = parseParamTable(none);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.skl00From).toBeNull();
+  });
+
+  it("monthCname は、渡した閾値以上の月を pw01skl00 にする", () => {
+    expect(monthCname("202611", "91", "202612")).toBe("pw01skl10202611/91");
+    expect(monthCname("202612", "5F", "202612")).toBe("pw01skl00202612/5F");
+    expect(monthCname("202610", "AA", "202610")).toBe("pw01skl00202610/AA");
+  });
+});
+
 describe("月の頁: その月の場日(pw01srl10…)", () => {
   it("2021-01 は 26 場日。すべて 2021 年 1 月の開催日で、重複が無い。中山 1 回 1 日(1/5)の cname を含む", () => {
     const r = parseMonthDays(MONTH, "202101");

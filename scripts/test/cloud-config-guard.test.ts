@@ -1893,7 +1893,7 @@ describe("Issue #698: 過去のブリンカーの埋め戻し(JraBlinkerBackfill
     expect(Object.keys(sites(/\bJRA_BLINKER_BACKFILL\b/g)).sort()).toEqual(["handler.ts", "scheduled.ts"]);
   });
 
-  it("頁の間隔は 3 秒以上、1 回の起床は 40 本以下・取得と D1 の合計 48 以下、1 日の書き込みの上限は 14,000 行以下、時間帯は JST 18:00〜翌 8:00。範囲は 2021-01〜2026-11、日は 2026-11-06 まで", () => {
+  it("頁の間隔は 3 秒以上、1 回の起床は 40 本以下・取得と D1 の合計 48 以下、1 日の書き込みの上限は 14,000 行以下、時間帯は JST 18:00〜翌 8:00。範囲は 2021-01 から、日は 2026-11-06 までと名指しの取り直しの日だけ", () => {
     const num = (name: string): number => Number(new RegExp(`export const ${name} = ([\\d_]+);`).exec(core)?.[1]?.replaceAll("_", ""));
     expect(num("BLINKER_BACKFILL_GAP_MS")).toBeGreaterThanOrEqual(3000);
     expect(num("BLINKER_BACKFILL_PER_WAKE")).toBeLessThanOrEqual(40);
@@ -1902,8 +1902,11 @@ describe("Issue #698: 過去のブリンカーの埋め戻し(JraBlinkerBackfill
     expect(core).toMatch(/BLINKER_BACKFILL_WINDOW_START_MIN = 18 \* 60;/);
     expect(core).toMatch(/BLINKER_BACKFILL_WINDOW_END_MIN = 8 \* 60;/);
     expect(core).toContain('BLINKER_BACKFILL_FIRST_MONTH = "202101"');
-    expect(core).toContain('BLINKER_BACKFILL_LAST_MONTH = "202611"');
     expect(core).toContain('BLINKER_BACKFILL_LAST_DATE = "20261106"');
+    // Issue #911: 範囲の外で取るのは、名指しした開催日だけ。月の上限はその日から決まる(直接の値は core のテストが固定する)
+    expect(core).toContain('BLINKER_BACKFILL_REOPEN = { mark: "911", dates: ["20261128", "20261212", "20261213"] } as const;');
+    expect(core).toContain("BLINKER_BACKFILL_LAST_MONTH: string = [BLINKER_BACKFILL_LAST_DATE.slice(0, 6), ...REOPEN_MONTHS].sort().at(-1)!;");
+    expect(core).toContain("if (d.date > BLINKER_BACKFILL_LAST_DATE && !REOPEN_DATES.has(d.date)) continue;");
   });
 });
 
