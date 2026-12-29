@@ -1962,8 +1962,8 @@ describe("Issue #769: 過去の馬場の埋め戻し(JraBabaPastBackfillDO)は�
     expect(fetcher).not.toMatch(/method:\s*"POST"/); // GET だけ
   });
 
-  it("D1 の SQL(prepare)は baba-past-repository.ts にだけある(6 本)。DO の SQLite の起床の経路(nextUnit 以降)に GROUP BY・COUNT(*)・DISTINCT が無く、ORDER BY は主キー ord だけ", () => {
-    expect((repo.match(/\.prepare\(/g) ?? []).length).toBe(6);
+  it("D1 の SQL(prepare)は baba-past-repository.ts にだけある(7 本)。DO の SQLite の起床の経路(nextUnit 以降)に GROUP BY・COUNT(*)・DISTINCT が無く、ORDER BY は主キー ord だけ", () => {
+    expect((repo.match(/\.prepare\(/g) ?? []).length).toBe(7); // #769 の続き: 年の頁の控えの r2_ops の加算を足して 6 → 7
     for (const [name, code] of all.filter(([n]) => n !== "baba-past-repository.ts")) {
       expect(code, `${name} に prepare( が無い`).not.toMatch(/\.prepare\(/);
     }
@@ -2021,13 +2021,13 @@ describe("Issue #769: 過去の馬場の埋め戻し(JraBabaPastBackfillDO)は�
     }
   });
 
-  it("間隔は 3 秒以上、1 日の書き込みの上限は 500 行以下、1 PDF の最大は 62 行、取る年の既定は 2021〜2024。時間帯は JST 18:00〜翌 8:00(ブリンカーの埋め戻しと同じ関数)", () => {
+  it("間隔は 3 秒以上、1 日の書き込みの上限は 500 行以下、1 PDF の最大は 62 行、取る年の既定は 2018〜2025。時間帯は JST 18:00〜翌 8:00(ブリンカーの埋め戻しと同じ関数)", () => {
     const num = (name: string): number => Number(new RegExp(`export const ${name} = ([\\d_]+);`).exec(core)?.[1]?.replaceAll("_", ""));
     expect(num("BABA_PAST_GAP_MS")).toBeGreaterThanOrEqual(3000);
     expect(num("BABA_PAST_DAILY_ROWS_MAX")).toBeLessThanOrEqual(500);
     expect(num("BABA_PAST_ROWS_PER_PDF_MAX")).toBe(62);
-    expect(num("BABA_PAST_FIRST_YEAR")).toBe(2021);
-    expect(num("BABA_PAST_LAST_YEAR")).toBe(2024);
+    expect(num("BABA_PAST_FIRST_YEAR")).toBe(2018);
+    expect(num("BABA_PAST_LAST_YEAR")).toBe(2025);
     expect(core).toContain("inBlinkerBackfillWindow");
     expect(core).toContain("nextBlinkerBackfillStart");
   });

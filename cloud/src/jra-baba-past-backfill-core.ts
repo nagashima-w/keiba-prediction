@@ -4,7 +4,8 @@
  * **netkeiba にも gate にも出ない**(JRA の公式サイトと D1・R2 だけ)。PDF の読み取りは `jra-baba-past-pdf.ts`、年の頁の読み取りは `jra-baba-past-links.ts`(どちらも純関数)。
  *
  * ## 何をするか
- *  - 年(既定 2021〜2024。{@link JraBabaPastBackfillOptions.firstYear}・{@link JraBabaPastBackfillOptions.lastYear} で変える。2018〜2020 も同じ口で、範囲を変えるだけ)の頁を 1 本ずつ取り、PDF の一覧を DO の SQLite の `bp_queue` に積む。
+ *  - 年(既定 2018〜2025。{@link JraBabaPastBackfillOptions.firstYear}・{@link JraBabaPastBackfillOptions.lastYear} で変える)の頁を 1 本ずつ取り、PDF の一覧を DO の SQLite の `bp_queue` に積む。
+ *    取れた年の頁は、読む前に R2 に控えを置く(`BabaPastStoreLike.saveYearPage`。取得のたびに上書き。読めなかった理由を後で調べるため)。
  *    頁に載っている PDF だけを積む(連番の推測はしない)。保存済み(D1 の `baba_past_pdfs` に行がある)の PDF は積まない(`BabaPastStoreLike.filterDone`。主キーの引き)。
  *  - 積んだ PDF を、**1 回の起床で 1 本**取り、読み、D1 に書く(`savePdf`。行・PDF の記録・R2 への控えを 1 つの batch)。次の起床は {@link BABA_PAST_GAP_MS} 後。
  *  - 読めない形(PDF でない・展開できない・文字が無い・形の不一致・見出しが名前と食い違う・行が多すぎる)は、**分類だけを `baba_past_pdfs` に記録して先へ進む**(止めない・壊れた値を入れない)。
@@ -15,7 +16,7 @@
  *
  * ## 読み直しと取り直し(Issue #789)
  *  - コードの**世代 {@link BABA_PAST_GEN}** を DO の `bp_meta` の `gen` と比べ、食い違えば `finished` を解いて、読み直しと取り直しの対象の走査をやり直す(var の操作は要らない。デプロイのあとの cron の kick で動く)。
- *    パーサを直したときは、この定数を 1 つ上げる。
+ *    パーサを直したときは、この定数を 1 つ上げる。世代が変わると、`bp_years` のうち状態が `ok` でない年の行も消して、その年の頁を取り直す(`ok` の年は読み直さない)。
  *  - 走査は、世代が変わったあとの最初の起床の頭で(その起床の仕事は消費せず)、年ごとに D1 の記録を読み(`BabaPastStoreLike.listPdfsByYear`。主キーの範囲読み)、`bp_redo` に積む。
  *    **読み直し**(`reparse`)は結果が shape-mismatch で R2 に控えがあるもの。**取り直し**(`refetch`)は結果が http-403 のもの(一時的な 403 を取り直す)。
  *  - 読み直しは R2 の控えを読み(`BabaPastStoreLike.getPdf`)、パーサに通して書き直す。**JRA には行かない**・R2 に PUT しない(控えのキーは保たれる)。R2 に控えが無ければ、何も書かずに積みから外す。
@@ -51,13 +52,13 @@ export const BABA_PAST_ROWS_PER_PDF_MAX = 62;
 export const BABA_PAST_FAILURE_LIMIT = 3;
 export const BABA_PAST_ERROR_RETRY_MS = 10 * 60_000;
 /** 取る年の既定の範囲。 */
-export const BABA_PAST_FIRST_YEAR = 2021;
-export const BABA_PAST_LAST_YEAR = 2024;
+export const BABA_PAST_FIRST_YEAR = 2018;
+export const BABA_PAST_LAST_YEAR = 2025;
 /**
  * コードの世代。DO の `bp_meta` の `gen` と食い違えば、`finished` を解いて読み直し・取り直しの走査をやり直す(Issue #789)。
- * 1 = #769 の最初の版(`gen` を持たない)、2 = #789(日付・座標・フォントの読み取りの直しと、http-403 の取り直し)。パーサを直して、記録済みの PDF を読み直したいときに上げる。
+ * 1 = #769 の最初の版(`gen` を持たない)、2 = #789(日付・座標・フォントの読み取りの直しと、http-403 の取り直し)、3 = 年の範囲を 2018〜2025 に広げた(終わった DO を再開するため)。パーサを直して、記録済みの PDF を読み直したいときに上げる。
  */
-export const BABA_PAST_GEN = 2;
+export const BABA_PAST_GEN = 3;
 /** 取り直しで 403 が続いたときの上限(この回数の晩を試して、なお 403 なら恒久)。 */
 export const BABA_PAST_REFETCH_TRIES = 3;
 
@@ -69,7 +70,8 @@ export function isJraBabaPastBackfillEnabled(value: string | undefined): boolean
 /** 取得の失敗の分類(固定の語)。 */
 export type BabaPastFetchFailure = "timeout" | "network" | "redirect" | "too-large" | `http-${number}`;
 
-export type BabaPastYearOutcome = { readonly kind: "page"; readonly html: string } | { readonly kind: "failed"; readonly reason: BabaPastFetchFailure };
+/** `html` は Shift_JIS を読んだ文字列、`bytes` は読む前の本文(R2 の控えに置く)。 */
+export type BabaPastYearOutcome = { readonly kind: "page"; readonly html: string; readonly bytes: Uint8Array } | { readonly kind: "failed"; readonly reason: BabaPastFetchFailure };
 export type BabaPastPdfOutcome = { readonly kind: "pdf"; readonly bytes: Uint8Array } | { readonly kind: "failed"; readonly reason: BabaPastFetchFailure };
 
 export interface JraBabaPastBackfillOptions {
@@ -222,11 +224,12 @@ export class JraBabaPastBackfillCore {
     };
   }
 
-  /** コードの世代が DO の記録と違えば、終わりの印を解いて走査をやり直す(`gen` は最後に書く: 途中で落ちても次にやり直す)。 */
+  /** コードの世代が DO の記録と違えば、終わりの印を解き、`ok` でない年の行を消して、走査をやり直す(`gen` は最後に書く: 途中で落ちても次にやり直す)。 */
   private syncGeneration(): void {
     if (this.metaGet("gen") === String(BABA_PAST_GEN)) return;
     this.metaSet("finished", "0");
     this.metaSet("redo_scanned", "0");
+    this.deps.sql.exec("DELETE FROM bp_years WHERE state <> 'ok'");
     this.metaSet("gen", String(BABA_PAST_GEN));
   }
 
@@ -376,6 +379,9 @@ export class JraBabaPastBackfillCore {
       deps.log("jra-baba-past-backfill: wake unit=page outcome=skipped");
       return true;
     }
+    // 読む前に控えを置く(読めない頁ほど、あとで中身が要る)。控えの書き込みも 1 日の行数に数える。
+    const copy = await deps.store.saveYearPage(year, outcome.bytes, deps.now());
+    this.metaSet("day_rows", String(this.metaNum("day_rows") + copy.written));
     const parsed = parseBabaPastYearPage(outcome.html, year);
     if (!parsed.ok) {
       deps.sql.exec("INSERT INTO bp_years (year, state) VALUES (?, ?) ON CONFLICT(year) DO NOTHING", year, parsed.result);

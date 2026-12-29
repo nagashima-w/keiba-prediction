@@ -34,7 +34,7 @@ export function createJraBabaPastFetcher(deps: CreateJraBabaPastFetcherDeps = {}
       if (typeof status !== "number") return { kind: "failed", reason: status };
       if (status !== 200 || fetched.body === null) return { kind: "failed", reason: `http-${status}` };
       try {
-        return { kind: "page", html: decodeShiftJis(fetched.body) };
+        return { kind: "page", html: decodeShiftJis(fetched.body), bytes: fetched.body };
       } catch {
         return { kind: "failed", reason: "http-200" };
       }
