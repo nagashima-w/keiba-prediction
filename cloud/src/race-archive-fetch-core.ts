@@ -166,6 +166,13 @@ export const ARCHIVE_FROM_MONTH = "2016-01";
 /** 地方(Jpn)の最初の月。中央を 2016-01 に広げても、地方は 2021-01 のまま(Issue #745。地方の 2016〜2020 年は取らない)。 */
 export const NAR_ARCHIVE_FROM_MONTH = "2021-01";
 /**
+ * 地方の取得が一度だけ取り直す開催日(Issue #912)。過去の東京大賞典(2021〜2025 年の 12/29)は国際 G1 で、#907 より前は交流重賞の判定に入らず、
+ * 一覧を読み終えた開催日は読み直さないので、この日だけ `ra_day` を未取得に戻す。取得済みの交流重賞は `ra_race` の行が残るので取り直さない。
+ */
+export const NAR_REOPEN_DAYS: readonly string[] = ["20211229", "20221229", "20231229", "20241229", "20251229"];
+/** 取り直しが済んだ印(`ra_meta` のキー `days_reopened` の値)。もう一度動かすときは、この値を変える。 */
+const NAR_REOPEN_MARK = "912";
+/**
  * 追い切りの取得が流し込むレースの最初の日(含む。`YYYY-MM-DD`)。目録が 2016 年まで広がっても、追い切りは 2021 年以降のままにする(Issue #745。
  * 追い切りの取得は 10 秒間隔・D1 の書き込みも大きく、2016〜2020 年の約 17,500 レースぶんは取らないと決めた)。
  */
@@ -747,6 +754,9 @@ export class RaceArchiveFetchCore {
       return;
     }
 
+    if (this.kind === "nar") {
+      this.reopenNarDays();
+    }
     if (!this.oikiri) {
       this.seedMonths(night);
     }
@@ -851,6 +861,20 @@ export class RaceArchiveFetchCore {
     }
     await this.arm(now);
     return true;
+  }
+
+  /**
+   * {@link NAR_REOPEN_DAYS} の開催日を未取得に戻す(一度だけ。地方のみ。Issue #912)。登録されていない日の行は作らない(後でカレンダーから未取得で入る)。
+   * SQL だけで netkeiba には出ない。更新と印の書き込みは await を挟まず、DO では一緒に確定する。
+   */
+  private reopenNarDays(): void {
+    if (this.metaGet("days_reopened") === NAR_REOPEN_MARK) {
+      return;
+    }
+    for (const date of NAR_REOPEN_DAYS) {
+      this.q("UPDATE ra_day SET status = 'pending', nights = 0, last_night = NULL, last_class = NULL WHERE date = ?", date);
+    }
+    this.metaSet("days_reopened", NAR_REOPEN_MARK);
   }
 
   private seedMonths(night: string): void {
