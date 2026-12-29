@@ -1632,14 +1632,28 @@ HTTP 400 になるため(#160)、DO の中の TCP ソケット(`cloudflare:socke
 - **検査**: `cloud/test/market-edges-view.test.ts`(並び・名前の代わり・注記・計算前)・`handler-market-edges.test.ts`(認証・閲覧者・HEAD・クエリ・503)・`route-policy.test.ts`・`client-route-edges.test.ts`・`client-market-edges.test.ts`(応答の検査・行の整形・境界 49/50・名前のエスケープ・画面の制御)・`client-app-edges.test.ts`・`market-edge-repository.integration.test.ts`(読み取り行数)。
 
 ### 騎手・調教師の年ごとの集計(#729 段階 A。**版数は 1.44.0 のまま**〈凍結〉。var `PERSON_STATS_ENABLED` が `"1"` のときだけ動く。公開時は `"0"`、2026-11-23 から `"1"`)
-netkeiba の集計ページから取っている騎手・調教師の年度別成績(`starts`・`placed`)を、手元の過去の結果から自分で集計する。**段階 A は集計の表を作るだけ**で、分析(`scrape-race` の取得)の置き換えは段階 B(並走の突き合わせのあとに別に決める)。
-- **定義**(`cloud/src/person-stats-calc.ts` の 2 つの純関数だけが持つ): `starts` は取消・除外を除く全頭(中止・失格・着順の表示が空の馬を含む)、`placed` は `finish <= 3`。障害も含める。中央だけ・2021-01-01 以降だけ。取消・除外の判定は戦績への変換と同じ(`finishStatus` の先頭 1 文字が「除」「取」)。netkeiba の年度別成績と同じ数になるかは未確認で、並走の突き合わせで確かめる。合わなければ、直すのはこの 2 つの関数だけ。
+netkeiba の集計ページから取っていた騎手・調教師の年度別成績(`starts`・`placed`)を、手元の過去の結果から自分で集計する。段階 A は集計の表を作るところまでで、分析での利用は段階 B(次の節)。
+- **定義**(`cloud/src/person-stats-calc.ts` の 2 つの純関数だけが持つ): `starts` は取消・除外を除く全頭(中止・失格・着順の表示が空の馬を含む)、`placed` は `finish <= 3`。障害も含める。中央だけ・2021-01-01 以降だけ。取消・除外の判定は戦績への変換と同じ(`finishStatus` の先頭 1 文字が「除」「取」)。netkeiba の年度別成績との突き合わせの結果は次の節に書く。定義を直すときに直すのは、この 2 つの関数だけ。
 - **表**(migration 0048。追加のみ): `race_person_rows`(レースで 1 行。`[騎手 ID, 調教師 ID, 3 着内なら 1]` の配列と、競馬場コード・芝ダ障・距離。#256 の競馬場別・コース別の集計の材料を兼ねる。集計の表はまだ作らない)、`person_year`(人 × 年で 1 行。`starts`・`placed`・値を最後に変えた日)、`race_archive.person_version`(取り込みの印。NULL = 未処理)と、未処理の中央・2021-01-01 以降だけの部分索引 `idx_race_archive_person_pending`。部分索引の WHERE と `SELECT_PERSON_PENDING_PAGE_SQL` の WHERE は同じ形でなければならない(違うと全行を読む。テストが照らす)。
 - **取り込み**(#642 の DO `RaceMarketEdgeDO` の人の段。`market-edge-core.ts`): JST 3:00〜8:30 に、市場の段と**交互に**(1 回の起床でどちらか一方。R2 を読む件数は起床あたり今と同じ最大 20)、未処理のレースを R2 から読んで人の行にして保存し、印を付ける。数える馬がなく行を作らないレースにも印だけ付ける。1 晩の書き込み行数の上限は市場の段と合算(既定 2 万行。本番の var は 1 万行)。失敗の記録は `me_fail` に `ps:` 付きで入れる。人の段の例外は握って、その起床では市場の段を動かす。
 - **集計**(`person-stats-aggregate.ts`): 人の段の未処理が尽きた周の終わりに、その日(JST)まだなら 1 回、取り込みで触れた年だけを `race_person_rows` から読んで `person_year` を置き換える。値が変わった行だけ書く。壊れた行がある年は書かず、次の晩に試す。消えた人の行は消さない(年の範囲を消す安い SQL が無い)。
 - **書き込み行数の見積もり**(ローカルの workerd の D1 の `meta.rows_written` の実測。`cloud/test/person-stats-repository.integration.test.ts`): 1 レースの取り込みは 3 行(人の行 + 日付の索引 + 目録の印。部分索引から外れる分は数えない)。目録にレースを入れるたびに部分索引で +1 行(`race_archive` の保存が 3 → 4 行。2021 年より前と地方は +0)。`person_year` は新規が 1 行、値が同じなら 0 行。**migration の `CREATE INDEX` は、既存の未処理の行の数ぶん(約 2 万行)を 1 回だけ書く**(1,000 行の目録で `rows_written` が 1,001 の実測)。2021 年以降の約 2 万レースの埋め戻しは約 6 万行で、1 晩 2 万行の上限なら数晩かかる。
 - **動かし方**: 公開は `PERSON_STATS_ENABLED = "0"` で、#745 の変換が終わった 2026-11-23 に `"1"` にした(`cloud/wrangler.toml`。smoke は引き続き `--var` で `"0"`)。`"1"` のときだけ動く(未設定も動かない。市場の段の止める var とは向きが逆)。戻すときは `"0"` にして公開する(取り込み済みの表は残る)。
 - **突き合わせの道具**: `scripts/person-year-compare-729/compare.sql`。本番の `jockey_results`・`trainer_results`(中央・確定年 2021〜2025)と `person_year` を比べる SELECT(一致しない行の詳細と、種別 × 状態の要約)。本番は読むだけ。
+
+### 中央の騎手・調教師の成績を自前の集計から読む(#729 段階 B。var `PERSON_YEAR_READ_ENABLED` が `"1"` のときだけ)
+中央の分析の騎手・調教師の年度別成績は、netkeiba の集計ページではなく `person_year` から読む。地方はこれまでどおり netkeiba(`jockey_results`。調教師は地方では使わない)。
+- **保存先**(`cloud/src/person-year-stats-store.ts`): core の `JockeyResultsStore`・`TrainerResultsStore` を満たすので、`scrapeRace` と scorer は変えない。窓と補正は #226・#354 のまま。`PROMPT_VERSION` は上げない。
+  - 依頼した全員ぶんを返し、行の無い人は年の一覧を空にする(「取得したが行が無い」と同じ)。取得日時は常に新しい扱いで、netkeiba には出ない。
+  - 依頼した全員が 0 行のときは空の Map を返し、netkeiba の取得に戻す。D1 の読みに失敗したときも netkeiba の取得に戻る。
+  - 読みは主キーの引きで、依頼した人の行だけを読む。
+- **前日までの結果だけ**: `person_year` の元の `race_archive` に入るのは、今日より前の開催日だけ。過去日の分析は、年の窓に当年が入らない。
+- **更新**: 毎晩の人の段が集計する。取り込みや集計が止まると、古い値のまま使われる(古さは検知していない)。
+- **窓の欠け**: 集計は 2021 年以降だけなので、2022 年以前のレースを後から分析すると、窓の 2020 年以前が欠ける。
+- **netkeiba の値との違い**(2026-12-29 の突き合わせ。中央の 2021〜2025 年): 騎手は 600 件がすべて一致した。調教師は 831 件のうち、差ありが 35 件、自前に無い年が 2 件。
+  - 調教師の差の原因: netkeiba の結果ページは転厩直後の数走で、調教師の名前がレース当時の人なのに、リンクの ID が前の調教師のままになっている。自前の集計はその ID に数え、netkeiba の年度別成績は名前の側に数える。直さない。
+- **戻し方**: `PERSON_YEAR_READ_ENABLED` を `"0"` にして公開すると、中央も netkeiba の取得に戻る。切り替えている間は `jockey_results`・`trainer_results` の中央の行が更新されないので、戻したあとは鮮度の切れた行を取り直す。
+- **検査**: `cloud/test/person-year-stats-store.test.ts`・`person-year-stats-store.integration.test.ts`・`scripts/test/cloud-config-guard.test.ts`。
 
 ### 統計モデルの並走(#649 段階 2・3。**2026-12-22 に記録を停止**〈#893〉)
 発走前の分析で、学習済みのロジスティック回帰の勝率・2着内率・3着内率と #653 の印を D1 の別の表に記録していた。買い目・配分・EV・画面・LLM には使っていない。2026-12-22 の比較(`docs/investigations/shadow-compare-649/result.md`)を受けて、ユーザーが並走をやめると決め、本番の計算と書き込みの経路を消した。**いまの分析は並走の計算をせず、下の 2 つの表にも書かない。**
@@ -2354,6 +2368,8 @@ exe の設定にある重み13項目(バイアス7: 馬場状態・競馬場・�
 
 ### 調教師の成績を prior に入れる(Issue #354。前2年の3着内率)
 
+中央の取得元は #729 段階 B で自前の集計に変わった。下の取得と保存先の記述は、`PERSON_YEAR_READ_ENABLED` が `"1"` でないときと、netkeiba の取得に戻るときの動き。
+
 - **取得**(`scrapeRace` の opt-in `options.includeTrainerStats`。既定 OFF): 出走馬の調教師 ID で一意にして **1 人 1 本**を、騎手の取得の**後ろ**に取る。URL は `https://db.netkeiba.com/trainer/result.html?id={id}`(中央)。
   **地方のレースは対象外**(取得せず、保存先にも触れず、`RaceData.trainerStats` のキーも付けない)。調教師IDの無い馬は取得せず警告も出さない。1 人の失敗〈取得・パース〉は警告(種別「調教師」。`trainerId` つき)にして、その調教師は載せない(補正なし)。
   取得の流れ(保存先を先にまとめて読む → 無い・古い人だけ取る → 取れたぶんをまとめて保存。読み書きの失敗は警告にして取得へフォールバック)は、騎手と共通のヘルパ `collectPersonStats` に抽出した(騎手の挙動は不変で、既存の騎手のテストが無改変で固定する)。
@@ -2370,6 +2386,8 @@ exe の設定にある重み13項目(バイアス7: 馬場状態・競馬場・�
   `cloud/test/trainer-results-repository.integration.test.ts`(実 D1〈ローカルの workerd〉)・`race-day-trainer.test.ts`、`scripts/test/trainer-base-rate-calc.test.ts`。
 
 ### 騎手の成績を prior に入れる(Issue #226。**全体**の複勝率。当該コースではない)
+
+中央の取得元は #729 段階 B で自前の集計に変わった。下の取得と保存先の記述は、地方と、中央が netkeiba の取得に戻るときの動き。
 
 - **経緯**: 設定の「騎手成績」の重みは、分析が騎手の成績を scorer に渡さず、変えても結果が変わらなかった(#218 で判明)。ユーザーの要望(2026-10-10: 騎手の成績を統計モデルに含められないか)を受けて実装した。ユーザー決定(2026-10-11): 全体の複勝率を使う・すぐ予想に反映する・リクエスト増(約 120 本/日)は許容・競馬場・距離ごとの実績は第2段階(Issue #256)。
 - **当該コースの成績は取れない(2026-10-11 の実測)**: 競馬場別・距離別の内訳(`db.netkeiba.com/jockey/data_summary/{id}/`)はプレミアム限定で、ログインなしでは値が `**` で伏せられる(勝利数の上位 1 行の 1着だけが見える)。`jockey/result/course/{id}/` は中身が空のテンプレート。SP ページ(`db.sp.netkeiba.com/jockey/{id}/`)にも内訳が無い。取れるのは**年度別の全体成績**(`jockey/result.html?id={id}`。1着・2着・3着・着外の回数と、芝・ダート別の出走・勝利〈複勝は無い〉)。したがって scorer に渡す成績(型名は歴史的に `JockeyCourseStats`)は、前年+当年の**全体**の騎乗数と3着内の回数。
