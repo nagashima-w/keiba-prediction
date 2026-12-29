@@ -5,6 +5,8 @@
 -- 既存の race_horse_entries には書かない(reduction_kg・foreign_mark が NOT NULL で、結果の頁には値が無い。0 を入れると「減量なし」と読めてしまう)ため、別の表にした。
 -- 「着けていない馬」の行は書かない。**「past_blinker_races に行があるレースの馬で、past_blinker_horses に行が無い = 着けていなかった」**と読む(書き込みの行数を約 28 万行から数万行に減らすため)。
 -- したがって past_blinker_races の行は、そのレースの past_blinker_horses の行を**書いたのと同じ batch(1 つのトランザクション)で**書く(書くのは cloud/src/past-blinker-repository.ts だけ)。
+-- Issue #911: 出馬表の取得が失敗した開催日は、結果の頁から取り直してこの 2 表に入れる(取り直した日は 2026-11-06 より後も入る。日は jra-blinker-backfill-core.ts の定数)。
+-- 同じレースの race_horse_entries の行もあれば、実際に着けたかを表すこの 2 表を優先して読む。
 -- 両方の表とも WITHOUT ROWID で、副索引は作らない(使うのは主キーの引きと、race_id の範囲読みだけ。馬から引く索引は、分析で要るとわかってから足す)。1 行の書き込み = 1 書き込み。
 --
 -- past_blinker_races: 取り終えたレースごとに 1 行。

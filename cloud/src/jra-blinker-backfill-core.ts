@@ -1,11 +1,12 @@
 /**
- * JRA の過去の結果の頁から、2021-01〜2026-11-06 の中央のレースでブリンカーを着けていた馬を埋め戻す段取り(Issue #698。親は #695)。**純ロジック**(`cloudflare:workers` を import しない。Node でテストできる)。
+ * JRA の過去の結果の頁から、2021-01〜2026-11-06 の中央のレース(と、{@link BLINKER_BACKFILL_REOPEN} の開催日。Issue #911)でブリンカーを着けていた馬を埋め戻す段取り(Issue #698。親は #695)。**純ロジック**(`cloudflare:workers` を import しない。Node でテストできる)。
  * 本物の `ctx.storage.sql`・時計・アラーム・D1・JRA への取得を配線するのは `jra-blinker-backfill-do.ts`(DO `JraBlinkerBackfillDO`)。構造は `jra-horse-backfill-core.ts`(#697)を写した。
  * **netkeiba にも gate にも出ない**(JRA の公式サイトと D1 だけ)。
  *
  * ## 何をするか
- *  - 道筋は過去検索の頁(1 回)→ 月の頁(2021-01 から 2026-11 まで 1 か月ずつ)→ 場日の頁 → 結果の頁(1 レース 1 本)。ページの読み方は `jra-result-links.ts`・`jra-result-parse.ts`。
- *    2026-11-07 以降の場日は取らない(出馬表の取得〈#639〉が持つ)。
+ *  - 道筋は過去検索の頁(1 回)→ 月の頁(2021-01 から {@link BLINKER_BACKFILL_LAST_MONTH} まで 1 か月ずつ)→ 場日の頁 → 結果の頁(1 レース 1 本)。ページの読み方は `jra-result-links.ts`・`jra-result-parse.ts`。
+ *    2026-11-07 以降の場日は、{@link BLINKER_BACKFILL_REOPEN} の日のほかは取らない(出馬表の取得〈#639〉が持つ)。
+ *  - 出馬表の取得が失敗した日は、印(`bb_meta.reopened`)を変えて 1 度だけ起き直し、結果の頁から取る(Issue #911。`finished` を解き、過去検索の頁を読み直し、月の位置を対象の最初の月へ戻す)。
  *  - 進み方は 結果 → 場日 → 月 の深さ優先。場日の頁から拾った結果の cname と、月の頁から拾った場日の cname は、DO の SQLite の `bb_races`・`bb_days` に持つ(D1 には書かない)。
  *    途中で起床が切れても、再起動しても、続きから進む。月の位置は `bb_meta.month`、過去検索の表は `bb_meta.param_table`。
  *  - 場日の頁を読んだら、そのレースの ID の配列を 1 回だけ束縛して D1 に尋ね、取り終えたレースの結果は取らない(`PastBlinkerStoreLike.filterDone`。主キーの引き)。
@@ -33,7 +34,7 @@
  * 固定の文と数(取った数・書いた行数・飛ばした数・失敗した数)だけ。cname・URL・応答の本文・例外のメッセージは出さない。
  */
 import { JST_OFFSET_MS } from "../../packages/core/src/common/jst";
-import { monthCname, parseDayRaces, parseMonthDays, parseParamTable, PAST_SEARCH_CNAME } from "./jra-result-links";
+import { DEFAULT_SKL00_FROM_YYYYMM, monthCname, parseDayRaces, parseMonthDays, parseParamTable, PAST_SEARCH_CNAME } from "./jra-result-links";
 import { parseResultPage } from "./jra-result-parse";
 import type { PastBlinkerStoreLike, SavedPastRace } from "./past-blinker-repository";
 import type { SqlLike } from "./sql-like";
@@ -60,10 +61,20 @@ export const BLINKER_BACKFILL_FAILURE_LIMIT = 3;
 export const BLINKER_BACKFILL_MONTH_UNREADABLE_DAYS = 3;
 export const BLINKER_BACKFILL_ERROR_RETRY_MS = 10 * 60_000;
 
-/** 取る範囲: 月は 2021-01〜2026-11、日は 2026-11-06 まで(それ以降は出馬表の取得が持つ)。 */
+/**
+ * 出馬表の取得が失敗して欠けた開催日の取り直し(Issue #911)。`bb_meta.reopened` が `mark` と違えば、1 度だけ取り終えの印を解いて、これらの日も取る。
+ * また欠けが出たら、`dates` に日を足して `mark` を変える(取り終えたレースは取り直さない)。
+ */
+export const BLINKER_BACKFILL_REOPEN = { mark: "911", dates: ["20261128", "20261212", "20261213"] } as const;
+
+/** 取る範囲: 日は 2026-11-06 まで(それ以降は出馬表の取得が持つ)と、{@link BLINKER_BACKFILL_REOPEN} の日。月は 2021-01 から、対象日の最大の月まで。 */
 export const BLINKER_BACKFILL_FIRST_MONTH = "202101";
-export const BLINKER_BACKFILL_LAST_MONTH = "202611";
 export const BLINKER_BACKFILL_LAST_DATE = "20261106";
+const REOPEN_MONTHS = BLINKER_BACKFILL_REOPEN.dates.map((d) => d.slice(0, 6)).sort();
+export const BLINKER_BACKFILL_LAST_MONTH: string = [BLINKER_BACKFILL_LAST_DATE.slice(0, 6), ...REOPEN_MONTHS].sort().at(-1)!;
+/** 取り直しで月の位置を戻す先(対象日の最小の月)。 */
+const REOPEN_FIRST_MONTH = REOPEN_MONTHS[0]!;
+const REOPEN_DATES: ReadonlySet<string> = new Set(BLINKER_BACKFILL_REOPEN.dates);
 
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -180,6 +191,28 @@ export class JraBlinkerBackfillCore {
     return Number.isFinite(n) ? n : 0;
   }
 
+  private metaDelete(key: string): void {
+    if (this.metaGet(key) === null) return;
+    this.deps.sql.exec("DELETE FROM bb_meta WHERE key = ?", key);
+    this.metaCache.set(key, null);
+  }
+
+  /**
+   * 指定した開催日を取るために、1 度だけ取り終えの印を解く(Issue #911)。過去検索の頁(月の表と `skl00` の閾値)は読み直し、月の位置は先へは進めない。
+   * await を挟まないので、DO では印の書き込みと一緒に確定する。`finished` の判定より前に呼ぶ。
+   */
+  private reopen(): void {
+    if (this.metaGet("reopened") === BLINKER_BACKFILL_REOPEN.mark) return;
+    this.metaDelete("finished");
+    this.metaDelete("param_table");
+    const month = this.metaGet("month");
+    if (month !== null && month > REOPEN_FIRST_MONTH) this.metaSet("month", REOPEN_FIRST_MONTH);
+    this.metaSet("streak", "0");
+    this.metaSet("month_bad_days", "0");
+    this.metaSet("month_bad_day", "");
+    this.metaSet("reopened", BLINKER_BACKFILL_REOPEN.mark);
+  }
+
   private recordSkip(cname: string, reason: SkipReason, day: string): void {
     this.deps.sql.exec("INSERT INTO bb_skip (cname, reason, day) VALUES (?, ?, ?) ON CONFLICT(cname) DO NOTHING", cname, reason, day);
   }
@@ -189,6 +222,7 @@ export class JraBlinkerBackfillCore {
   /** アラームが無ければ張る(cron の `scheduled` が呼ぶ)。終わっていれば張らない。 */
   async kick(): Promise<void> {
     if (this.disabled) return;
+    this.reopen();
     if (this.metaGet("finished") === "1") return;
     const now = this.deps.now();
     if (!shouldRearm(await this.deps.getAlarm(), now, (iso) => this.deps.log(`jra-blinker-backfill: stale alarm at=${iso} re-armed`, "info"))) return;
@@ -259,6 +293,7 @@ export class JraBlinkerBackfillCore {
   private async step(): Promise<void> {
     const { deps } = this;
     const start = deps.now();
+    this.reopen();
     if (this.metaGet("finished") === "1") return;
     if (!inBlinkerBackfillWindow(start)) {
       this.metaSet("wait_reason", "outside-window");
@@ -353,13 +388,14 @@ export class JraBlinkerBackfillCore {
           if (code !== undefined) needed[m] = code;
         }
         this.metaSet("param_table", JSON.stringify(needed));
+        this.metaSet("skl00_from", parsed.skl00From ?? DEFAULT_SKL00_FROM_YYYYMM);
         readable += 1;
       } else if (unit.kind === "month") {
         const parsed = parseMonthDays(outcome.html, unit.month);
         if (parsed.ok) {
           readable += 1;
           for (const d of parsed.days) {
-            if (d.date > BLINKER_BACKFILL_LAST_DATE) continue;
+            if (d.date > BLINKER_BACKFILL_LAST_DATE && !REOPEN_DATES.has(d.date)) continue;
             deps.sql.exec("INSERT INTO bb_days (cname) VALUES (?) ON CONFLICT(cname) DO NOTHING", d.cname);
           }
         } else if (parsed.reason === "param-error") {
@@ -450,7 +486,7 @@ export class JraBlinkerBackfillCore {
   private monthCnameOf(month: string): string | null {
     const table = JSON.parse(this.metaGet("param_table") ?? "{}") as Record<string, string>;
     const code = table[month];
-    return code === undefined ? null : monthCname(month, code);
+    return code === undefined ? null : monthCname(month, code, this.metaGet("skl00_from") ?? DEFAULT_SKL00_FROM_YYYYMM);
   }
 
   /** 頁を飛ばす。結果の頁は D1 の書き込みのあとに記録する(`raceSkips`)。場日・月はすぐ記録して先へ進む。 */
