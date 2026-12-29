@@ -310,6 +310,7 @@ describe("buildAnalysisNotificationEmbed(AC-D1: 狙い目あり=緑・なし=灰
       ["中央の G3", "G3", "中山 11R テストステークス(G3)"],
       ["障害の J・G1", "J・G1", "中山 11R テストステークス(J・G1)"],
       ["地方の Jpn2", "Jpn2", "中山 11R テストステークス(Jpn2)"],
+      ["地方の国際 GI", "GI", "中山 11R テストステークス(GI)"],
       ["地方の重賞", "重賞", "中山 11R テストステークス(重賞)"],
       ["OP は付けない", "OP", "中山 11R テストステークス"],
       ["L は付けない", "L", "中山 11R テストステークス"],
@@ -733,7 +734,7 @@ describe("buildSummaryEmbed(AC-D3・AC-D5: 事前分析のまとめ)", () => {
   });
 
   describe("地方の交流重賞と普通のレースの分け方(Issue #568)", () => {
-    // 判定は自動実行の対象の判定(`filterJpnOnlyEntries` の `isJpnGrade`)と同じ。grade が Jpn1〜3 の行だけが交流重賞。
+    // 判定は自動実行の対象の判定(`filterJpnOnlyEntries` の `isJpnGrade`)と同じ。grade が Jpn1〜3 か地方の国際 G1〜G3 の行だけが交流重賞。
     const funabashi = (n: number, over: Partial<Row> = {}): Row =>
       row({ raceId: `2026431102${String(n).padStart(2, "0")}`, venue: "nar", venueName: "船橋", raceNumber: n, raceName: `船橋${n}`, startTime: `${String(10 + n).padStart(2, "0")}:00`, state: "planned", disposition: "scheduled", ...over });
     const centralVenueEmpty = venue({ venue: "central", listed: 0, targeted: 0 });

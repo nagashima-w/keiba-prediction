@@ -40,7 +40,7 @@ export interface ExtraHeader {
   readonly raceNumber: number | null;
   /** レース名(`.RaceName` の本文。中央は h1・地方は div。格のアイコンの文字は除く)。 */
   readonly name: string | null;
-  /** 格。`<title>` の括弧(G1・G2・G3・JG1〜3・Jpn1〜3・L)。無ければ null。 */
+  /** 格。`<title>` の括弧(G1・G2・G3・JG1〜3・Jpn1〜3・L)。地方の国際 G1〜G3 の表記 GI〜GIII(英字の大文字の I)は G1〜G3 にそろえる(Issue #910)。無ければ null。 */
   readonly grade: string | null;
   readonly startTime: string | null;
   readonly courseType: "芝" | "ダ" | "障" | null;
@@ -235,13 +235,17 @@ function parseLapTable($: CheerioAPI): LapTable {
   return { lapTimes: sec.map((t) => t / 10), lapDistances: distances as number[], pace };
 }
 
+/** ローマ数字(英字の I の並び)の格 → 中央と同じ表記。下流(戦績のレース名の括弧など)が 1 つの表記で扱えるようにする。 */
+const INTERNATIONAL_GRADE: Readonly<Record<string, string>> = { GI: "G1", GII: "G2", GIII: "G3" };
+
 function parseHeader($: CheerioAPI, kind: RaceIdVenueKind): ExtraHeader {
   // title: `天皇賞（秋）(G1) 結果・払戻 | 2021年10月31日 東京11R レース情報(JRA) - netkeiba`
   const title = norm($("title").first().text());
   const dm = /(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(title);
   const date = dm ? `${dm[1]}-${dm[2]!.padStart(2, "0")}-${dm[3]!.padStart(2, "0")}` : null;
   const vm = /\d{1,2}日\s*([^\s\d]+?)(\d{1,2})R/.exec(title);
-  const gm = /\((G[123]|JG[123]|Jpn[123]|L)\)/.exec(title);
+  // 地方の国際 G1〜G3 は出馬表で "GI"〜"GIII"(Issue #907)。結果ページの title の実物の表記は未確認なので、両方を受ける。
+  const gm = /\((G[123]|GI{1,3}|JG[123]|Jpn[123]|L)\)/.exec(title);
 
   const $h1 = $(".RaceName").first().clone();
   $h1.find("*").remove();
@@ -292,7 +296,7 @@ function parseHeader($: CheerioAPI, kind: RaceIdVenueKind): ExtraHeader {
     venueName: vm ? vm[1]! : null,
     raceNumber: vm ? Number(vm[2]) : null,
     name,
-    grade: gm ? gm[1]! : null,
+    grade: gm ? (INTERNATIONAL_GRADE[gm[1]!] ?? gm[1]!) : null,
     startTime: tm ? `${tm[1]!.padStart(2, "0")}:${tm[2]}` : null,
     courseType: cm ? (cm[1] as "芝" | "ダ" | "障") : null,
     distance: cm ? Number(cm[2]) : null,

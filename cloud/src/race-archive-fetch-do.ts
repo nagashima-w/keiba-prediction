@@ -175,8 +175,8 @@ export class RaceArchiveFetchDO extends DurableObject<RaceArchiveFetchEnv> {
 }
 
 /**
- * 地方の交流重賞(Jpn1・Jpn2・Jpn3)の過去の結果の取得の DO(Issue #635)。**中央の DO の子クラス**で、配線(gate・保存・通知)はそのまま使い、設定だけを地方用にする
- * (`kind: "nar"`。地方のホストから、カレンダー → 開催日の一覧 → 一覧の Jpn のレースの結果ページの順に取る)。別のクラス・別のインスタンス(固定名 `nar`)なので、SQLite・アラーム・停止の状態は中央と混ざらない。
+ * 地方の交流重賞(Jpn1〜3 と地方の国際 G1〜G3)の過去の結果の取得の DO(Issue #635)。**中央の DO の子クラス**で、配線(gate・保存・通知)はそのまま使い、設定だけを地方用にする
+ * (`kind: "nar"`。地方のホストから、カレンダー → 開催日の一覧 → 一覧の交流重賞のレースの結果ページの順に取る)。別のクラス・別のインスタンス(固定名 `nar`)なので、SQLite・アラーム・停止の状態は中央と混ざらない。
  * 設定は地方用の var(`RACE_ARCHIVE_NAR_*`。中央の var は読まない)。クラス名は migration(wrangler.toml の `new_sqlite_classes`。タグ v16)に固定される。
  * 日単位の DO への呼び出し(`planProgress`)は、地方は開催日の朝を休む判定を行わないので、本番では呼ばれない。
  */

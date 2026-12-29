@@ -12,6 +12,8 @@ const fx = loadFixture;
 
 const CENTRAL_2021 = fx("history_central_result_202105040811.html");
 const NAR_2021 = fx("history_nar_result_202146110310.html");
+/** 合成フィクスチャ(Jpn1 の表記を GI にしたもの。Issue #910)。 */
+const NAR_GI = fx("synthetic_history_nar_result_20211103_g1.html");
 
 describe("補助パーサ: 中央 2021 年(天皇賞(秋))の見出し", () => {
   const { header } = parseResultExtra(CENTRAL_2021, "central");
@@ -255,6 +257,28 @@ describe("補助パーサ: 地方(Jpn1 JBC クラシック・通過順の列が�
     expect(extra.rows[1]).toMatchObject({ jockeyName: "Ｍ．デム", jockeyId: "05212", marginRaw: "1/2", bodyWeightDiff: 7 });
     expect(extra.rows[5]!.trainerId).toBe("a02f0");
     expect(extra.rows[9]!.jockeyId).toBe("a00d0");
+  });
+});
+
+describe("補助パーサ: 地方の国際 G1〜G3(格が英字の大文字の I。合成フィクスチャ。Issue #910)", () => {
+  it("title の (GI) は、中央と同じ \"G1\" にそろえる", () => {
+    expect(NAR_GI).toContain("<title>JBCクラシック(GI) 結果・払戻");
+    expect(parseResultExtra(NAR_GI, "nar").header.grade).toBe("G1");
+  });
+
+  it.each([
+    ["GII", "G2"],
+    ["GIII", "G3"],
+  ])("(%s) は %s", (written, expected) => {
+    const html = NAR_GI.replace("<title>JBCクラシック(GI) 結果・払戻", `<title>JBCクラシック(${written}) 結果・払戻`);
+    expect(html).toContain(`<title>JBCクラシック(${written}) 結果・払戻`);
+    expect(parseResultExtra(html, "nar").header.grade).toBe(expected);
+  });
+
+  it.each(["GIIII", "JGI", "gi"])("実測に無い (%s) は格にしない", (written) => {
+    const html = NAR_GI.replace("<title>JBCクラシック(GI) 結果・払戻", `<title>JBCクラシック(${written}) 結果・払戻`);
+    expect(html).toContain(`<title>JBCクラシック(${written}) 結果・払戻`);
+    expect(parseResultExtra(html, "nar").header.grade).toBeNull();
   });
 });
 
