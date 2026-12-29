@@ -387,7 +387,8 @@ describe("t8・t9: 保存先(D1)で、調教師の成績を日をまたいで共
     const start = source.indexOf("new RaceDayCore({");
     expect(start).toBeGreaterThan(-1);
     const construction = source.slice(start, source.indexOf("});", start));
-    expect(construction).toMatch(/trainerStore:\s*new D1TrainerResultsStore\(\{\s*db:\s*env\.DB\s*\}\)/);
+    // Issue #729 段階 B: 保存先は createPersonStatsStores で作る。作った保存先が D1 の netkeiba の表を使うことは person-year-stats-store.test.ts が固定する
+    expect(construction).toMatch(/\.\.\.createPersonStatsStores\(env\.DB, env\.PERSON_YEAR_READ_ENABLED\)/);
   });
 
   it("重みが 0 なら保存先にも触れない(読みも書きもしない)", async () => {
