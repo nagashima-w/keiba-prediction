@@ -16,8 +16,7 @@ const DATE = "20261230";
 
 describe("場の名前から race_id", () => {
   it("平地 14 場の対応表を持ち、ばんえい(帯広ば・65)は入れない", () => {
-    expect(Object.keys(NAR_VENUE_CODES)).toHaveLength(14);
-    expect(Object.values(NAR_VENUE_CODES).sort()).toEqual(["30", "35", "36", "42", "43", "44", "45", "46", "47", "48", "50", "51", "54", "55"]);
+    expect(NAR_VENUE_CODES).toEqual({ 門別: "30", 盛岡: "35", 水沢: "36", 浦和: "42", 船橋: "43", 大井: "44", 川崎: "45", 金沢: "46", 笠松: "47", 名古屋: "48", 園田: "50", 姫路: "51", 高知: "54", 佐賀: "55" });
   });
   it("race_id は 年 + 場コード + 月日 + レース番号 2 桁", () => {
     expect(narRaceIdOf("水沢", DATE, "4")).toBe("202636123004");
@@ -92,6 +91,13 @@ describe("壊れたファイル", () => {
   });
   it("展開の大きさの上限を超える → too-large", async () => {
     expect(await kindOf(SAMPLE, { maxInflatedBytes: 100 })).toBe("too-large");
+  });
+  it("見出しの大きさが偽り(小さい)でも、展開しながら上限で打ち切る → too-large", async () => {
+    const zip = zipOf("a.csv", narCsv(Array.from({ length: 100 }, () => "水沢,20261230,1,単勝,1,,,2.0,,1")));
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    const central = view.getUint32(zip.byteLength - 22 + 16, true);
+    view.setUint32(central + 24, 10, true); // 中央ディレクトリの展開後の大きさ
+    expect(await kindOf(zip, { maxInflatedBytes: 1000 })).toBe("too-large");
   });
   it("列の見出しが違う → bad-csv", async () => {
     expect(await kindOf(zipOf("a.csv", narCsv(["x"], "別の,見出し")))).toBe("bad-csv");

@@ -8,8 +8,11 @@
 import { oddsSnapshotDueMs, type OddsSnapshotState } from "./race-day-odds-snapshot";
 import type { SqlLike } from "./sql-like";
 
-/** 当日ファイルの取得の最小の間隔(公式の説明書: 当日ファイルは 2 分に 1 回まで)。1 本に全場・全レースが入るので、全体で 1 つの間隔。 */
-export const NAR_ODDS_FETCH_INTERVAL_MS = 120_000;
+/**
+ * 当日ファイルの取得の最小の間隔。公式の説明書は当日ファイルを 2 分に 1 回までとする。最後の取得時刻は送信の直前の `now` で記録するため、120 秒ちょうどだと実際の送信の間隔がわずかに下回りうるので 5 秒の余裕を持たせる。
+ * 1 本に全場・全レースが入るので、全体で 1 つの間隔。
+ */
+export const NAR_ODDS_FETCH_INTERVAL_MS = 125_000;
 export const NAR_ODDS_SNAPSHOT_LEAD_MINS = [10, 5] as const;
 export type NarOddsLeadMin = (typeof NAR_ODDS_SNAPSHOT_LEAD_MINS)[number];
 /** `race_day_meta` に持つ、最後に取りに行った時刻の鍵。 */

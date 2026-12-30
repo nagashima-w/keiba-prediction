@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { GateResult } from "../src/gate-core";
 import type { GateLike } from "../src/gate-fetch";
+import type { JraOddsFetcher } from "../src/jra-odds-fetch";
 import type { NarOddsFetcher } from "../src/nar-odds-fetch";
-import type { OddsSnapshotPayload } from "../src/race-day-odds-snapshot";
+import { OddsSnapshotStore, type OddsSnapshotPayload } from "../src/race-day-odds-snapshot";
 import { RaceDayCore, type AnalysisSink, type RaceDayDeps } from "../src/race-day-core";
 import { DEFAULT_CLOUD_SETTINGS } from "../src/settings";
 import { openNodeSql, type NodeSql } from "./node-sql";
@@ -67,7 +68,7 @@ afterEach(() => {
   for (const sql of opened.splice(0)) sql.close();
 });
 
-function harness(overrides: { nar?: boolean; races?: readonly Race[] } = {}) {
+function harness(overrides: { nar?: boolean; central?: boolean; races?: readonly Race[] } = {}) {
   const sql = openNodeSql();
   opened.push(sql);
   const clock = { now: jst("09:00") };
@@ -89,7 +90,23 @@ function harness(overrides: { nar?: boolean; races?: readonly Race[] } = {}) {
       return { ok: true, fileEpochSec: null, bytes: zipOf("a.csv", narCsv([`水沢,${DATE},1,単勝,1,,,2.0,,1`, `大井,${DATE},1,単勝,1,,,3.0,,1`])) };
     },
   };
+  // 中央の取得は必ず失敗する(再試行待ちになるだけで、段が動いたかが分かればよい)。
+  const jra: JraOddsFetcher = {
+    open: () => ({
+      requestCount: 0,
+      listVenues: async () => {
+        throw new Error("中央の取得は使えない");
+      },
+      listRaces: async () => {
+        throw new Error("中央の取得は使えない");
+      },
+      fetchOdds: async () => {
+        throw new Error("中央の取得は使えない");
+      },
+    }),
+  };
   const deps: RaceDayDeps = {
+    ...(overrides.central === true ? { fetchJraOdds: jra, oddsSnapshotSink: { save: async () => undefined } } : {}),
     sql,
     now: () => clock.now,
     gate,
@@ -153,7 +170,7 @@ describe("時刻が来たら記録する", () => {
     ]);
     expect(h.alarm.at).toBe(jst("10:25"));
   });
-  it("地方の間隔待ちの間は取得せず、アラームは前の取得の 2 分後", async () => {
+  it("地方の間隔待ちの間は取得せず、アラームは前の取得の 125 秒後", async () => {
     const h = harness({ races: [MIZUSAWA, { ...OI, time: "10:31" }] });
     await h.planThrough();
     h.clock.now = jst("10:20");
@@ -162,6 +179,17 @@ describe("時刻が来たら記録する", () => {
     const outcome = await h.core.runNextStep();
     expect(outcome.kind).toBe("idle");
     expect(h.fetches).toHaveLength(1);
-    expect(h.alarm.at).toBe(jst("10:22"));
+    expect(h.alarm.at).toBe(jst("10:22") + 5_000);
+  });
+  it("中央の記録の時刻と地方の記録の時刻が同じときは、中央の段が先に動く", async () => {
+    const h = harness({ central: true, races: [MIZUSAWA] });
+    await h.planThrough();
+    expect(new OddsSnapshotStore(h.sql).register({ raceId: "202606040901", kaisaiDate: DATE, startMs: jst("10:30"), now: h.clock.now })).toBe(true);
+    h.sql.exec("DELETE FROM race_day_odds_snap WHERE lead_min <> 10"); // 同じ時刻(10:20)の行だけを残す
+    h.clock.now = jst("10:20");
+    expect(await h.core.runNextStep()).toMatchObject({ mode: "odds-snapshot" });
+    expect(h.fetches).toEqual([]);
+    expect(await h.core.runNextStep()).toMatchObject({ mode: "nar-odds-snapshot" });
+    expect(h.fetches).toHaveLength(1);
   });
 });

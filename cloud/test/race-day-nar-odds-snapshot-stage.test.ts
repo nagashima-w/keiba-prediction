@@ -134,7 +134,7 @@ describe("2 分に 1 回の間隔", () => {
     await h.stage.runStep();
     expect(h.lastFetchAtFetchStart).toEqual([jst("09:50")]);
   });
-  it("前の取得から 120 秒未満なら取らずに pending のまま。アラームの候補は、行の時刻ではなく前の取得 + 120 秒で、「今」にならない", async () => {
+  it("前の取得から 125 秒未満なら取らずに pending のまま(2 分に余裕を持たせる)。アラームの候補は、行の時刻ではなく前の取得 + 125 秒で、「今」にならない", async () => {
     const h = harness();
     register(h, R1, "10:00");
     register(h, R2, "10:01");
@@ -147,11 +147,13 @@ describe("2 分に 1 回の間隔", () => {
     await h.stage.runStep();
     expect(h.fetches).toHaveLength(1);
     expect(states(h).find((s) => s[0] === R2 && s[1] === 10)![2]).toBe("pending");
-    h.clock.now = jst("09:52");
+    h.clock.now = jst("09:52"); // ちょうど 120 秒ではまだ取らない
+    expect(h.stage.runnable()).toBe(false);
+    h.clock.now = jst("09:52") + 5_000;
     expect(h.stage.runnable()).toBe(true);
     await h.stage.runStep();
-    expect(h.fetches).toEqual([jst("09:50"), jst("09:52")]);
-    expect(NAR_ODDS_FETCH_INTERVAL_MS).toBe(120_000);
+    expect(h.fetches).toEqual([jst("09:50"), jst("09:52") + 5_000]);
+    expect(NAR_ODDS_FETCH_INTERVAL_MS).toBe(125_000);
   });
   it("行の時刻のほうが後なら、アラームの候補は行の時刻", async () => {
     const h = harness();
@@ -166,12 +168,12 @@ describe("2 分に 1 回の間隔", () => {
 });
 
 describe("失敗と打ち切り", () => {
-  it("取得の失敗は 2 分おきに再試行し、5 分前の行は発走まで、10 分前の行は 5 分前の時刻までで failed にする(詳細は最後の試行)", async () => {
+  it("取得の失敗は 125 秒おきに再試行し、5 分前の行は発走まで、10 分前の行は 5 分前の時刻までで failed にする(詳細は最後の試行)", async () => {
     const h = harness();
     register(h, R1, "10:00");
     h.result = () => ({ ok: false, kind: "http", http: 503 });
     await drain(h, jst("09:50"));
-    expect(h.fetches).toEqual([jst("09:50"), jst("09:52"), jst("09:54"), jst("09:56"), jst("09:58")]);
+    expect(h.fetches).toEqual([jst("09:50"), jst("09:52") + 5_000, jst("09:54") + 10_000, jst("09:56") + 15_000, jst("09:58") + 20_000]);
     const done = h.saved.flat();
     expect(done.map((p) => [p.leadMin, p.status, p.reason, p.attempts])).toEqual([
       [10, "failed", "fetch-failed", 3],
@@ -211,7 +213,7 @@ describe("失敗と打ち切り", () => {
     ]);
     expect(h.fetches).toHaveLength(1);
   });
-  it("ファイルにそのレースが無ければ 2 分おきに再試行し、尽きたら failed(k は not-listed)。ほかのレースは ok", async () => {
+  it("ファイルにそのレースが無ければ 125 秒おきに再試行し、尽きたら failed(k は not-listed)。ほかのレースは ok", async () => {
     const h = harness();
     register(h, R1, "10:00");
     register(h, R2, "10:00");
@@ -233,7 +235,7 @@ describe("失敗と打ち切り", () => {
     h.result = () => (n++ === 0 ? { ok: true, bytes: new TextEncoder().encode("<html>"), fileEpochSec: null } : okZip());
     h.clock.now = jst("09:50");
     expect(await h.stage.runStep()).toMatchObject({ result: "retry" });
-    h.clock.now = jst("09:52");
+    h.clock.now = jst("09:52") + 5_000;
     await h.stage.runStep();
     expect(h.saved.flat()).toMatchObject([{ leadMin: 10, status: "ok", attempts: 2 }]);
   });

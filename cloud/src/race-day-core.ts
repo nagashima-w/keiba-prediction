@@ -305,7 +305,7 @@ export interface AlarmInputs {
  *  - 日報の時刻の下限 → **未来のときだけ**その時刻(過去は候補にしない。Issue #291)
  *  - 下限を過ぎて、その下限での判定が未了(`reportJudgePending`。Issue #298) → now(判定を1回行うと印が付いて消える。呼び出し側が、タスクが無いときだけ真にする)
  *  - 締切の直前の再計算の次の時刻(`closeAtMs`。Issue #338) → `max(それ, now)`(仕事の有無によらず候補。起きたら必ず状態が進む)
- *  - 発走前のオッズの記録の次の時刻(`oddsSnapAtMs`。Issue #732。地方の記録〈#919。前の取得の 2 分後より前にしない〉との早いほう) → `max(それ, now)`(同上)
+ *  - 発走前のオッズの記録の次の時刻(`oddsSnapAtMs`。Issue #732。地方の記録〈#919。前の取得の 125 秒後より前にしない〉との早いほう) → `max(それ, now)`(同上)
  *  - 掃除の期限 → `max(それ, now)`。**ただし、仕事(即時・再試行待ち)があるあいだは候補にしない**: 仕事が終われば `armAlarm` が掃除の期限を延ばして張り直す。
  *    古い掃除の期限を候補に入れると、再試行待ちの間隔を無効にして、すぐ起こしてしまう(今の `armAlarm` もそうしている)。
  */
@@ -512,7 +512,7 @@ export interface RaceDayDeps {
   readonly oddsSnapshotSink?: OddsSnapshotSink;
   /**
    * 地方(ばんえいを除く)の発走 10 分前・5 分前の単勝・複勝の記録(Issue #919)の、当日オッズファイルの取得口と保存先。**両方があるときだけ**表と段を作る(var `NAR_ODDS_ENABLED` が `"0"` のとき、ラッパは渡さない)。
-   * 全体で 2 分に 1 回の取得の間隔は、段が `race_day_meta` の最後の取得時刻で守る。
+   * 全体で 2 分に 1 回の取得の間隔(余裕を持たせて 125 秒)は、段が `race_day_meta` の最後の取得時刻で守る。
    */
   readonly fetchNarOdds?: NarOddsFetcher;
   readonly narOddsSnapshotSink?: NarOddsSnapshotSink;
@@ -1712,7 +1712,7 @@ export class RaceDayCore {
         return outcome;
       }
     }
-    // 地方の発走 10 分前・5 分前のオッズの記録(Issue #919)。中央の記録の次。当日ファイル 1 本で時刻の来た行をまとめて埋める。前の取得から 2 分未満なら動かさず、次の段に進む。
+    // 地方の発走 10 分前・5 分前のオッズの記録(Issue #919)。中央の記録の次。当日ファイル 1 本で時刻の来た行をまとめて埋める。前の取得から 125 秒未満なら動かさず、次の段に進む。
     if (this.narOddsStage?.runnable() === true) {
       const outcome = await this.narOddsStage.runStep();
       await this.armAlarm();
