@@ -148,6 +148,10 @@ import type { JraFailureNotifier } from "./jra-entries-failure";
 import type { JraEntriesStoreLike } from "./jra-entries-repository";
 import { NAR_TRIFECTA_AXES_PER_STEP, NarTrifectaStore } from "./race-day-nar-trifecta";
 import { JraOddsStageStore, jraOddsPagesFor } from "./race-day-jra-odds";
+import type { NarOddsFetcher } from "./nar-odds-fetch";
+import type { NarOddsSnapshotSink } from "./odds-snapshot-repository";
+import { NAR_ODDS_LAST_FETCH_KEY, NarOddsSnapshotStore } from "./race-day-nar-odds-snapshot";
+import { NarOddsSnapshotStage, type NarOddsStepOutcome } from "./race-day-nar-odds-snapshot-stage";
 import { createJraOddsOverride } from "./jra-odds-cache";
 import { JraOddsStage } from "./race-day-jra-odds-stage";
 import { ColoOfDay } from "./jra-colo";
@@ -301,7 +305,7 @@ export interface AlarmInputs {
  *  - 日報の時刻の下限 → **未来のときだけ**その時刻(過去は候補にしない。Issue #291)
  *  - 下限を過ぎて、その下限での判定が未了(`reportJudgePending`。Issue #298) → now(判定を1回行うと印が付いて消える。呼び出し側が、タスクが無いときだけ真にする)
  *  - 締切の直前の再計算の次の時刻(`closeAtMs`。Issue #338) → `max(それ, now)`(仕事の有無によらず候補。起きたら必ず状態が進む)
- *  - 発走前のオッズの記録の次の時刻(`oddsSnapAtMs`。Issue #732) → `max(それ, now)`(同上)
+ *  - 発走前のオッズの記録の次の時刻(`oddsSnapAtMs`。Issue #732。地方の記録〈#919。前の取得の 2 分後より前にしない〉との早いほう) → `max(それ, now)`(同上)
  *  - 掃除の期限 → `max(それ, now)`。**ただし、仕事(即時・再試行待ち)があるあいだは候補にしない**: 仕事が終われば `armAlarm` が掃除の期限を延ばして張り直す。
  *    古い掃除の期限を候補に入れると、再試行待ちの間隔を無効にして、すぐ起こしてしまう(今の `armAlarm` もそうしている)。
  */
@@ -507,6 +511,12 @@ export interface RaceDayDeps {
    */
   readonly oddsSnapshotSink?: OddsSnapshotSink;
   /**
+   * 地方(ばんえいを除く)の発走 10 分前・5 分前の単勝・複勝の記録(Issue #919)の、当日オッズファイルの取得口と保存先。**両方があるときだけ**表と段を作る(var `NAR_ODDS_ENABLED` が `"0"` のとき、ラッパは渡さない)。
+   * 全体で 2 分に 1 回の取得の間隔は、段が `race_day_meta` の最後の取得時刻で守る。
+   */
+  readonly fetchNarOdds?: NarOddsFetcher;
+  readonly narOddsSnapshotSink?: NarOddsSnapshotSink;
+  /**
    * 別の Worker への「計算を頼む口」(Issue #796。本番は `createModelHook`。バインディングが無い構成では渡さない=何もしない)。
    * 分析を保存してタスクを done にした後に `card` を、発走の 10 分前・5 分前の記録を保存した後に `odds` を、それぞれ 1 回呼ぶ。口は投げない作りで、投げてもここで握る(アラームの成否・再試行に影響しない)。
    */
@@ -580,6 +590,8 @@ export type StepOutcome =
     }
   /** 事前分析の計画の段階の1ステップ(Issue #203。`mode: "plan"`。形と各値の意味は {@link PlanStepOutcome})。 */
   | PlanStepOutcome
+  /** 地方の発走前のオッズの記録の 1 ステップ(Issue #919。`mode: "nar-odds-snapshot"`。形は {@link NarOddsStepOutcome})。 */
+  | NarOddsStepOutcome
   /** 通知の送信(Issue #205。`mode: "notify"`。形と各値の意味は {@link NotifyStepOutcome})。 */
   | NotifyStepOutcome
   /** 結果の取り込みの 1 ステップ(Issue #208。`mode: "result"`。形と各値の意味は {@link ResultStepOutcome})。 */
@@ -864,6 +876,7 @@ export class RaceDayCore {
    */
   private readonly oddsSnapStore: OddsSnapshotStore | undefined;
   private readonly oddsSnapStage: OddsSnapshotStage | undefined;
+  private readonly narOddsStage: NarOddsSnapshotStage | undefined;
   /** Cloudflare の拠点(Issue #804。その日の最初の JRA の取得の前に 1 回取る)。`fetchColo` が無ければ undefined。 */
   private readonly colo: ColoOfDay | undefined;
   /** 別の Worker への依頼の口(Issue #796)。無ければ何もしない。 */
@@ -1031,6 +1044,25 @@ export class RaceDayCore {
         ...(modelHook === undefined ? {} : { onSaved: (raceId: string, minutesBefore: 5 | 10) => modelHook.odds(raceId, minutesBefore) }),
       });
     }
+    // 地方の発走前のオッズの記録の段階(Issue #919)。取得口と保存先があるときだけ、表(新しい表だけ)と段階を作る。
+    this.narOddsStage =
+      deps.fetchNarOdds === undefined || deps.narOddsSnapshotSink === undefined
+        ? undefined
+        : new NarOddsSnapshotStage({
+            store: new NarOddsSnapshotStore(this.sql),
+            now: this.now,
+            onWarn,
+            fetcher: deps.fetchNarOdds,
+            sink: deps.narOddsSnapshotSink,
+            lastFetch: {
+              get: () => {
+                const text = this.metaGet(NAR_ODDS_LAST_FETCH_KEY);
+                return text === null ? null : Number(text);
+              },
+              set: (ms) => this.metaSet(NAR_ODDS_LAST_FETCH_KEY, String(ms)),
+            },
+            colo: () => this.colo?.get() ?? null,
+          });
     // JRA のオッズの段階(Issue #675。新しい表だけ。取得口を渡したときだけ動く)。
     this.jraOdds = new JraOddsStageStore(this.sql);
     this.jraOddsEnabled = deps.fetchJraOdds !== undefined;
@@ -1119,6 +1151,7 @@ export class RaceDayCore {
       retryDelayMs: RETRY_DELAY_MS,
       maxTasksPerDay: MAX_TASKS_PER_DAY,
       ...(this.oddsSnapStage === undefined ? {} : { registerOddsSnapshot: (raceId: string, kaisaiDate: string, startMs: number) => this.oddsSnapStage!.register(raceId, kaisaiDate, startMs) }),
+      ...(this.narOddsStage === undefined ? {} : { registerNarOddsSnapshot: (raceId: string, kaisaiDate: string, startMs: number) => this.narOddsStage!.register(raceId, kaisaiDate, startMs) }),
     });
     // 救済の段階(Issue #399〈R-9e の e3〉。表の作成は上の `PlanStore`・`NotifyStore` だけ)。通知は材料(`putReady`)を積むだけで、送信の口(`notifier`)は渡さず、有無だけを値で渡す。`setAlarm` 系・取得口・キャッシュ系も渡さない。
     this.rescueStage = new RescueStage({
@@ -1679,6 +1712,12 @@ export class RaceDayCore {
         return outcome;
       }
     }
+    // 地方の発走 10 分前・5 分前のオッズの記録(Issue #919)。中央の記録の次。当日ファイル 1 本で時刻の来た行をまとめて埋める。前の取得から 2 分未満なら動かさず、次の段に進む。
+    if (this.narOddsStage?.runnable() === true) {
+      const outcome = await this.narOddsStage.runStep();
+      await this.armAlarm();
+      return outcome;
+    }
     // 馬場の取得(Issue #294)。開催日の 09:00 から 10 分おきに 12:00 まで、当日の値がそろうまで取り直す(Issue #480)。**タスクより前**: 発走前の分析(LLM)に当日の値を間に合わせる。
     // 最初の発走前の分析の期限より後の枠もあるが、その分析は取得を待たずに値なしで進む(分析を遅らせない)。
     // 動けるのは、取得口・保存先があり、中央の開催日で、今日が開催日で、次の枠の時刻が来ていて、まだそろっていないときだけ({@link BabaStage.runnable})。失敗しても例外にせず、次の起床でタスクが進む。
@@ -1894,7 +1933,7 @@ export class RaceDayCore {
       reportHoldAtMs: this.reportHold.pendingAlarmAt(),
       reportJudgePending: rows.length === 0 && this.reportHold.judgePending(),
       closeAtMs: this.close.nextAtMs(),
-      oddsSnapAtMs: this.oddsSnapStore?.nextAtMs() ?? null,
+      oddsSnapAtMs: this.earliest(this.oddsSnapStore?.nextAtMs() ?? null, this.narOddsStage?.nextAtMs() ?? null),
     });
     if (at !== null) {
       await this.setAlarm(at);

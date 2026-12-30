@@ -19,6 +19,7 @@ import { D1BabaStore } from "./baba-repository";
 import { D1JockeyNamesStore } from "./jockey-names-repository";
 import { D1KaisaiDaysStore } from "./kaisai-days-repository";
 import { D1TrainerNamesStore } from "./trainer-names-repository";
+import { createNarOddsFetcher, isNarOddsDisabled } from "./nar-odds-fetch";
 import { D1OddsSnapshotStore } from "./odds-snapshot-repository";
 import { createJraEntriesFetcher } from "./jra-entries-fetch";
 import { fetchTraceColo } from "./jra-colo";
@@ -79,6 +80,10 @@ export interface RaceDayEnv {
    * 無効のときは JRA に出ず、計算も netkeiba のオッズだけを使う(今までと同じ動き。D1 の取得元の記録も付かない)。判定は {@link isJraOddsDisabled}。
    */
   JRA_ODDS_ENABLED?: string;
+  /**
+   * 地方の発走前の単勝・複勝のオッズを、地方競馬情報サイトの当日ファイルから記録するか(Worker の var。Issue #919。`wrangler.toml` の [vars])。**文字列 `"0"` だけ**が無効。判定は {@link isNarOddsDisabled}。
+   */
+  NAR_ODDS_ENABLED?: string;
   /**
    * JRA への取得(馬場・発走前のオッズ・拠点の確認)を中継の DO(`JRA_FETCH_PROXY`)経由にするか(Worker の var。Issue #815。`wrangler.toml` の [vars])。**文字列 `"1"` のときだけ**中継を使う。
    * 未設定・`"0"`・それ以外は今までどおり直接 fetch する。`"1"` でも binding が無い構成では直接 fetch する(警告 1 行)。判定は {@link isJraFetchViaProxy}。
@@ -144,6 +149,8 @@ export class RaceDay extends DurableObject<RaceDayEnv> {
       warn: (message) => console.warn(message),
     }).fetch;
     const jraFetchers = createJraFetchers({ oddsEnabled: !isJraOddsDisabled(env.JRA_ODDS_ENABLED), fetch: jraFetch });
+    // 地方の当日オッズファイルの取得(Issue #919)。keiba.go.jp に直接出る(netkeiba の窓口も、JRA の中継も通さない)。URL と User-Agent は取得口の中にだけある。
+    const narOddsStore = isNarOddsDisabled(env.NAR_ODDS_ENABLED) ? undefined : new D1OddsSnapshotStore({ db: env.DB });
     const modelHook = createModelHook(env.MODEL, (message) => console.warn(message));
     this.core = new RaceDayCore({
       sql: ctx.storage.sql,
@@ -190,6 +197,8 @@ export class RaceDay extends DurableObject<RaceDayEnv> {
       // 発走 10 分前・5 分前の単勝・複勝の全頭のオッズの保存先(Issue #732。D1 の odds_snapshots〈migration 0046〉。追記だけ)。上の `fetchJraOdds` があるときだけ動く(var JRA_ODDS_ENABLED が "0" のときは何もしない)。
       // 表が無い間(migration の適用前に Worker が先に出た場合)は、保存が失敗して再試行のあと諦めるだけで、分析は止まらない。
       oddsSnapshotSink: new D1OddsSnapshotStore({ db: env.DB }),
+      // 地方の発走 10 分前・5 分前の単勝・複勝の記録(Issue #919)。保存先は中央と同じ odds_snapshots。var NAR_ODDS_ENABLED が "0" のときは渡さない。
+      ...(narOddsStore === undefined ? {} : { fetchNarOdds: createNarOddsFetcher({ fetch: (url, init) => fetch(url, init) }), narOddsSnapshotSink: narOddsStore }),
       // 別の Worker への依頼(Issue #796)。MODEL が無い構成では渡さない(何もしない)。
       ...(modelHook === undefined ? {} : { modelHook }),
       jraEntriesStore: new D1JraEntriesStore({ db: env.DB }),

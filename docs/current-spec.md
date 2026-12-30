@@ -1568,6 +1568,19 @@ HTTP 400 になるため(#160)、DO の中の TCP ソケット(`cloudflare:socke
 - **範囲外(別の Issue)**: ワイド・馬単の全組のオッズ(馬連・枠連は #751 で足した。上)、当日の材料(馬体重とその増減・馬場・天気・取消・除外後の頭数・騎手の乗り替わり)。
 - **検査**: `cloud/test/race-day-odds-snapshot.test.ts`(表・馬ごとの配列・形の検証)・`race-day-odds-snapshot-stage.test.ts`(1 ステップ。10 分前と 5 分前の優先・再試行・too-late・保存の再試行)・`race-day-odds-snapshot-core.test.ts`(確定が予定を積む・時刻が来たら記録する)・`odds-snapshot-repository.integration.test.ts`(ローカルの D1。先着・書き込みの行数)。馬の ID の読み取りは `packages/core/test/scraper/parse-jra-odds.test.ts`。
 
+### 地方の発走 10 分前・5 分前の単勝・複勝の記録(#919。**版数は 1.44.0 のまま**〈凍結〉)
+
+- **対象**は地方(ばんえいを除く)の全レースの全頭の単勝と複勝です。組合せは取りません。発走時刻は一覧の時刻を使います。計画の確定のときに、発走時刻が読めるレースの予定を DO の表 `race_day_nar_odds_snap` に積みます。中央の表とは別の表で、AutoRun・通知・別の Worker への依頼には関わりません。
+- **取得元**は地方競馬情報サイトの公式のデータダウンロード機能の当日オッズファイルです(ZIP の中の CSV)。説明書がこの機能に限ってプログラムでの取得を認めています。robots.txt はこの場所を禁止のままにしていますが、説明書に従います(ユーザー決定 2026-12-29)。User-Agent は `keiba-ev-tool` を名乗ります。ほかのページのスクレイピングはしません。
+- **間隔**: 当日ファイルは全体で 2 分に 1 回までです。1 本に全場・全レースが入るので、時刻の来た行をまとめて埋めます。最後の取得時刻は取りに行く前に DO に書きます。2 分未満の行は待ち、アラームは前の取得の 2 分後より前に張りません。
+- **再試行と打ち切り**: 取れない・ファイルにレースが無いときは 2 分後に再試行します(試行は 4 回まで。10 分前は 5 分前の時刻、5 分前は発走以降には試みません)。尽きたら `failed` です。時刻が来る前に打ち切りの時刻を過ぎていた行は `skipped`(`too-late`)です。D1 への保存は 20 秒おきに 3 回まで試し、取り直しません。
+- **保存**は中央と同じ D1 の表 `odds_snapshots` です(migration なし)。**地方の行も同じ表に混じる**ので、読む側は `race_id` の場コード(30〜55 が地方)で区別します。
+  - 取消・除外で当日ファイルに行が無い馬は `horses_json` に入りません。オッズの `0.0` は null です。馬 ID は常に null、`odds_status` も常に null です。
+  - `official_datetime` はファイル名の UNIX 秒を JST にした値です。古いファイルも弾かずに記録します。
+  - `fail_detail` の `p` は `"nar"` で、`k` には中央の語彙に加えて `bad-zip`・`bad-csv`・`not-listed` があります。
+- **止め方**: Worker の var `NAR_ODDS_ENABLED` を `"0"` にすると、表も段も作りません(本番は `"1"`、smoke の各構成は `"0"`)。
+- Cloudflare から keiba.go.jp に届くかは、公開の前には確かめていません。
+
 ### 過去の結果の毎晩の変換(#590〈#549-B3-2〉。**版数は 1.44.0 のまま**〈凍結〉。公開すると、その晩の JST 1:00 から、本番の D1 の `horse_runs` に書き込みが始まる)
 取得(#554)が R2 と目録に保存した過去の結果を、毎晩、`horse_runs` に `source = 'result'` で入れる。取得が進むたびに、未変換のレースを拾って入れ直す。**netkeiba にも gate にも出ない**(R2 と D1 だけを読み書きする)。
 - **担当は新しい DO `RaceArchiveRunsDO`**(binding `RACE_ARCHIVE_RUNS`・migration v12・単一インスタンス `main`)。純ロジックは `cloud/src/race-archive-runs-core.ts`(`RaceArchiveRunsCore`)、変換して書く部品は `race-archive-runs.ts`(#588 の `convertRaceArchives`)。取得の DO とは別のアラームで、止め合わない。

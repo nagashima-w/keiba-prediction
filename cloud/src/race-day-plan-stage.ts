@@ -79,10 +79,24 @@ export interface PlanStageDeps {
    * 同期。失敗は握る(確定を止めない。段階が警告にする)。発走を過ぎていれば積まない(段階が判断する)。
    */
   readonly registerOddsSnapshot?: (raceId: string, kaisaiDate: string, startMs: number) => boolean;
+  /** 地方の発走前のオッズの記録(Issue #919)の予定を積む。**地方の全レース**(交流重賞かどうか・計画の行の有無によらない)に、発走時刻が読めたものだけ呼ぶ。同期・失敗は握る。 */
+  readonly registerNarOddsSnapshot?: (raceId: string, kaisaiDate: string, startMs: number) => boolean;
 }
 
 /** 見回し({@link PlanStage.sweepNarMorningDone})の前回の試行の時刻(`race_day_meta`)。 */
 const SWEEP_TRY_KEY = "nar_pre_race_sweep_try_at";
+
+/** 一覧の発走時刻(`HH:MM`)のエポックミリ秒。無い・読めないときは null。 */
+function startMsOf(kaisaiDate: string, startTime: string | undefined): number | null {
+  if (startTime === undefined) {
+    return null;
+  }
+  try {
+    return startTimeEpochMs(kaisaiDate, startTime);
+  } catch {
+    return null;
+  }
+}
 
 /** 見回しが評価済みで、計画の行を足さなかったレースの race_id(`race_day_meta` の JSON 配列。Issue #573-18)。 */
 const SWEEP_SETTLED_KEY = "nar_pre_race_sweep_settled";
@@ -102,6 +116,7 @@ export class PlanStage {
   private readonly retryDelayMs: number;
   private readonly maxTasksPerDay: number;
   private readonly registerOddsSnapshot: ((raceId: string, kaisaiDate: string, startMs: number) => boolean) | undefined;
+  private readonly registerNarOddsSnapshot: ((raceId: string, kaisaiDate: string, startMs: number) => boolean) | undefined;
 
   constructor(deps: PlanStageDeps) {
     this.plan = deps.plan;
@@ -118,6 +133,7 @@ export class PlanStage {
     this.retryDelayMs = deps.retryDelayMs;
     this.maxTasksPerDay = deps.maxTasksPerDay;
     this.registerOddsSnapshot = deps.registerOddsSnapshot;
+    this.registerNarOddsSnapshot = deps.registerNarOddsSnapshot;
   }
 
   /**
@@ -214,6 +230,15 @@ export class PlanStage {
       // 発走前のオッズの記録の予定(Issue #732)。中央のレースだけ。計画の行の state(planned・skipped・cap・手動)によらない。発走時刻の無いレースは積まない。
       if (this.registerOddsSnapshot !== undefined && target.venue === "central" && row.start_ms !== null) {
         this.registerOddsSnapshot(entry.raceId, kaisaiDate, row.start_ms);
+      }
+    }
+    // 地方の発走前のオッズの記録の予定(Issue #919)。一覧の地方の全レース(ばんえいは一覧のパーサが除く)。計画の行・タスクは作らない。`entries_json` は確定の最後に捨てるので、ここで積む。
+    if (this.registerNarOddsSnapshot !== undefined) {
+      for (const entry of entriesOf("nar")) {
+        const startMs = startMsOf(kaisaiDate, entry.startTime);
+        if (startMs !== null) {
+          this.registerNarOddsSnapshot(entry.raceId, kaisaiDate, startMs);
+        }
       }
     }
     for (const venue of PLAN_VENUES) {
