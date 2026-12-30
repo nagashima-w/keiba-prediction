@@ -6,7 +6,7 @@
 --
 -- fail_detail: 取れなかったときの詳細(短い JSON。NULL = 詳細なし)。**既存の status・reason・result の値と意味は変えない**(探索・画面・テストが読む)。固定の鍵と語だけで、例外の文面・URL・応答の本文・ヘッダの値は入らない。
 --   形: {"p": 頁, "k": 種類, "h": HTTP の状態(あれば), "c": 拠点(あれば)}。鍵の順は p・k・h・c。例: {"p":"tanpuku","k":"blocked","h":403,"c":"NRT"}
---   p(頁): odds_snapshots は tanpuku(単勝・複勝。必須の頁)・discover(開催選択・レース選択。場・レースのリンクを拾う取得)・unknown / baba_fetch_attempts は cushion・moist・access・course(最初に失敗した頁)
+--   p(頁): odds_snapshots は tanpuku(単勝・複勝。必須の頁)・discover(開催選択・レース選択。場・レースのリンクを拾う取得)・unknown・nar(地方の当日オッズファイル。Issue #919) / baba_fetch_attempts は cushion・moist・access・course(最初に失敗した頁)
 --   k(種類。固定の語): dns(名前の解決。workerd の例外 `internal error`)・reset(接続の拒否・切断・TLS。workerd の例外 `Network connection lost`。三つは区別できない)・timeout・
 --     blocked(HTTP 403 で、JRA の手前の配信の防御〈Akamai〉による拒否の形。server ヘッダが Akamai、または本文の先頭 2KB に Access Denied と edgesuite)・
 --     cf-NNNN(Cloudflare 自身のエラー応答。本文が `error code: NNNN` で、NNNN は 4 桁。例 cf-1016)・http(それ以外の HTTP の失敗)・redirect・too-large・unknown(語彙に無いもの・詳細が取れなかったもの)

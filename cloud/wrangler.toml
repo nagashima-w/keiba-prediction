@@ -5,7 +5,7 @@
 #   ユーザーがダッシュボードで登録する。secret は wrangler deploy で消えない
 #   (vars にするとダッシュボードの値は次のデプロイで上書きされる)。
 #   したがって認証の設定には `secrets.required` を置かず、[vars] にも置かない(未設定なら Worker が全リクエストに 403 を返す)。
-#   [vars] に置いてよいのは、過去の結果の取得の時間帯・間隔を変える RACE_ARCHIVE_* の 3 つと、地方の交流重賞の取得の 1 晩の上限(RACE_ARCHIVE_NAR_NIGHTLY_LIMIT。Issue #635)と、追い切りの取得の 1 晩の上限と間隔(RACE_ARCHIVE_OIKIRI_NIGHTLY_LIMIT・RACE_ARCHIVE_OIKIRI_MIN_INTERVAL_MS。Issue #731)と、#642 の 1 晩の上限、JRA のオッズを使うか(JRA_ODDS_ENABLED。Issue #675)、過去のブリンカーの埋め戻しを止めるか(JRA_BLINKER_BACKFILL_ENABLED。Issue #698)だけ(下の [vars])。
+#   [vars] に置いてよいのは、過去の結果の取得の時間帯・間隔を変える RACE_ARCHIVE_* の 3 つと、地方の交流重賞の取得の 1 晩の上限(RACE_ARCHIVE_NAR_NIGHTLY_LIMIT。Issue #635)と、追い切りの取得の 1 晩の上限と間隔(RACE_ARCHIVE_OIKIRI_NIGHTLY_LIMIT・RACE_ARCHIVE_OIKIRI_MIN_INTERVAL_MS。Issue #731)と、#642 の 1 晩の上限、JRA のオッズを使うか(JRA_ODDS_ENABLED。Issue #675)、地方の当日オッズファイルの記録を動かすか(NAR_ODDS_ENABLED。Issue #919)、過去のブリンカーの埋め戻しを止めるか(JRA_BLINKER_BACKFILL_ENABLED。Issue #698)だけ(下の [vars])。
 name = "keiba-cloud"
 main = "src/worker.ts"
 compatibility_date = "2026-10-01"
@@ -176,6 +176,8 @@ JRA_BABA_PAST_BACKFILL_ENABLED = "1"
 # 開催日の DO(アムステルダムに置かれた)からの取得が Akamai の 403 で弾かれた(#804)ための対策。出馬表・過去の埋め戻しの JRA の取得と netkeiba の取得は変えない。
 # 戻し方: "0" にして承認印つきで公開する(直接の取得に戻る)。★var の名前を binding の名前(JRA_FETCH_PROXY)と同じにしない(衝突する)。
 JRA_FETCH_VIA_PROXY = "1"
+# 地方(ばんえいを除く)の発走 10 分前・5 分前の単勝・複勝のオッズの記録(Issue #919。地方競馬情報サイトの当日ファイル → odds_snapshots)。文字列 "0" だけが止める(未設定・"1" は動く)。止め方: "0" にして公開する。
+NAR_ODDS_ENABLED = "1"
 
 # 過去の結果(R2 の読み取り結果)を horse_runs に入れる毎晩の変換の Durable Object(Issue #590〈#549-B3-2〉)。`idFromName("main")` の単一インスタンス。
 # JST 1:00〜8:30 の間だけ、目録(race_archive)の未変換のレースを 1 ステップ最大 20 件、R2 から読んで horse_runs に書く(1 晩の書き込み行数の既定は 6 万行)。

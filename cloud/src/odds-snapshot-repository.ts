@@ -7,12 +7,18 @@
 import type { OddsSnapshotPayload } from "./race-day-odds-snapshot";
 
 /** D1 のうち使う部分(`D1Database` の構造的な部分集合)。 */
-export type OddsSnapshotDb = Pick<D1Database, "prepare">;
+export type OddsSnapshotDb = Pick<D1Database, "prepare" | "batch">;
 
 /** 保存の口(本番は {@link D1OddsSnapshotStore})。 */
 export interface OddsSnapshotSink {
   /** 1 レース・1 時点の記録を追記する(先着)。失敗は投げる。 */
   save(payload: OddsSnapshotPayload): Promise<void>;
+}
+
+/** 地方の記録(Issue #919)の保存の口。1 回の取得で取れた分をまとめて書く。 */
+export interface NarOddsSnapshotSink {
+  /** 追記する(先着)。D1 の呼び出しは 1 回。失敗は投げる。 */
+  saveMany(payloads: readonly OddsSnapshotPayload[]): Promise<void>;
 }
 
 /** 書き込みの SQL(テストが計画と動作を固定する)。 */
@@ -55,7 +61,7 @@ export async function readWinOdds5(db: OddsSnapshotReadDb, raceId: string): Prom
   return out.size === 0 ? null : out;
 }
 
-export class D1OddsSnapshotStore implements OddsSnapshotSink {
+export class D1OddsSnapshotStore implements OddsSnapshotSink, NarOddsSnapshotSink {
   private readonly db: OddsSnapshotDb;
 
   constructor(options: { readonly db: OddsSnapshotDb }) {
@@ -63,9 +69,18 @@ export class D1OddsSnapshotStore implements OddsSnapshotSink {
   }
 
   async save(p: OddsSnapshotPayload): Promise<void> {
-    await this.db
+    await this.insert(p).run();
+  }
+
+  async saveMany(payloads: readonly OddsSnapshotPayload[]): Promise<void> {
+    if (payloads.length > 0) {
+      await this.db.batch(payloads.map((p) => this.insert(p)));
+    }
+  }
+
+  private insert(p: OddsSnapshotPayload): D1PreparedStatement {
+    return this.db
       .prepare(INSERT_ODDS_SNAPSHOT_SQL)
-      .bind(p.raceId, p.leadMin, p.kaisaiDate, p.startMs, p.dueMs, p.takenAtMs, p.officialDatetime, p.oddsStatus, p.status, p.reason, p.attempts, p.horses === null ? null : JSON.stringify(p.horses), p.combos === null ? null : JSON.stringify(p.combos), p.failDetail ?? null)
-      .run();
+      .bind(p.raceId, p.leadMin, p.kaisaiDate, p.startMs, p.dueMs, p.takenAtMs, p.officialDatetime, p.oddsStatus, p.status, p.reason, p.attempts, p.horses === null ? null : JSON.stringify(p.horses), p.combos === null ? null : JSON.stringify(p.combos), p.failDetail ?? null);
   }
 }

@@ -263,6 +263,7 @@
 ## 外部データと本番の環境の扱い
 - **本番の D1・R2 は読むだけ**(SELECT と GET)。書くのは本番の Worker だけ。
 - **netkeiba**: 上の「報告と承認の方針」のとおり(承認済み。最小限、1.5 秒以上の間隔)。
+- **地方競馬情報サイト(keiba.go.jp)**: 公式のデータダウンロード機能に限り、プログラムで取ってよい(説明書の A2)。当日ファイルは全体で 2 分に 1 回まで、月次ファイルは 1 日 1 回までで、続けて取るときは 10 秒以上あける(A1)。User-Agent は `keiba-ev-tool` のもの(上の JRA と同じ)を使う。ほかのページはスクレイピングしない。robots.txt はこの場所を禁止にしたままだが、説明書に従う(ユーザー決定・2026-12-29。#919)。
 - **JRA の公式サイト**: 本番の Worker の取得は、既存の間隔の決まり(`createJraPacer` など)に従う。調査で手元から取るときは最小限にし、3 秒以上あけ、身元の分かる User-Agent(`Mozilla/5.0 (compatible; keiba-ev-tool/0.1; personal research)`)を使う(`docs/jra-odds-investigation.md`)。ブリンカー以外の馬具は JRA に載っていないので、ほかの経路を探さない(ユーザー指定・2026-11-09)。
   - **JRA・netkeiba の取得を担当に任せるときは、間隔(JRA 3 秒・netkeiba 1.5 秒以上)と User-Agent を指示に書く。WebFetch(と web-fetch の担当)には任せない**(User-Agent を選べず、間隔も守れないため。2026-12-21 に WebFetch で JRA を 14 回続けて取った事故がある。Issue #889)。フック `scripts/hooks/fetch-pace-hook.mjs`(PreToolUse の WebFetch・Bash)が機械的に止める。止めるのは、WebFetch での取得、User-Agent の無い JRA の取得、`sleep` の無い連続取得で、通すときは前回の取得からの間隔が足りるまで待つ。**見抜けない書き方がある**(変数に入れた URL・文字列を組み立てた URL・スクリプトファイルの中の URL など)ので、フックを通ったことは決まりを守った証拠にならない。
 - **BASHIRA**: 自分の分析のための集計(`get_stats`)に限る。網羅的な取得(レースごとに出走表を取るなど)はしない。1 回ずつ呼び、並列にしない。上限はバースト 540、`get_stats` は 1 回を 3 と数え、補充は 1 分に 270。生の応答は scratchpad にだけ置き、コミットしない。呼んだ回数を報告に書く。
