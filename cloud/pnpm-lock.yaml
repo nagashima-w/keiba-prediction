@@ -25,8 +25,8 @@ importers:
   .:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.24.0
-        version: 1.24.0(zod@4.6.6)
+        specifier: 1.25.0
+        version: 1.25.0(zod@4.6.6)
       cheerio:
         specifier: 1.2.0
         version: 1.2.0
@@ -61,8 +61,8 @@ importers:
 
 packages:
 
-  '@anthropic-ai/sdk@1.24.0':
-    resolution: {integrity: sha512-FvU0d+67HEz7d/66DA10xmhW6Qi8krvlVvGPv6tdWQ+RZKmXRh6pcWAwo/eb+SwpWTiaXtdznoR9FcPC9DWILw==}
+  '@anthropic-ai/sdk@1.25.0':
+    resolution: {integrity: sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -1256,7 +1256,7 @@ packages:
 
 snapshots:
 
-  '@anthropic-ai/sdk@1.24.0(zod@4.6.6)':
+  '@anthropic-ai/sdk@1.25.0(zod@4.6.6)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1
