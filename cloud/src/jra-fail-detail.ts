@@ -5,6 +5,7 @@
  * ## 守ること
  * - 残すのは**固定の語と数字だけ**。例外の message・URL・応答の本文・ヘッダの値は残さない。判定に**だけ**読む(読んだ結果は語・真偽値・4 桁の数字に写す)。
  * - 語彙({@link JraFailKind}): `dns`・`reset`・`timeout`・`blocked`・`cf-NNNN`・`http`・`redirect`・`too-large`・`unknown`。語彙に無いものは `unknown`。
+ *   地方の当日ファイル(Issue #919。`p` は `nar`)だけの語: `bad-zip`・`bad-csv`(ファイルが読めない)・`not-listed`(そのレースがファイルに無い)。
  * - JSON は決まった鍵(`p` 頁・`k` 種類・`h` HTTP の状態〈あれば〉・`c` 拠点〈あれば〉)と、検査を通した値だけで組む(外の文字列を入れない)。
  *
  * ## 例外の分類の根拠(workerd 1.20261110.1 のローカル実行で実測。本番のエッジは未確認)
@@ -14,10 +15,10 @@
  */
 
 /** 失敗の種類(固定の語彙)。`cf-NNNN` は Cloudflare 自身のエラー応答(本文が `error code: NNNN`)の NNNN(4 桁)。 */
-export type JraFailKind = "dns" | "reset" | "timeout" | "blocked" | `cf-${number}` | "http" | "redirect" | "too-large" | "unknown";
+export type JraFailKind = "dns" | "reset" | "timeout" | "blocked" | `cf-${number}` | "http" | "redirect" | "too-large" | "bad-zip" | "bad-csv" | "not-listed" | "unknown";
 
 /** 失敗した頁の語(オッズの式別の頁・開催選択/レース選択・馬場の 4 つの取得)。 */
-export const FAIL_DETAIL_PAGES = ["tanpuku", "wakuren", "umaren", "wide", "umatan", "sanrenpuku", "sanrentan", "discover", "cushion", "moist", "access", "course"] as const;
+export const FAIL_DETAIL_PAGES = ["tanpuku", "wakuren", "umaren", "wide", "umatan", "sanrenpuku", "sanrentan", "discover", "cushion", "moist", "access", "course", "nar"] as const;
 export type JraFailPage = (typeof FAIL_DETAIL_PAGES)[number];
 
 /** 取得の失敗の詳細(JSON にする前)。 */
@@ -27,7 +28,7 @@ export interface JraFailInfo {
   readonly http: number | null;
 }
 
-const FIXED_KINDS: readonly string[] = ["dns", "reset", "timeout", "blocked", "http", "redirect", "too-large", "unknown"];
+const FIXED_KINDS: readonly string[] = ["dns", "reset", "timeout", "blocked", "http", "redirect", "too-large", "bad-zip", "bad-csv", "not-listed", "unknown"];
 const CF_KIND = /^cf-\d{4}$/;
 const COLO = /^[A-Z]{3}$/;
 /** 配信の防御の目印を探す本文の先頭の長さ(バイト)。 */

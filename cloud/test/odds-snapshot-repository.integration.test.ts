@@ -29,6 +29,18 @@ const ok: OddsSnapshotPayload = {
 };
 const rowsOf = async (): Promise<Record<string, unknown>[]> => (await local.db.prepare("SELECT * FROM odds_snapshots ORDER BY race_id").all()).results as Record<string, unknown>[];
 
+describe("saveMany(#919。地方の 1 回の取得で取れた分を、D1 の呼び出し 1 回でまとめて書く)", () => {
+  it("全部の行が入り、同じ鍵の再保存は何も変えない。空の配列は何も書かない", async () => {
+    const store = new D1OddsSnapshotStore({ db: local.db });
+    await store.saveMany([]);
+    expect(await rowsOf()).toHaveLength(0);
+    await store.saveMany([{ ...ok, raceId: "202636123001" }, { ...ok, raceId: "202644123001", leadMin: 10 }]);
+    await store.saveMany([{ ...ok, raceId: "202636123001", takenAtMs: 999 }]);
+    const rows = await rowsOf();
+    expect(rows.map((r) => [r["race_id"], r["lead_min"], r["taken_at_ms"]])).toEqual([["202636123001", 5, 712_345], ["202644123001", 10, 712_345]]);
+  });
+});
+
 describe("save(1 レース・1 時点で 1 行。追記だけ)", () => {
   it("ok の行: 全列が正しく入り、horses_json は馬ごとの配列(複勝の下限・上限の両方)", async () => {
     await new D1OddsSnapshotStore({ db: local.db }).save(ok);
